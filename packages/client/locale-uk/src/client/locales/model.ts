@@ -13,7 +13,6 @@ export const ukModel = {
   'menu.model': 'Модель',
   'menu.effort': 'Рівень міркувань',
   'effort.providerDefault': 'За замовчуванням',
-  'effort.chipAria': 'Вибрати рівень міркувань, зараз {effort}',
   'shortcut.cycleEffort': 'Перемкнути рівень міркувань',
   'status.loading': 'Оновлення списку моделей…',
   'error.action': 'Не вдалося виконати операцію з моделлю: {message}',
