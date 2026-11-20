@@ -28,7 +28,7 @@ function Editor(props: {
     : <ModelListEditor
       {...shared} probe={{ settingsNs: 'llm-pi-ai' }} onBusyChange={() => {}}
       operations={{
-        discoverModels: vi.fn(), refreshListing: vi.fn(), storeCredential: vi.fn(),
+        discoverModels: vi.fn(), storeCredential: vi.fn(),
         removeCredential: vi.fn(), writeSettings: vi.fn(),
       }}
     />
