@@ -117,6 +117,7 @@
     "@deepseek-ai/dsh-cua-bundle": "workspace:*",
     "@deepseek-ai/dsh-browser-use-bundle": "workspace:*",
     "@deepseek-ai/dsh-usage-bundle": "workspace:*",
+    "@deepseek-ai/dsh-freechat-bundle": "workspace:*",
     "@deepseek-ai/dsh-experimental-plugin-market-bundle": "workspace:*",
     "@deepseek-ai/dsh-personalized-recommendations": "workspace:*",
     "@deepseek-ai/dsh-experimental-forge-bundle": "workspace:*"

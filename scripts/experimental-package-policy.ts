@@ -25,6 +25,7 @@ export const EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS: Readonly<Record<string, strin
   'packages/experimental/client-ui-action-cards': '@deepseek-ai/dsh-client-ui-action-cards',
   'packages/experimental/creation-recommendations': '@deepseek-ai/dsh-creation-recommendations',
   'packages/experimental/freechat': '@deepseek-ai/dsh-freechat',
+  'packages/experimental/freechat-bundle': '@deepseek-ai/dsh-freechat-bundle',
   'packages/experimental/usage': '@deepseek-ai/dsh-usage',
   'packages/experimental/usage-bundle': '@deepseek-ai/dsh-usage-bundle',
   'packages/experimental/client-ui-creation-recommendations': '@deepseek-ai/dsh-client-ui-creation-recommendations',

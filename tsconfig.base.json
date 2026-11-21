@@ -114,6 +114,7 @@
       "@deepseek-ai/dsh-experimental-cua-macos": ["./packages/experimental/cua-macos/src/index.ts"],
       "@deepseek-ai/dsh-cua-windows": ["./packages/experimental/cua-windows/src/index.ts"],
       "@deepseek-ai/dsh-freechat": ["./packages/experimental/freechat/src/index.ts"],
+      "@deepseek-ai/dsh-freechat/client": ["./packages/experimental/freechat/src/client/index.ts"],
       "@deepseek-ai/dsh-freechat/types": ["./packages/experimental/freechat/src/types.ts"],
       "@deepseek-ai/dsh-usage": ["./packages/experimental/usage/src/index.ts"],
       "@deepseek-ai/dsh-usage/client": ["./packages/experimental/usage/src/client/index.ts"],

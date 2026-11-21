@@ -82,6 +82,7 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`cua-bundle`](cua-bundle/README.md) | Optional Computer Use switch for PTC sessions | — |
 | [`browser-use-bundle`](browser-use-bundle/README.md) | Optional browser control switch: the Chrome DevTools MCP provider with one visible browser per Session | — |
 | [`usage-bundle`](usage-bundle/README.md) | Optional Token usage Settings page: daily and per-model statistics, rolling budgets, and the DeepSeek balance | — |
+| [`freechat-bundle`](freechat-bundle/README.md) | Optional free DeepSeek web chat: the local proxy and the `openai-completions` route over it | — |
 | [`computer-use-cua-driver-mcp`](computer-use-cua-driver-mcp/README.md) | Use an installed Cua Driver through MCP | `ctx.computerUse` |
 | [`computer-use-cua-driver-native`](computer-use-cua-driver-native/README.md) | Embed the Cua Driver native npm runtime | `ctx.computerUse` |
 | [`browser-use-playwright-mcp`](browser-use-playwright-mcp/README.md) | Playwright browser tools over MCP | `ctx.browserUse` |
