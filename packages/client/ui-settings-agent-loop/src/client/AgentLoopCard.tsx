@@ -1,4 +1,4 @@
-/** The agent loop's settings page: how many tool calls one step may run at once. */
+/** The agent loop's settings page: tool-call concurrency and the reasoning ceilings. */
 
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { SettingsForm, SettingsValueField } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -35,6 +35,32 @@ export function AgentLoopCard(props: AgentLoopCardProps) {
         {...state.maxParallelToolCalls}
         onEdit={(text) => { props.edit('maxParallelToolCalls', text) }}
         onReset={() => { props.resetField('maxParallelToolCalls') }}
+      />
+      <SettingsValueField
+        id="plugin-config-agent-loop-reasoning-seconds"
+        label={t('maxReasoningSeconds')}
+        hint={t('maxReasoningSecondsHint')}
+        overriddenLabel={t('overridden')}
+        resetLabel={t('reset')}
+        invalidLabel={t('invalidNumber')}
+        numeric
+        disabled={!state.writable}
+        {...state.maxReasoningSeconds}
+        onEdit={(text) => { props.edit('maxReasoningSeconds', text) }}
+        onReset={() => { props.resetField('maxReasoningSeconds') }}
+      />
+      <SettingsValueField
+        id="plugin-config-agent-loop-reasoning-tokens"
+        label={t('maxReasoningTokens')}
+        hint={t('maxReasoningTokensHint')}
+        overriddenLabel={t('overridden')}
+        resetLabel={t('reset')}
+        invalidLabel={t('invalidNumber')}
+        numeric
+        disabled={!state.writable}
+        {...state.maxReasoningTokens}
+        onEdit={(text) => { props.edit('maxReasoningTokens', text) }}
+        onReset={() => { props.resetField('maxReasoningTokens') }}
       />
     </SettingsForm>
   )

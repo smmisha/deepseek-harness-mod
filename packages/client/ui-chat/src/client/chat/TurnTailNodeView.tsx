@@ -18,7 +18,7 @@ function lastContent(snapshot: ChatSnapshot, turn: number, skipWarning: boolean)
   for (let index = keys.length - 1; index >= 0; index--) {
     const node = snapshot.nodes.get(keys[index] as string) as ChatNode | undefined
     if (node === undefined || node.kind === 'turn-tail' || node.kind === 'turn-process'
-      || (skipWarning && node.kind === 'turn-max-tokens')) continue
+      || (skipWarning && (node.kind === 'turn-max-tokens' || node.kind === 'turn-reasoning-limit'))) continue
     return node
   }
   return undefined

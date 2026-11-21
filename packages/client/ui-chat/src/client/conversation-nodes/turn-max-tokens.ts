@@ -1,8 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {
-  ConversationMatch, ConversationNodeContext, ConversationNodeDefinition, TurnMaxTokensNode,
+  ConversationMatch, ConversationNodeDefinition, TurnMaxTokensNode,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { CHAT_SYNTHETIC_SEQ_OFFSETS, chatNode } from './common.ts'
+import { chatNode, lastTurnStep, turnNoticeAnchor } from './common.ts'
 
 declare module '../contract/chat-nodes.ts' {
   interface ChatNodeDataMap {
@@ -15,27 +15,6 @@ interface TurnMaxTokensState {
   readonly turn: number
   readonly seq: number
   readonly time: number
-}
-
-function lastStep(context: ConversationNodeContext<TurnMaxTokensState>): number {
-  const location = context.start?.location ?? context.matches[0]?.location
-  if (location?.kind !== 'turn' && location?.kind !== 'step') return 0
-  return location.turn.steps.at(-1)?.step ?? 0
-}
-
-/**
- * Anchor the notice between the closing Assistant and the turn-tail so the
- * tail stays the turn's last Chat node and keeps its branch action enabled.
- * Without a closing text Assistant there is no branch action to protect, and
- * the turn/end seq keeps the notice at the truncation point.
- */
-function noticeAnchor(context: ConversationNodeContext<TurnMaxTokensState>, seq: number): number {
-  const location = context.start?.location ?? context.matches[0]?.location
-  if (location?.kind !== 'turn' && location?.kind !== 'step') return seq
-  const closing = location.turn.data.get('turn-tail')?.closing
-  return closing === null || closing === undefined
-    ? seq
-    : closing.finalNode.seq + CHAT_SYNTHETIC_SEQ_OFFSETS.maxTokensNotice
 }
 
 function stateFrom(match: ConversationMatch): TurnMaxTokensState | undefined {
@@ -67,9 +46,9 @@ export const turnMaxTokensDefinition: ConversationNodeDefinition<TurnMaxTokensSt
       seq: state.seq,
       time: state.time,
       turn: state.turn,
-      step: lastStep(context),
+      step: lastTurnStep(context),
     }
-    return chatNode(context, 'turn-max-tokens', noticeAnchor(context, state.seq), node, { groupTree: 'turn' })
+    return chatNode(context, 'turn-max-tokens', turnNoticeAnchor(context, state.seq), node, { groupTree: 'turn' })
   },
 }
 

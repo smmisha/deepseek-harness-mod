@@ -253,7 +253,8 @@ function fixtureGroupTree(kind: string, inTurn: boolean): ChatGroupTree | undefi
     case 'user': return inTurn ? 'exchange' : 'input'
     case 'steering': return 'input'
     case 'turn-error':
-    case 'turn-max-tokens': return 'turn'
+    case 'turn-max-tokens':
+    case 'turn-reasoning-limit': return 'turn'
     case 'model-retry': return 'process'
     default: return undefined
   }

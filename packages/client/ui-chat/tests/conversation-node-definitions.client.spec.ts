@@ -29,6 +29,7 @@ import { retryDefinition } from '../src/client/conversation-nodes/retry.ts'
 import { toolDefinition } from '../src/client/conversation-nodes/tool.ts'
 import { turnErrorDefinition } from '../src/client/conversation-nodes/turn-error.ts'
 import { turnMaxTokensDefinition } from '../src/client/conversation-nodes/turn-max-tokens.ts'
+import { turnReasoningLimitDefinition } from '../src/client/conversation-nodes/turn-reasoning-limit.ts'
 import { turnTailDefinition } from '../src/client/conversation-nodes/turn-tail.ts'
 import { processEvidenceDefinition, turnProcessDefinition } from '../src/client/conversation-nodes/turn-process.ts'
 import type {
@@ -51,6 +52,7 @@ const DEFINITIONS: readonly ConversationNodeDefinition[] = [
   retryDefinition,
   turnErrorDefinition,
   turnMaxTokensDefinition,
+  turnReasoningLimitDefinition,
   turnTailDefinition,
 ]
 
@@ -3046,6 +3048,71 @@ describe('built-in conversation node Definitions', () => {
     ], true)
     const notice = node(snapshot(value), 'turn-max-tokens')
     expect(notice?.data).toMatchObject({ kind: 'turn-max-tokens', seq: 9, turn: 3 })
+  })
+
+  it('materializes a reasoning-limit notice for both ceilings and keeps other turns clean', () => {
+    const value = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'step/start', { turn: 1, step: 1 }),
+      at(3, 'assistant/message', {
+        turn: 1, step: 1, message: assistantMessage('a1', 'partial answer'),
+      }, { surfaceOp: 'append' }),
+      at(4, 'step/end', { turn: 1, step: 1 }),
+      at(5, 'turn/end', { turn: 1, reason: { kind: 'reasoning-limit', limit: 'seconds', value: 30 } }),
+    ])
+    const notice = node(snapshot(value), 'turn-reasoning-limit')
+    expect(notice?.data).toMatchObject({
+      kind: 'turn-reasoning-limit', seq: 5, turn: 1, step: 1, limit: 'seconds', value: 30,
+    })
+    expect(node(snapshot(value), 'turn-max-tokens')).toBeUndefined()
+    // The tail stays the turn's last node so its branch action survives; the
+    // notice slots between the interrupted closing Assistant and the tail.
+    const tail = node(snapshot(value), 'turn-tail')
+    expect(notice?.anchorSeq).toBeLessThan(tail?.anchorSeq ?? Number.NEGATIVE_INFINITY)
+    expect(notice?.anchorSeq).toBeGreaterThan(3)
+
+    const tokens = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'turn/end', { turn: 1, reason: { kind: 'reasoning-limit', limit: 'tokens', value: 900 } }),
+    ])
+    expect(node(snapshot(tokens), 'turn-reasoning-limit')?.data).toMatchObject({ limit: 'tokens', value: 900 })
+
+    const completed = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    ])
+    expect(node(snapshot(completed), 'turn-reasoning-limit')).toBeUndefined()
+  })
+
+  it('keeps the reasoning-limit notice when the window starts after the owning turn/start', () => {
+    const value = assembler([
+      at(9, 'turn/end', { turn: 3, reason: { kind: 'reasoning-limit', limit: 'tokens', value: 900 } }),
+    ], true)
+    const notice = node(snapshot(value), 'turn-reasoning-limit')
+    expect(notice?.data).toMatchObject({ kind: 'turn-reasoning-limit', seq: 9, turn: 3, limit: 'tokens', value: 900 })
+  })
+
+  it('pins the reasoning-limit Definition edges the engine cannot reach', () => {
+    // The engine only hands start the single matched turn/end; these direct
+    // calls pin the declared behavior of every required Definition member.
+    const match = (seq: number, type: string, data: unknown) => ({
+      event: { seq, time: seq * 1_000, type, data },
+      role: 'start',
+      location: undefined,
+    }) as unknown as Parameters<typeof turnReasoningLimitDefinition.start>[1]
+    const context = (state: unknown, matches: unknown[] = []) => ({
+      key: 'k', kind: 'turn-reasoning-limit', id: '1', matches, start: undefined, state, current: new Map(),
+    }) as unknown as Parameters<NonNullable<typeof turnReasoningLimitDefinition.buildViewNode>>[0]
+    const reader = { previous: () => undefined }
+
+    expect(() => turnReasoningLimitDefinition.start(context(undefined), match(1, 'turn/start', { turn: 1 }), reader))
+      .toThrow('turn-reasoning-limit start requires a reasoning-limit turn/end')
+    const state = { turn: 1, seq: 5, time: 5_000, limit: 'seconds' as const, value: 30 }
+    expect(turnReasoningLimitDefinition.update(
+      context(state) as Parameters<typeof turnReasoningLimitDefinition.update>[0],
+      match(6, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    )).toBe(state)
+    expect(turnReasoningLimitDefinition.buildViewNode?.(context(undefined))).toBeNull()
   })
 
   it('pins the max-tokens Definition edges the engine cannot reach', () => {
