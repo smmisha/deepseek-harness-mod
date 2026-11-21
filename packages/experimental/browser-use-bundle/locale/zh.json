@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "浏览器控制",
+    "description": "智能体打开 Chrome 并操作页面：跳转、点击、输入文本和快照。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

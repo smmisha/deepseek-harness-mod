@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Browsersteuerung",
+    "description": "Der Agent öffnet Chrome und arbeitet mit Seiten: Navigation, Klicks, Texteingabe und Schnappschüsse.",
+    "detail": "docs/DETAIL.md"
+  }
+}

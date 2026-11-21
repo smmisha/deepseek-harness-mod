@@ -36,6 +36,9 @@ importers:
       '@deepseek-ai/dsh-browser-use':
         specifier: workspace:*
         version: link:packages/browser-use/browser-use
+      '@deepseek-ai/dsh-browser-use-bundle':
+        specifier: workspace:*
+        version: link:packages/experimental/browser-use-bundle
       '@deepseek-ai/dsh-computer-use':
         specifier: workspace:*
         version: link:packages/computer-use/computer-use
@@ -318,6 +321,9 @@ importers:
       '@deepseek-ai/dsh-base':
         specifier: workspace:*
         version: link:../../packages/bundle/base
+      '@deepseek-ai/dsh-browser-use-bundle':
+        specifier: workspace:*
+        version: link:../../packages/experimental/browser-use-bundle
       '@deepseek-ai/dsh-client-ui-agent-preset':
         specifier: workspace:*
         version: link:../../packages/client/ui-agent-preset
@@ -8819,6 +8825,19 @@ importers:
       '@deepseek-ai/dsh-skill-badge':
         specifier: workspace:*
         version: link:../skill-badge
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+
+  packages/experimental/browser-use-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-browser-use':
+        specifier: workspace:*
+        version: link:../../browser-use/browser-use
+      '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp':
+        specifier: workspace:*
+        version: link:../browser-use-chrome-devtools-mcp
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~

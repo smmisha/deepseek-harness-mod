@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Control del navegador",
+    "description": "El agente abre Chrome y trabaja con las páginas: navegación, clics, entrada de texto y capturas.",
+    "detail": "docs/DETAIL.md"
+  }
+}

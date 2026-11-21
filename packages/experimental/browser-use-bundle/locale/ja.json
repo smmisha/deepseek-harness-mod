@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ブラウザ操作",
+    "description": "エージェントが Chrome を開き、ページを操作します。移動、クリック、テキスト入力、スナップショット。",
+    "detail": "docs/DETAIL.md"
+  }
+}
