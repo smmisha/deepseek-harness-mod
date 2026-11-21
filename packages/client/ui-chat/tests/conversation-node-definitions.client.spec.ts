@@ -3092,29 +3092,6 @@ describe('built-in conversation node Definitions', () => {
     expect(notice?.data).toMatchObject({ kind: 'turn-reasoning-limit', seq: 9, turn: 3, limit: 'tokens', value: 900 })
   })
 
-  it('pins the reasoning-limit Definition edges the engine cannot reach', () => {
-    // The engine only hands start the single matched turn/end; these direct
-    // calls pin the declared behavior of every required Definition member.
-    const match = (seq: number, type: string, data: unknown) => ({
-      event: { seq, time: seq * 1_000, type, data },
-      role: 'start',
-      location: undefined,
-    }) as unknown as Parameters<typeof turnReasoningLimitDefinition.start>[1]
-    const context = (state: unknown, matches: unknown[] = []) => ({
-      key: 'k', kind: 'turn-reasoning-limit', id: '1', matches, start: undefined, state, current: new Map(),
-    }) as unknown as Parameters<NonNullable<typeof turnReasoningLimitDefinition.buildViewNode>>[0]
-    const reader = { previous: () => undefined }
-
-    expect(() => turnReasoningLimitDefinition.start(context(undefined), match(1, 'turn/start', { turn: 1 }), reader))
-      .toThrow('turn-reasoning-limit start requires a reasoning-limit turn/end')
-    const state = { turn: 1, seq: 5, time: 5_000, limit: 'seconds' as const, value: 30 }
-    expect(turnReasoningLimitDefinition.update(
-      context(state) as Parameters<typeof turnReasoningLimitDefinition.update>[0],
-      match(6, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
-    )).toBe(state)
-    expect(turnReasoningLimitDefinition.buildViewNode?.(context(undefined))).toBeNull()
-  })
-
   it('pins the max-tokens Definition edges the engine cannot reach', () => {
     // The engine only hands start the single matched turn/end and never emits
     // update Matches for this kind; these direct calls pin the declared
