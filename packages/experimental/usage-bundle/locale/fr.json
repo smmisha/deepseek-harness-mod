@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Utilisation des jetons",
+    "description": "Solde DeepSeek, budgets sur 5 heures, une semaine et un mois, et statistiques par jour et par modèle.",
+    "detail": "docs/DETAIL.md"
+  }
+}

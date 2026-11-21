@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Token 用量",
+    "description": "DeepSeek 余额，5 小时、每周和每月预算，以及按天和按模型的统计。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
