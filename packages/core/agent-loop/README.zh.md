@@ -52,7 +52,7 @@ kind: "package-reference"
 | `agents[].sessionId` | — | 确切身份：首次使用创建，重新挂载时恢复已实体化的历史 |
 | `agents[].resumeSessionId` | — | 加载这个持久化会话而不是创建新会话；与 `sessionId` 互斥 |
 
-生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-agent-loop) 列出所有接受的字段。`maxParallelToolCalls` 仍是 volatile 正整数 Config 字段，默认值为 `10`；`1` 表示串行执行。循环在每个批次调用 `execute()` 时传入当前值，其优先级高于执行器配置。实时修改从下一个批次生效；`agents` 仍是启动配置。
+生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-agent-loop) 列出所有接受的字段。`maxParallelToolCalls` 仍是 volatile 正整数 Config 字段，默认值为 `10`；`1` 表示串行执行。循环在每个批次调用 `execute()` 时传入当前值，其优先级高于执行器配置。实时修改从下一个批次生效；`agents` 仍是启动配置。`maxReasoningSeconds` 与 `maxReasoningTokens` 限制单次模型调用的推理阶段（从首个 reasoning delta 起的秒数，或按推理文本长度除以四估算的 token 数）；两者默认均为 `0`，即不设上限。任一超限都会停止流、把安全可见前缀记录为带 `interrupted` 的 assistant 消息，并以 `reasoning-limit` 在该步骤结束轮次，不执行已排队的后续输入。
 
 配置式恢复会在发布前将声明的路由记录为 Session 选择。程序化恢复保留 Session 选择，除非其 setup 显式记录另一条路由；仅传入初始 `agentOptions` 不会覆盖已有历史。
 
@@ -72,7 +72,7 @@ const handle = await ctx.agents.create({
 
 ### 一个步骤做什么
 
-每个步骤都会发送会话的派生历史——最新的非空 `system/message` 节点是有效提示词，渲染提示词为空时则没有系统消息——及其可见工具 schema；模型的工具调用经过受守卫的工具流水线，每个被接纳的事实都会在下一步据此派生之前追加到会话日志。循环把完整的原始调用批次传给 `ctx.tools.execute()`；内置执行器保留模型顺序的结果和独占屏障。取消是协作式的：`agent.cancel()` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；被取消的流会终结已送达用户的文本。`mode: 'graceful'` 改为选择下一个步骤边界：进行中的模型响应及其请求的工具批次都会结算并写入记录，轮次以 `stopped` 关闭，待处理的 inbox 工作保留到之后的唤醒；没有运行中的轮次时，请求不会为后续工作预置任何状态。
+每个步骤都会发送会话的派生历史——最新的非空 `system/message` 节点是有效提示词，渲染提示词为空时则没有系统消息——及其可见工具 schema；模型的工具调用经过受守卫的工具流水线，每个被接纳的事实都会在下一步据此派生之前追加到会话日志。循环把完整的原始调用批次传给 `ctx.tools.execute()`；内置执行器保留模型顺序的结果和独占屏障。取消是协作式的：`agent.cancel()` 中止当前活动，并在未设置 `keepInbox` 时清除待处理工作；被取消的流会终结已送达用户的文本。`mode: 'graceful'` 改为选择下一个步骤边界：进行中的模型响应及其请求的工具批次都会结算并写入记录，轮次以 `stopped` 关闭，待处理的 inbox 工作保留到之后的唤醒；没有运行中的轮次时，请求不会为后续工作预置任何状态。配置的推理上限会像取消一样停止流——可见前缀记录为 `interrupted`——并以 `reasoning-limit` 结束轮次。
 
 -----
 

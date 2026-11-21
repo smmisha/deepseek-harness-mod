@@ -60,6 +60,9 @@ export interface HangAfter {
   hangAfter: StreamChunk[]
 }
 
+/** A scripted response whose chunks arrive when the test releases them. */
+export type SpeechStream = AsyncIterable<StreamChunk>
+
 /**
  * Mock adapter driven by a script: each model call consumes the next entry.
  * Records every request it receives for assertions. An entry may be a
@@ -77,7 +80,7 @@ export class MockAdapter extends LlmAdapter {
   toolUpdate?: ToolUpdate
 
   constructor(
-    private script: (StreamChunk[] | ((options: GenerateOptions) => StreamChunk[]) | 'hang' | 'hang-slow' | HangAfter)[],
+    private script: (StreamChunk[] | ((options: GenerateOptions) => StreamChunk[]) | SpeechStream | 'hang' | 'hang-slow' | HangAfter)[],
     private readonly reasoning?: LlmModelReasoningInfo,
     private readonly defaultMaxTokens?: number,
   ) {
@@ -118,6 +121,13 @@ export class MockAdapter extends LlmAdapter {
         if (options.signal?.aborted) { reject(new Error('aborted')); return }
         options.signal?.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
       })
+      return
+    }
+    if (typeof entry === 'object' && !Array.isArray(entry) && Symbol.asyncIterator in entry) {
+      for await (const chunk of entry) {
+        if (options.signal?.aborted) throw new Error('aborted')
+        yield chunk
+      }
       return
     }
     if (entry === 'hang-slow') {

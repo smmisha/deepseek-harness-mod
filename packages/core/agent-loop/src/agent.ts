@@ -60,7 +60,15 @@ type Phase =
   }
   | { kind: 'running'; abort: AbortController; turn: number; step: number; wakeRequested: boolean; stopRequested: boolean }
 
-type StepEndReason = Extract<TurnEndReason, { kind: 'completed' | 'max-tokens' }>
+type StepEndReason = Extract<TurnEndReason, { kind: 'completed' | 'max-tokens' | 'reasoning-limit' }>
+
+/** The configured reasoning-phase ceiling that stopped one model call. */
+interface ReasoningLimit {
+  /** Which configured ceiling fired. */
+  readonly limit: 'seconds' | 'tokens'
+  /** The configured threshold that fired. */
+  readonly value: number
+}
 
 type PreparedStep =
   | { kind: 'reject' }
@@ -394,6 +402,12 @@ export class ReactLoopAgent implements Agent {
             // max-tokens is sticky: once any step hits the ceiling, later steps
             // that complete normally must not downgrade the turn outcome.
             const stepEnd = await this.step(decision)
+            // A reasoning limit ends the turn at this step, even when a plugin
+            // queued continuation input for another step.
+            if (stepEnd?.kind === 'reasoning-limit') {
+              turnEnds = stepEnd
+              break
+            }
             // max-tokens stays sticky: a later completed step must not
             // downgrade the turn outcome.
             if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
@@ -525,6 +539,10 @@ export class ReactLoopAgent implements Agent {
         (frame) => { this.dispatch.emit('agent/assistant-stream', { frame }) },
       )
       let started = false
+      let reasoningStartedAt: number | undefined
+      let reasoningChars = 0
+      let visibleStarted = false
+      let reasoningLimit: ReasoningLimit | undefined
       try {
         const stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request)
         signal.throwIfAborted()
@@ -533,6 +551,27 @@ export class ReactLoopAgent implements Agent {
         for await (const chunk of stream) {
           signal.throwIfAborted()
           live.push(chunk)
+          // The reasoning phase is measured per call: its clock starts at the
+          // first reasoning delta and stops mattering once visible output
+          // starts, while the token estimate keeps counting every delta.
+          if (chunk.type === 'reasoning-delta') {
+            reasoningStartedAt ??= Date.now()
+            reasoningChars += chunk.text.length
+          } else if (chunk.type === 'text-delta' || chunk.type === 'tool-call-delta') {
+            visibleStarted = true
+          }
+          const config = this.loopCtx.agentLoop.config
+          const seconds = config.maxReasoningSeconds.get()
+          if (!visibleStarted && seconds > 0 && reasoningStartedAt !== undefined
+            && Date.now() - reasoningStartedAt >= seconds * 1000) {
+            reasoningLimit = { limit: 'seconds', value: seconds }
+          } else {
+            const tokens = config.maxReasoningTokens.get()
+            if (tokens > 0 && Math.floor(reasoningChars / 4) >= tokens) {
+              reasoningLimit = { limit: 'tokens', value: tokens }
+            }
+          }
+          if (reasoningLimit !== undefined) break
         }
         signal.throwIfAborted()
       } catch (error: unknown) {
@@ -578,6 +617,34 @@ export class ReactLoopAgent implements Agent {
         throw error
       }
       try {
+        if (reasoningLimit !== undefined) {
+          // The ceiling ended the call: keep the safe visible prefix as an
+          // interrupted message and let the turn report the ceiling it hit.
+          const content = live.interruptedBlocks()
+          if (content.length > 0) {
+            live.settle('assistant/message', () => this.session.append('assistant/message', {
+              turn,
+              step,
+              message: createAssistantMessage({
+                content,
+                source: {
+                  provider: request.provider,
+                  model: request.model,
+                  ...live.replayState === undefined ? {} : { replayState: live.replayState },
+                },
+              }),
+              interrupted: true,
+              ...live.usage === undefined ? {} : { usage: live.usage },
+              stream: live.stream,
+            }, { surfaceOp: 'append' }).seq)
+          } else {
+            live.settle(
+              'assistant/attempt',
+              () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
+            )
+          }
+          return { kind: 'reasoning-limit', limit: reasoningLimit.limit, value: reasoningLimit.value }
+        }
         const finish = live.finish
         if (finish.kind === 'error' || finish.kind === 'aborted') {
           live.settle(
