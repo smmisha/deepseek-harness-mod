@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Conectores (MCP)",
+    "description": "Servidores MCP e o estado: reiniciar, verificar e ativar.",
+    "detail": "docs/DETAIL.md"
+  }
+}

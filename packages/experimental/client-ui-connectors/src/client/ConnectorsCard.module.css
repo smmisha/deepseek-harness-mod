@@ -1,0 +1,18 @@
+/* The connectors card shares the Plugins page's form tokens and spacing. */
+.card { display: flex; flex-direction: column; gap: 12px; }
+.notice { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.error { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.emptyTitle { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.name { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.state { margin-inline-start: auto; font-size: 13px; color: var(--dsw-alias-label-secondary); }
+.details { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.mono { font: var(--dsw-font-markdown-code-block-small); color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.diagnostic { margin: 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-state-warn-primary); overflow-wrap: anywhere; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-primary); }
+.probeOk { margin: 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.probeFailed { margin: 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
