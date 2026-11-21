@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Connectors (MCP)",
+    "description": "MCP servers with their state: restart, probe, and enable.",
+    "detail": "docs/DETAIL.md"
+  }
+}

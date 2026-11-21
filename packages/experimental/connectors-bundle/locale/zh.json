@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "连接器（MCP）",
+    "description": "MCP 服务器列表与状态：重启、检查与启用。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

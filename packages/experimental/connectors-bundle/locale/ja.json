@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "コネクター（MCP）",
+    "description": "MCP サーバーの一覧と状態：再起動、検査、有効化。",
+    "detail": "docs/DETAIL.md"
+  }
+}

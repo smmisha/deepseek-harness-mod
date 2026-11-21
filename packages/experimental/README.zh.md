@@ -38,6 +38,7 @@ kind: "package-group"
 |---|---|---|
 | [`action-cards`](action-cards/README.zh.md) | 回答下方的可选操作卡片：提议工具、卡片状态、用户操作与状态通知 | `ctx.actionCards` |
 | [`client-ui-action-cards`](client-ui-action-cards/README.zh.md) | 已完成回答下方的卡片框架、种类正文与提议过程行 | — |
+| [`client-ui-connectors`](client-ui-connectors/README.zh.md) | 插件页上列出 MCP 服务器、实时状态与行内动作的卡片 | — |
 | [`creation-recommendations`](creation-recommendations/README.zh.md) | 针对明确需求创建持续可用、可移除的界面插件 | — |
 | [`client-ui-creation-recommendations`](client-ui-creation-recommendations/README.zh.md) | 个性化页面卡片正文、位置选择和撤销 | — |
 | [`plugin-recommendations`](plugin-recommendations/README.zh.md) | 在对话中针对明确需求推荐官方插件 | `ctx.pluginRecommendations` |
@@ -82,6 +83,7 @@ kind: "package-group"
 | [`cua-bundle`](cua-bundle/README.zh.md) | 面向 PTC 会话、默认关闭的 Computer Use 开关 | — |
 | [`browser-use-bundle`](browser-use-bundle/README.zh.md) | 默认关闭的浏览器控制开关：Chrome DevTools MCP provider，每个会话一个可见浏览器 | — |
 | [`usage-bundle`](usage-bundle/README.zh.md) | 默认关闭的「用量」设置页：按天和按模型统计、滚动预算与 DeepSeek 余额 | — |
+| [`connectors-bundle`](connectors-bundle/README.zh.md) | 默认关闭的插件页 MCP 连接器卡片：服务器列表、状态、重启、检查与启用 | — |
 | [`freechat-bundle`](freechat-bundle/README.zh.md) | 默认关闭的免费 DeepSeek 网页聊天：本地代理及其上的 `openai-completions` 路由 | — |
 | [`computer-use-cua-driver-mcp`](computer-use-cua-driver-mcp/README.zh.md) | 通过 MCP 使用已安装的 Cua Driver | `ctx.computerUse` |
 | [`computer-use-cua-driver-native`](computer-use-cua-driver-native/README.zh.md) | 嵌入 Cua Driver 原生 npm 运行时 | `ctx.computerUse` |
