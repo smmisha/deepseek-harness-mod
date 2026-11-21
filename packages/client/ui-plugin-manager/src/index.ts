@@ -4,6 +4,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type { SettingsSection } from './types.ts'
+
+export type { SettingsSection } from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -23,15 +26,7 @@ export interface Config {
   settingsSections: SettingsSection[]
 }
 
-/** One bundle whose configuration also opens from Settings. */
-export interface SettingsSection {
-  /** npm package name of the bundle. */
-  package: string
-  /** Settings navigation label and section title. */
-  label: string
-}
-
-/** Compares public registry responses on the Host; the Client owns the initial selection. */
+/** Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection. */
 export default class PluginRegistryProbe extends TypertRemoteService {
   static Config: z<Partial<Config>, Config> = z.object({
     registryProbeEnabled: z.boolean().default(true),
@@ -68,6 +63,15 @@ export default class PluginRegistryProbe extends TypertRemoteService {
     if (this.cached !== undefined && this.cached.expiresAt > Date.now()) return this.cached.registry
     this.pending ??= this.probe().finally(() => { this.pending = undefined })
     return this.pending
+  }
+
+  /**
+   * Read the bundles whose configuration also opens as a Settings section.
+   * @returns the configured `{ package, label }` rules, in Settings order.
+   */
+  @Remote
+  settingsSections(): Promise<SettingsSection[]> {
+    return Promise.resolve(this.config.settingsSections)
   }
 
   private async probe(): Promise<string | null> {

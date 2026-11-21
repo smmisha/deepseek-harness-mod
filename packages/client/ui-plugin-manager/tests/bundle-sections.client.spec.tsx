@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
-/** Bundle configuration mirrored into Settings sections the profile names. */
+/** Bundle configuration mirrored into Settings sections the Host names. */
 import { Context } from '@deepseek-ai/cordis'
 import { cleanup, render, screen } from '@testing-library/react'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /** Slot ledger notifications are microtask-batched. */
 const settle = (): Promise<void> => new Promise((resolve) => { queueMicrotask(resolve) })
 import {
-  BUNDLE_SECTION_ORDER, bundleSection, bundleSectionRules, mountBundleSections, PLUGIN_MANAGER_NAMESPACE,
-  type PluginManagerSettings,
+  BUNDLE_SECTION_ORDER, bundleSection, bundleSectionRules, mountBundleSections,
+  type BundleSectionRule,
 } from '../src/client/bundle-sections.tsx'
 
 afterEach(cleanup)
@@ -20,12 +19,22 @@ function RemoteOptions(props: Record<string, unknown>) {
   return <p>{`options ${String(props.view)} ${String(props.signIn)}`}</p>
 }
 
-async function bench() {
+/** What the mocked Remote answers for the served rules. */
+type SectionsReply =
+  | { readonly ok: true; readonly value: readonly BundleSectionRule[] }
+  | { readonly ok: false; readonly error: Error }
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => { resolve = res })
+  return { promise, resolve }
+}
+
+async function bench(serve: () => Promise<SectionsReply> = () => Promise.resolve({ ok: true, value: [] })) {
   const ctx = new Context()
   await ctx.plugin(SlotRegistry)
-  const form = stubConfigForm<PluginManagerSettings>()
-  const get = vi.fn(() => form.scope)
-  ctx.provide('configForms', { get })
+  const settingsSections = vi.fn(serve)
+  ctx.provide('remote', { pluginRegistryProbe: { settingsSections } } as never)
   ctx.slots.register({ name: 'root', children: {
     'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
     'settings.section': { kind: 'list', scope: 'root' },
@@ -34,7 +43,7 @@ async function bench() {
     name: 'plugins.bundle.config', key, locale: 'remote', inject: () => ({ signIn: 'ready' }), ...extra,
   } as never, RemoteOptions as never)
   const sections = (): readonly StoredEntry[] => ctx.slots.entries('settings.section')
-  return { ctx, form, get, bundle, sections }
+  return { ctx, settingsSections, bundle, sections }
 }
 
 describe('bundleSectionRules', () => {
@@ -48,41 +57,77 @@ describe('bundleSectionRules', () => {
 })
 
 describe('mountBundleSections', () => {
-  it('mirrors a named bundle entry into Settings while both the rule and the entry exist', async () => {
-    const b = await bench()
+  it('reads the served rules once and mirrors the entries they name', async () => {
+    const b = await bench(() => Promise.resolve({
+      ok: true,
+      value: [{ package: 'other', label: 'Other' }, { package: 'remote', label: 'Remote' }],
+    }))
     const unmount = mountBundleSections(b.ctx)
-    expect(b.get).toHaveBeenCalledWith(PLUGIN_MANAGER_NAMESPACE)
-    expect(b.sections()).toEqual([])
-    b.form.publish({ value: { settingsSections: [{ package: 'other', label: 'Other' }, { package: 'remote', label: 'Remote' }] } })
+    expect(b.settingsSections).toHaveBeenCalledTimes(1)
     expect(b.sections()).toEqual([])
     const offBundle = b.bundle('remote')
-    await settle()
+    await vi.waitFor(() => { expect(b.sections()).toHaveLength(1) })
     const [section] = b.sections()
     expect(section?.options).toMatchObject({ id: 'bundle:remote', label: 'Remote', order: BUNDLE_SECTION_ORDER + 1 })
     expect(section?.locale).toBe('remote')
     expect(section?.inject?.()).toEqual({ signIn: 'ready' })
-    b.form.publish({ value: { settingsSections: [{ package: 'remote', label: 'Remote access' }] } })
-    expect(b.sections().map(entry => entry.options)).toMatchObject([{ id: 'bundle:remote', label: 'Remote access', order: BUNDLE_SECTION_ORDER }])
-    const before = b.sections()[0]
-    b.form.publish({ value: { settingsSections: [{ package: 'remote', label: 'Remote access' }] } })
-    expect(b.sections()[0]).toBe(before)
     offBundle()
     await settle()
     expect(b.sections()).toEqual([])
     b.bundle('remote')
-    await settle()
-    expect(b.sections()).toHaveLength(1)
+    await vi.waitFor(() => { expect(b.sections()).toHaveLength(1) })
     unmount()
     expect(b.sections()).toEqual([])
   })
 
-  it('leaves out entries it cannot mirror and passes no face when the entry injects none', async () => {
+  it('registers nothing when the Host serves an empty list', async () => {
     const b = await bench()
-    b.form.publish({ value: { settingsSections: [{ package: 'stored', label: 'Stored' }, { package: 'plain', label: 'Plain' }] } })
+    const unmount = mountBundleSections(b.ctx)
+    b.bundle('remote')
+    await settle()
+    expect(b.settingsSections).toHaveBeenCalledTimes(1)
+    expect(b.sections()).toEqual([])
+    unmount()
+  })
+
+  it('registers nothing when the Host refuses the read', async () => {
+    const b = await bench(() => Promise.resolve({ ok: false, error: new Error('no rules') }))
+    const unmount = mountBundleSections(b.ctx)
+    b.bundle('remote')
+    await settle()
+    expect(b.sections()).toEqual([])
+    unmount()
+  })
+
+  it('keeps the page working when the read rejects', async () => {
+    const b = await bench(() => Promise.reject(new Error('offline')))
+    const unmount = mountBundleSections(b.ctx)
+    b.bundle('remote')
+    await settle()
+    expect(b.sections()).toEqual([])
+    unmount()
+  })
+
+  it('registers nothing from a response that arrives after unmount', async () => {
+    const reply = deferred<SectionsReply>()
+    const b = await bench(() => reply.promise)
+    const unmount = mountBundleSections(b.ctx)
+    b.bundle('remote')
+    unmount()
+    reply.resolve({ ok: true, value: [{ package: 'remote', label: 'Remote' }] })
+    await settle()
+    expect(b.sections()).toEqual([])
+  })
+
+  it('leaves out entries it cannot mirror and passes no face when the entry injects none', async () => {
+    const b = await bench(() => Promise.resolve({
+      ok: true,
+      value: [{ package: 'stored', label: 'Stored' }, { package: 'plain', label: 'Plain' }],
+    }))
     b.bundle('stored', { store: { create: () => ({}) } })
     b.bundle('plain', { inject: undefined })
     const unmount = mountBundleSections(b.ctx)
-    expect(b.sections().map(entry => entry.options.id)).toEqual(['bundle:plain'])
+    await vi.waitFor(() => { expect(b.sections().map(entry => entry.options.id)).toEqual(['bundle:plain']) })
     expect(b.sections()[0]?.inject?.()).toEqual({})
     unmount()
   })

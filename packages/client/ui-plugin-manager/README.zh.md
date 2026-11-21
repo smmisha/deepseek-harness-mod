@@ -98,7 +98,7 @@ ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
 
 组合包的 patch 必须以该 id 声明这一行；注册只在组合包开启期间存在，因此关闭的组合包不显示配置控件。
 
-profile 也可以让组合包自身的配置从「设置」打开。`ui-plugin-manager` 的 `settingsSections` 按设置顺序列出 `{ package, label }` 规则；对每条其组合包已有 `plugins.bundle.config` 条目的规则，页面把该条目镜像为独立的 `settings.section`（id 为 `bundle:<package>`，顺序从 50 起），沿用同一组件、注入接口与词典命名空间，加上节标题，并以 `view: 'page'` 渲染。该节随规则与条目变化：二者都存在时出现，任一消失时撤下；条目仍会显示在组合包页面上。带 store 席位的条目不会被镜像。这样 `ds-harness-remote` 等第三方组合包无需页面点名也能从「设置」打开。
+profile 也可以让组合包自身的配置从「设置」打开。`ui-plugin-manager` 的 `settingsSections` 按设置顺序列出 `{ package, label }` 规则。该命名空间没有 volatile 字段，设置表单无法把它描述给浏览器，因此由 Host 通过 `pluginRegistryProbe` Remote 提供这些规则，页面挂载时读取一次。对每条其组合包已有 `plugins.bundle.config` 条目的规则，页面把该条目镜像为独立的 `settings.section`（id 为 `bundle:<package>`，顺序从 50 起），沿用同一组件、注入接口与词典命名空间，加上节标题，并以 `view: 'page'` 渲染。该节随规则与条目变化：二者都存在时出现，任一消失时撤下；条目仍会显示在组合包页面上。带 store 席位的条目不会被镜像。这样 `ds-harness-remote` 等第三方组合包无需页面点名也能从「设置」打开。
 
 ### 详情页扩展点
 
@@ -190,6 +190,7 @@ Host 入口通过生成的 Remote 接口暴露 `pluginRegistryProbe.fastest()`�
 
 - **只给出结束对话框那次运行的日志路径**——详情给出的是该运行的完整 Host 日志，位于 Host 文件系统；更早的换源尝试没有入口，连接远端 Host 的浏览器也可能打不开该路径。
 - **页面生命周期**——刷新浏览器会丢失跟踪的请求与输出。同一页面内重连可以恢复活动请求；Host 不保留已完成的结果。profile 文件锁串行化安装写入。
+- **设置节规则只读取一次**——`pluginRegistryProbe` Remote 在页面挂载时返回一次配置的规则，因此新增或删除规则的 profile 改动要刷新后才生效；组合包条目的变化仍然实时跟随。
 - **只管理组合包**——没有组合包 patch 的依赖在安装前就被拒绝；profile 里已有的这类依赖不上页面，除非 profile 选中了它；加载普通插件模块仍是文件操作。
 - **行只显示阶段，不显示原因**——失败的行只显示为失败，没有 Host 的错误文本；Host 日志里有。
 - **一次只能安装一个**——对话框一次运行一个 pnpm 命令；第二个 spec 要等前一个完成。

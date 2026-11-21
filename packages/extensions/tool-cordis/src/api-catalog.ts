@@ -2635,8 +2635,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'pluginRegistryProbe',
-    summary: 'Compares public registry responses on the Host; the Client owns the initial selection.',
-    description: 'Compares public registry responses on the Host; the Client owns the initial selection.',
+    summary: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
+    description: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
     methods: [
       {
         signature: '@Remote async fastest(): Promise<string | null>',
@@ -2644,6 +2644,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
         returns: 'the first registry with a successful response, or null when disabled or neither responds successfully; results are cached.',
         throws: ['rejects when the service has been unloaded.'],
+      },
+      {
+        signature: '@Remote settingsSections(): Promise<SettingsSection[]>',
+        description: 'Read the bundles whose configuration also opens as a Settings section.',
+        parameters: [],
+        returns: 'the configured `{ package, label }` rules, in Settings order.',
       },
     ],
   },
@@ -9606,6 +9612,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SettingsSecretView',
     declaration: 'export interface SettingsSecretView {\n    path: string[];\n    set: boolean;\n}',
+  },
+  {
+    name: 'SettingsSection',
+    declaration: 'export interface SettingsSection {\n    package: string;\n    label: string;\n}',
   },
   {
     name: 'ShareAccess',
