@@ -55,6 +55,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/client/ui-entry-customization': { kind: 'none', reason: 'Controls browser launchers and prepares a reviewable Creator draft without submitting model input.' },
   'packages/experimental/client-ui-connectors': { kind: 'none', reason: 'The card reads server state and writes one settings field without contributing model context.' },
   'packages/experimental/connectors-bundle': { kind: 'indirect', reason: 'The card and the MCP manager own the server list and the tools those servers contribute.' },
+  'packages/experimental/mcp-oauth': { kind: 'indirect', reason: 'Sign-in contributes OAuth-protected MCP servers and their tools through the manager; the package itself adds no model text.' },
   'packages/experimental/client-ui-cot-translation': { kind: 'indirect', reason: 'The translator owns optional paid queries; normal Session activation delegates startup context to the preset.' },
   'packages/experimental/cot-translation-bundle': { kind: 'indirect', reason: 'The GUI consumer delegates paid query prompts to the translator and normal activation context to the Session preset.' },
   'packages/client/product-analytics': { kind: 'none', reason: 'Desktop analytics observes selected interactions without contributing model context or Session events.' },

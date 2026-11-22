@@ -189,6 +189,40 @@ async probe(name: string, options?: McpProbeOptions): Promise<McpProbeResult>
 
 Source: [`packages/mcp/mcp-manager/src/index.ts`](../../packages/mcp/mcp-manager/src/index.ts)
 
+<a id="ctxmcpoauth--mcpoauthservice"></a>
+
+### `ctx.mcpOAuth` — `McpOAuthService`
+
+OAuth sign-in for MCP connectors. One instance owns the loopback callback listener of the running attempt, the local token gateway, the manager registrations of signed-in servers, and their durable grants.
+
+```ts cordis-catalog
+/**
+ * Start or resume sign-in for one connector. A stored grant whose token is
+ * still usable restores the manager entry without a browser; otherwise the
+ * attempt either returns the authorization URL, one device-flow prompt, a
+ * request for a client id, or a rejection reason.
+ * @param request - connector identity and the flow the card selected.
+ * @returns how this attempt proceeds.
+ */
+@Remote async signIn(request: McpOAuthSignInRequest): Promise<McpOAuthStart>
+
+/**
+ * Report the attempt that last ran for one connector.
+ * @param id - connector id.
+ * @returns idle, pending, connected, or the last failure.
+ */
+@Remote status(id: string): McpOAuthStatus
+
+/**
+ * Stop a pending attempt and withdraw one signed-in connector: remove its
+ * manager entry and delete its stored grant.
+ * @param id - connector id.
+ */
+@Remote async signOut(id: string): Promise<void>
+```
+
+Source: [`packages/experimental/mcp-oauth/src/index.ts`](../../packages/experimental/mcp-oauth/src/index.ts)
+
 <a id="ctxmcpresources--mcpresourceruntime"></a>
 
 ### `ctx.mcpResources` — `McpResourceRuntime`

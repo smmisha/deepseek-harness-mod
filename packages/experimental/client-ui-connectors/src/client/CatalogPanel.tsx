@@ -3,7 +3,7 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { CATALOG_CATEGORIES, type CatalogCategoryId } from './catalog.ts'
 import type {
-  CatalogKeyState, CatalogState, CatalogTile, ConnectorsCardInjected,
+  CatalogKeyState, CatalogState, CatalogTile, ConnectorsCardInjected, OAuthPrompt,
 } from './connectors-card-controller.ts'
 import { NS } from './locales.ts'
 import { statusLabel } from './status.ts'
@@ -14,6 +14,7 @@ export type CatalogActions = Pick<
   ConnectorsCardInjected,
   | 'setCatalogQuery' | 'setCatalogFilter' | 'expandCatalog' | 'connect' | 'requestKey'
   | 'editCatalogKey' | 'cancelCatalogKey' | 'saveCatalogKey' | 'custom'
+  | 'startOAuth' | 'editOAuthClientId' | 'cancelOAuth' | 'disconnectOAuth'
 >
 
 /** Props of the catalog panel. */
@@ -38,8 +39,9 @@ function categoryKey(category: CatalogCategoryId): 'categoryDev' | 'categoryDocs
 }
 
 /** One catalog tile: neutral initial, name, description, and its connect state. */
-function CatalogTileView({ tile, t, actions }: {
+function CatalogTileView({ tile, catalog, t, actions }: {
   tile: CatalogTile
+  catalog: CatalogState
   t: CatalogPanelProps['t']
   actions: CatalogActions
 }) {
@@ -48,17 +50,73 @@ function CatalogTileView({ tile, t, actions }: {
     <div className={css.tileBody}>
       <span className={css.tileName}>{tile.name}</span>
       <span className={css.tileAbout}>{tile.about}</span>
-      {tile.connected && <span className={css.tileState}>{t('connectedLabel')} · {statusLabel(tile.status, t)}</span>}
+      {tile.connected && <span className={css.tileState}>{t('connectedLabel')} {statusLabel(tile.status, t)}</span>}
     </div>
     {tile.connected
-      ? <Tag tone="neutral">{t('connectedLabel')}</Tag>
-      : tile.auth === 'oauth'
-        ? <span className={css.tileHint}>{t('oauthSoon')}</span>
-        : <Button size="sm" aria-label={`${t('connect')} ${tile.name}`}
-          onClick={() => { if (tile.auth === 'key') actions.requestKey(tile.id); else void actions.connect(tile.id) }}>
-          {t('connect')}
+      ? <span className={css.tileActions}>
+        <Tag tone="neutral">{t('connectedLabel')}</Tag>
+        {tile.auth === 'oauth' && <Button size="sm" onClick={() => { void actions.disconnectOAuth(tile.id) }}>
+          {t('oauthDisconnect')}
         </Button>}
+      </span>
+      : tile.auth === 'oauth'
+        ? catalog.oauthAvailable
+          ? <Button size="sm" aria-label={`${t('connect')} ${tile.name}`}
+            onClick={() => { void beginOAuth(tile.id, actions) }}>{t('connect')}</Button>
+          : <span className={css.tileHint}>{t('oauthSoon')}</span>
+        : tile.auth === 'key'
+          ? <Button size="sm" aria-label={`${t('connect')} ${tile.name}`}
+            onClick={() => { actions.requestKey(tile.id) }}>{t('connect')}</Button>
+          : <Button size="sm" aria-label={`${t('connect')} ${tile.name}`}
+            onClick={() => { void actions.connect(tile.id) }}>{t('connect')}</Button>}
   </li>
+}
+
+/** Open the authorization page in the tab the click's gesture allowed; a blocked popup falls back to the inline link. */
+async function beginOAuth(id: string, actions: CatalogActions): Promise<void> {
+  /* v8 ignore next -- jsdom always has a window; the fallback keeps SSR imports safe. */
+  const popup = typeof window === 'undefined' ? null : window.open('about:blank', '_blank')
+  const url = await actions.startOAuth(id)
+  if (url === undefined || popup === null) {
+    popup?.close()
+    return
+  }
+  popup.location.href = url
+}
+
+/** One OAuth attempt's prompt: progress, device code, a client-id request, or a failure. */
+function OAuthPromptView({ prompt, t, actions }: {
+  prompt: OAuthPrompt
+  t: CatalogPanelProps['t']
+  actions: CatalogActions
+}) {
+  return <div className={css.keyPrompt} data-catalog-oauth={prompt.id} data-oauth-phase={prompt.phase}>
+    <span className={css.tileName}>{t('oauthTitle', { name: prompt.name })}</span>
+    {prompt.phase === 'starting' && <span className={css.hint}>{t('oauthStarting')}</span>}
+    {prompt.phase === 'browser' && <>
+      <span className={css.hint}>{t('oauthWaiting')}</span>
+      <a className={css.hint} href={prompt.url} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
+    </>}
+    {prompt.phase === 'device' && <>
+      <span className={css.hint}>{t('oauthDeviceTitle')}</span>
+      <span className={css.userCode}>{t('oauthUserCode', { code: prompt.userCode })}</span>
+      <a className={css.hint} href={prompt.verificationUri} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
+    </>}
+    {prompt.phase === 'needs-client' && <>
+      <span className={css.hint}>{t('oauthClientHint')}</span>
+      <div className={css.field}>
+        <label htmlFor="connectors-oauth-client">{t('oauthClientLabel')}</label>
+        <input id="connectors-oauth-client" value={prompt.clientId}
+          onChange={(event) => { actions.editOAuthClientId(event.target.value) }} />
+      </div>
+      <Button size="sm" disabled={prompt.clientId.trim() === '' || prompt.saving}
+        onClick={() => { void actions.startOAuth(prompt.id, prompt.clientId.trim()) }}>{t('oauthContinue')}</Button>
+    </>}
+    {prompt.phase === 'error' && <p className={css.error} role="alert">{prompt.error}</p>}
+    {prompt.phase !== 'starting' && <div className={css.actions}>
+      <Button size="sm" onClick={() => { actions.cancelOAuth() }}>{t('cancel')}</Button>
+    </div>}
+  </div>
 }
 
 /** Key prompt shown before a key-authenticated connector is written. */
@@ -114,20 +172,21 @@ export function CatalogPanel(props: CatalogPanelProps) {
         onClick={() => { actions.setCatalogFilter(category) }}>{t(categoryKey(category))}</button>)}
     </div>
     {catalog.key !== undefined && <KeyPrompt prompt={catalog.key} t={t} actions={actions} />}
+    {catalog.oauth !== undefined && <OAuthPromptView prompt={catalog.oauth} t={t} actions={actions} />}
     {empty
       ? <p className={css.notice}>{t('noMatches')}</p>
       : <>
         {catalog.recommended.length > 0 && <div className={css.catalogSection} data-catalog-section="recommended">
           <h4 className={css.sectionTitle}>{t('recommended')}</h4>
           <ul className={css.tiles}>
-            {catalog.recommended.map(tile => <CatalogTileView key={tile.id} tile={tile} t={t} actions={actions} />)}
+            {catalog.recommended.map(tile => <CatalogTileView key={tile.id} tile={tile} catalog={catalog} t={t} actions={actions} />)}
           </ul>
         </div>}
         {catalog.sections.map(section => <div key={section.category} className={css.catalogSection}
           data-catalog-section={section.category}>
           <h4 className={css.sectionTitle}>{t(categoryKey(section.category))}</h4>
           <ul className={css.tiles}>
-            {section.tiles.map(tile => <CatalogTileView key={tile.id} tile={tile} t={t} actions={actions} />)}
+            {section.tiles.map(tile => <CatalogTileView key={tile.id} tile={tile} catalog={catalog} t={t} actions={actions} />)}
           </ul>
           {(section.hidden > 0 || section.expanded) && <Button size="sm"
             onClick={() => { actions.expandCatalog(section.category) }}>

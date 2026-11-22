@@ -39,6 +39,7 @@ kind: "package-group"
 | [`action-cards`](action-cards/README.zh.md) | 回答下方的可选操作卡片：提议工具、卡片状态、用户操作与状态通知 | `ctx.actionCards` |
 | [`client-ui-action-cards`](client-ui-action-cards/README.zh.md) | 已完成回答下方的卡片框架、种类正文与提议过程行 | — |
 | [`client-ui-connectors`](client-ui-connectors/README.zh.md) | 插件页上列出 MCP 服务器、实时状态并执行添加/删除/重启/检查/启用动作的卡片 | — |
+| [`mcp-oauth`](mcp-oauth/README.zh.md) | MCP 连接器的 OAuth 登录：PKCE 与 device flow、持久授权和本地令牌网关 | `ctx.mcpOAuth` |
 | [`creation-recommendations`](creation-recommendations/README.zh.md) | 针对明确需求创建持续可用、可移除的界面插件 | — |
 | [`client-ui-creation-recommendations`](client-ui-creation-recommendations/README.zh.md) | 个性化页面卡片正文、位置选择和撤销 | — |
 | [`plugin-recommendations`](plugin-recommendations/README.zh.md) | 在对话中针对明确需求推荐官方插件 | `ctx.pluginRecommendations` |

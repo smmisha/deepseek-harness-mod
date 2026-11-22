@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The Plugins-page connectors card. It offers a catalog of MCP services with search and category filters, lists every MCP server the Host manages with its transport and live state, and supports connect, add, delete, restart, probe, and the enabled switch. It writes through the manager's settings form; environment variables and headers render as names only. The connectors bundle mounts the card on its Plugins page.
+The Plugins-page connectors card. It offers a catalog of MCP services with search and category filters, lists every MCP server the Host manages with its transport and live state, and supports connect, add, delete, restart, probe, and the enabled switch. OAuth entries sign in through the OAuth package's Remote. It writes through the manager's settings form; environment variables and headers render as names only. The connectors bundle mounts the card on its Plugins page.
 
 ## Table of Contents
 
@@ -27,7 +27,7 @@ The Plugins-page connectors card. It offers a catalog of MCP services with searc
 
 The card is part of the [connectors bundle](../connectors-bundle/README.md); enable that bundle and open its page in **Plugins**. The card reads the manager's `watch` stream and the `mcp-manager` settings document.
 
-The card shows the connector catalog above the configured servers. Search matches names, ids, and descriptions; the chips filter one category; **Recommended** ranks GitHub, Notion, Linear, Figma, and Slack; each category previews three entries with **Show all**, and **Custom** opens the add form. **Connect** writes one `streamable-http` server for a no-sign-in entry. A key entry first asks for the key, stores it through `remote.credentials.set`, and writes only a `${credential:NAME}` reference in the URL or headers. OAuth entries stay disabled until OAuth sign-in ships.
+The card shows the connector catalog above the configured servers. Search matches names, ids, and descriptions; the chips filter one category; **Recommended** ranks GitHub, Notion, Linear, Figma, and Slack; each category previews three entries with **Show all**, and **Custom** opens the add form. **Connect** writes one `streamable-http` server for a no-sign-in entry. A key entry first asks for the key, stores it through `remote.credentials.set`, and writes only a `${credential:NAME}` reference in the URL or headers. An OAuth entry opens the sign-in page in a new tab, shows the device code for GitHub, asks for a client id when the server refuses automatic registration, and offers **Disconnect** once signed in; the OAuth host keeps the grant and the real token.
 
 Each row shows the server name, its transport, and its live state. **Connected** rows show the registered tool count; **disabled** rows keep their configuration; a failed row shows the manager's diagnostic. **Restart** rebuilds one server from its current entry, and **Probe** connects once, lists the advertised tools, and closes without touching the live instance. The **Enabled** switch writes the settings document's `servers.<name>.enabled`; switching it off unmounts the instance while keeping the entry.
 
@@ -72,7 +72,7 @@ No direct effect; the MCP manager owns the request-prefix effect when a server's
 
 - **One entry per connect or save** — the catalog creates a server entry; editing an existing entry stays in the settings document.
 - **Write-once commands and credentials** — the card adds and deletes entries but never edits an existing command, URL, or credential template.
-- **OAuth connectors wait for sign-in** — the catalog shows every OAuth entry with a coming-soon hint instead of a connect button.
+- **OAuth sign-in needs the OAuth package** — the card opens its sign-in page and polls it; without that package every OAuth entry keeps the coming-soon hint.
 - **Plugin-registered servers are read-only** — a plugin contributes such an entry for its own lifetime, so the card omits its switch and delete button.
 - **Inherited entries cannot be deleted** — a server the profile composes can only be switched off; the user layer owns deletion.
 - **Names only for secrets** — environment-variable and header values resolve on the Host and never reach the browser.

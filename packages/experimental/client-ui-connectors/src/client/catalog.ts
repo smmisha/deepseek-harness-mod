@@ -32,6 +32,10 @@ export interface CatalogEntry {
   readonly url: string
   /** How the connector signs in. */
   readonly auth: CatalogAuthKind
+  /** Sign-in flow the connector needs, when it differs from the default browser redirect. */
+  readonly oauthFlow?: 'browser' | 'device'
+  /** Scopes the connector's authorization asks for, when the service publishes them. */
+  readonly scopes?: readonly string[]
   /** Key placement, present exactly for key-authenticated entries. */
   readonly key?: CatalogKeySpec
   /** Extra static headers the endpoint requires. */
@@ -53,6 +57,8 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Repositories, issues, and pull requests',
     url: 'https://api.githubcopilot.com/mcp/',
     auth: 'oauth',
+    oauthFlow: 'device',
+    scopes: ['repo', 'read:org'],
     headers: { 'X-MCP-Toolsets': 'context,repos,issues,pull_requests' },
   },
   {

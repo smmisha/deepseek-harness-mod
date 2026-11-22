@@ -2,6 +2,7 @@
 import type { McpManagedServerStatus, McpManagedServerView } from '@deepseek-ai/dsh-mcp-manager/types'
 import type { McpProbeResult } from '@deepseek-ai/dsh-mcp-client/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
+import type { McpOAuthSignInRequest, McpOAuthStart, McpOAuthStatus } from '@deepseek-ai/dsh-mcp-oauth/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsFormPathOp, SettingsFormScope } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
@@ -79,6 +80,32 @@ export interface ConnectorsCredentials {
   set(ref: string, value: string): Promise<RemoteResult<void>>
 }
 
+/** OAuth sign-in calls the catalog makes for OAuth-authenticated entries. */
+export interface ConnectorsOAuth {
+  /**
+   * Start or resume sign-in for one connector.
+   * @param request - connector identity and flow.
+   * @returns how the attempt proceeds.
+   */
+  signIn(request: McpOAuthSignInRequest): Promise<McpOAuthStart>
+  /**
+   * Read the attempt's current state while the card polls.
+   * @param id - connector id.
+   * @returns the attempt state.
+   */
+  status(id: string): Promise<McpOAuthStatus>
+  /**
+   * Stop a pending attempt without touching a stored grant.
+   * @param id - connector id.
+   */
+  cancel(id: string): Promise<void>
+  /**
+   * Withdraw one signed-in connector and delete its grant.
+   * @param id - connector id.
+   */
+  signOut(id: string): Promise<void>
+}
+
 /** Everything the controller needs from its plugin context. */
 export interface ConnectorsControllerOptions {
   /** Host-backed configuration form for the manager's entry. */
@@ -87,6 +114,8 @@ export interface ConnectorsControllerOptions {
   readonly host: ConnectorsHost
   /** Credential storage behind the catalog's key connectors. */
   readonly credentials: ConnectorsCredentials
+  /** OAuth sign-in behind the catalog's OAuth connectors, when that package is mounted. */
+  readonly oauth?: ConnectorsOAuth
   /** Optional diagnostic sink. */
   readonly logger?: ConnectorsLogger
 }
@@ -116,6 +145,27 @@ export interface CatalogTile {
   /** Current manager status for a connected server. */
   readonly status?: McpManagedServerStatus
 }
+
+/** Facts every OAuth phase shares. */
+export interface OAuthPromptBase {
+  /** Catalog id being connected. */
+  readonly id: string
+  /** Display name for the prompt heading. */
+  readonly name: string
+  /** Client-id draft for a server that refuses automatic registration. */
+  readonly clientId: string
+  /** Whether a start request is in flight. */
+  readonly saving: boolean
+}
+
+/** One OAuth attempt the panel renders, discriminated by its phase. */
+export type OAuthPrompt = OAuthPromptBase & (
+  | { readonly phase: 'starting' }
+  | { readonly phase: 'browser'; readonly url: string }
+  | { readonly phase: 'device'; readonly userCode: string; readonly verificationUri: string }
+  | { readonly phase: 'needs-client' }
+  | { readonly phase: 'error'; readonly error: string }
+)
 
 /** One rendered category section. */
 export interface CatalogSection {
@@ -159,6 +209,10 @@ export interface CatalogState {
   readonly sections: readonly CatalogSection[]
   /** Open key prompt, when one is shown. */
   readonly key?: CatalogKeyState
+  /** Open OAuth prompt, when one is shown. */
+  readonly oauth?: OAuthPrompt
+  /** Whether the OAuth sign-in package is mounted. */
+  readonly oauthAvailable: boolean
 }
 
 /** Draft of one server the reader is adding. */
@@ -325,6 +379,25 @@ export interface ConnectorsCardInjected {
   readonly cancelCatalogKey: () => void
   /** Store the key and write the connector entry. */
   readonly saveCatalogKey: () => Promise<void>
+  /**
+   * Start or resume OAuth sign-in for one connector.
+   * @param id - catalog id.
+   * @param clientId - reader-supplied client id for a server without dynamic registration.
+   * @returns the authorization URL a browser attempt should open.
+   */
+  readonly startOAuth: (id: string, clientId?: string) => Promise<string | undefined>
+  /**
+   * Replace the client-id draft for a server without dynamic registration.
+   * @param value - new draft text.
+   */
+  readonly editOAuthClientId: (value: string) => void
+  /** Stop the current OAuth attempt and close its prompt. */
+  readonly cancelOAuth: () => void
+  /**
+   * Withdraw one signed-in OAuth connector and delete its grant.
+   * @param id - catalog id.
+   */
+  readonly disconnectOAuth: (id: string) => Promise<void>
   /** Open the custom-server add form. */
   readonly custom: () => void
 }
@@ -445,6 +518,8 @@ export class ConnectorsCardController {
   private catalogFilter: ConnectorsCatalogFilter = 'all'
   private readonly catalogExpanded = new Set<CatalogCategoryId>()
   private catalogKey: CatalogKeyState | undefined
+  private oauthPrompt: OAuthPrompt | undefined
+  private oauthTimer: ReturnType<typeof setInterval> | undefined
 
   /** @param options - the manager's settings form, Remote calls, and diagnostics sink. */
   constructor(private readonly options: ConnectorsControllerOptions) {
@@ -551,7 +626,9 @@ export class ConnectorsCardController {
       filter: this.catalogFilter,
       recommended,
       sections,
+      oauthAvailable: this.options.oauth !== undefined,
       ...this.catalogKey === undefined ? {} : { key: this.catalogKey },
+      ...this.oauthPrompt === undefined ? {} : { oauth: this.oauthPrompt },
     }
   }
 
@@ -583,6 +660,10 @@ export class ConnectorsCardController {
       editCatalogKey: (value) => { this.editCatalogKey(value) },
       cancelCatalogKey: () => { this.cancelCatalogKey() },
       saveCatalogKey: async () => { await this.saveCatalogKey() },
+      startOAuth: async (id, clientId) => await this.startOAuth(id, clientId),
+      editOAuthClientId: (value) => { this.editOAuthClientId(value) },
+      cancelOAuth: () => { this.cancelOAuth() },
+      disconnectOAuth: async (id) => { await this.disconnectOAuth(id) },
       custom: () => { this.openAdd() },
     }
   }
@@ -802,6 +883,147 @@ export class ConnectorsCardController {
     }
   }
 
+  /**
+   * Start or resume OAuth sign-in for one connector.
+   * @param id - catalog id.
+   * @param clientId - reader-supplied client id for a server without dynamic registration.
+   * @returns the authorization URL a browser attempt should open.
+   */
+  async startOAuth(id: string, clientId?: string): Promise<string | undefined> {
+    const entry = CONNECTOR_CATALOG_BY_ID.get(id)
+    if (entry === undefined || entry.auth !== 'oauth' || this.options.oauth === undefined) return undefined
+    if (this.oauthPrompt?.saving === true) return undefined
+    const draft = clientId ?? this.oauthPrompt?.clientId ?? ''
+    this.oauthPrompt = { id, name: entry.name, phase: 'starting', clientId: draft, saving: true }
+    this.stopOAuthPoll()
+    this.publish()
+    try {
+      const start = await this.options.oauth.signIn({
+        id,
+        name: entry.name,
+        url: entry.url,
+        ...entry.scopes === undefined ? {} : { scopes: entry.scopes },
+        ...clientId === undefined ? {} : { clientId },
+        ...entry.oauthFlow === 'device' ? { device: true } : {},
+      })
+      return this.applyOAuthStart(id, entry.name, start)
+    } catch (error) {
+      this.oauthPrompt = { id, name: entry.name, phase: 'error', clientId: draft, saving: false, error: messageOf(error) }
+      this.publish()
+      return undefined
+    }
+  }
+
+  /** Publish the Host's start result and arm polling for a pending attempt. */
+  private applyOAuthStart(id: string, name: string, start: McpOAuthStart): string | undefined {
+    switch (start.kind) {
+      case 'connected':
+        this.oauthPrompt = undefined
+        this.stopOAuthPoll()
+        this.publish()
+        return undefined
+      case 'browser':
+        this.oauthPrompt = { id, name, phase: 'browser', clientId: '', saving: false, url: start.url }
+        this.startOAuthPoll(id)
+        this.publish()
+        return start.url
+      case 'device':
+        this.oauthPrompt = {
+          id, name, phase: 'device', clientId: '', saving: false,
+          userCode: start.userCode, verificationUri: start.verificationUri,
+        }
+        this.startOAuthPoll(id)
+        this.publish()
+        return undefined
+      case 'needs-client':
+        this.oauthPrompt = { id, name, phase: 'needs-client', clientId: '', saving: false }
+        this.publish()
+        return undefined
+      case 'rejected':
+        this.oauthPrompt = { id, name, phase: 'error', clientId: '', saving: false, error: start.message }
+        this.publish()
+        return undefined
+    }
+  }
+
+  /**
+   * Replace the client-id draft for a server without dynamic registration.
+   * @param value - new draft text.
+   */
+  editOAuthClientId(value: string): void {
+    if (this.oauthPrompt === undefined) return
+    this.oauthPrompt = { ...this.oauthPrompt, clientId: value }
+    this.publish()
+  }
+
+  /** Stop the current OAuth attempt and close its prompt. */
+  cancelOAuth(): void {
+    const prompt = this.oauthPrompt
+    this.stopOAuthPoll()
+    this.oauthPrompt = undefined
+    this.publish()
+    if (prompt !== undefined && this.options.oauth !== undefined) {
+      void this.options.oauth.cancel(prompt.id).catch(() => {})
+    }
+  }
+
+  /**
+   * Withdraw one signed-in OAuth connector and delete its grant.
+   * @param id - catalog id.
+   */
+  async disconnectOAuth(id: string): Promise<void> {
+    if (this.options.oauth === undefined) return
+    try {
+      await this.options.oauth.signOut(id)
+    } catch (error) {
+      this.fail({ kind: 'action', message: messageOf(error) })
+      return
+    }
+    if (this.oauthPrompt?.id === id) {
+      this.stopOAuthPoll()
+      this.oauthPrompt = undefined
+    }
+    this.publish()
+  }
+
+  /** Start polling the Host for the attempt's state. */
+  private startOAuthPoll(id: string): void {
+    this.stopOAuthPoll()
+    this.oauthTimer = setInterval(() => { void this.pollOAuth(id) }, 1_000)
+  }
+
+  /** Stop any OAuth polling timer. */
+  private stopOAuthPoll(): void {
+    if (this.oauthTimer === undefined) return
+    clearInterval(this.oauthTimer)
+    this.oauthTimer = undefined
+  }
+
+  /** Poll the Host once and publish the transition. */
+  private async pollOAuth(id: string): Promise<void> {
+    /* v8 ignore next -- a timer only arms while the OAuth package is mounted. */
+    if (this.options.oauth === undefined) return
+    let status: McpOAuthStatus
+    try {
+      status = await this.options.oauth.status(id)
+    } catch {
+      return
+    }
+    const prompt = this.oauthPrompt
+    if (prompt === undefined || prompt.id !== id) {
+      this.stopOAuthPoll()
+      return
+    }
+    if (status.state === 'connected') {
+      this.oauthPrompt = undefined
+      this.stopOAuthPoll()
+    } else if (status.state === 'error') {
+      this.oauthPrompt = { ...prompt, phase: 'error', error: status.message, saving: false }
+      this.stopOAuthPoll()
+    }
+    this.publish()
+  }
+
   /** Validate the draft into a server entry, recording the first refusal. */
   private validDraft(snapshot: ReturnType<SettingsFormScope<ConnectorsSettings>['getSnapshot']>): ConnectorsServerSettings | undefined {
     const name = this.draft.name.trim()
@@ -907,6 +1129,7 @@ export class ConnectorsCardController {
     this.streamAbort.abort()
     for (const abort of this.probeAborts) abort.abort()
     this.probeAborts.clear()
+    this.stopOAuthPoll()
     this.unsubscribe()
   }
 }

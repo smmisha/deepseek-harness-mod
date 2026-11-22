@@ -123,6 +123,10 @@ export function ConnectorsCard(props: ConnectorsCardProps) {
     editCatalogKey: props.editCatalogKey,
     cancelCatalogKey: props.cancelCatalogKey,
     saveCatalogKey: props.saveCatalogKey,
+    startOAuth: props.startOAuth,
+    editOAuthClientId: props.editOAuthClientId,
+    cancelOAuth: props.cancelOAuth,
+    disconnectOAuth: props.disconnectOAuth,
     custom: props.custom,
   }
   if (!state.available) return <p className={css.notice} role="status">{t('unavailable')}</p>

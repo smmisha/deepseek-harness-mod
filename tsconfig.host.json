@@ -574,6 +574,8 @@
     { "path": "./packages/team/agent-team" },
     { "path": "./packages/experimental/inspector-profile" },
     { "path": "./packages/experimental/liveshare-protocol/tsconfig.host.json" },
+    { "path": "./packages/experimental/mcp-oauth" },
+    { "path": "./packages/experimental/liveshare/tsconfig.host.json" },
     { "path": "./packages/team/tool-agent-team" },
     { "path": "./packages/experimental/liveshare/tsconfig.host.json" },
     { "path": "./packages/workflow/workflow" },

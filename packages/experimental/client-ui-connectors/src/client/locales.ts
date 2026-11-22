@@ -97,10 +97,25 @@ export const zh = {
   'keyInvalid': '请输入密钥。',
   'keyFailed': '无法保存密钥或连接连接器。',
   'custom': '自定义',
+  'oauthTitle': '登录 {name}',
+  'oauthStarting': '正在开始登录…',
+  'oauthWaiting': '请在浏览器中完成登录。',
+  'oauthOpenPage': '打开登录页',
+  'oauthDeviceTitle': '使用此代码确认登录',
+  'oauthUserCode': '代码：{code}',
+  'oauthClientHint': '服务器不支持自动注册。请输入应用的 client id。',
+  'oauthClientLabel': 'Client ID',
+  'oauthContinue': '继续',
+  'oauthFailed': '登录未完成。',
+  'oauthDisconnect': '断开连接',
 } satisfies Record<string, string>
 
 /** Keys every dictionary carries. */
 export type ConnectorsKey = keyof typeof zh
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap { connectors: ConnectorsKey }
+}
 
 /** English copy. */
 export const en = {
@@ -196,6 +211,17 @@ export const en = {
   keyInvalid: 'Enter the key.',
   keyFailed: 'Could not save the key or connect the connector.',
   custom: 'Custom',
+  oauthTitle: 'Sign in to {name}',
+  oauthStarting: 'Starting sign-in…',
+  oauthWaiting: 'Finish signing in in your browser.',
+  oauthOpenPage: 'Open sign-in page',
+  oauthDeviceTitle: 'Confirm sign-in with this code',
+  oauthUserCode: 'Code: {code}',
+  oauthClientHint: "The server does not support automatic registration. Enter the application's client id.",
+  oauthClientLabel: 'Client ID',
+  oauthContinue: 'Continue',
+  oauthFailed: 'Sign-in did not finish.',
+  oauthDisconnect: 'Disconnect',
 } satisfies Record<ConnectorsKey, string>
 
 /** Japanese dictionary, checked against the English keys. */
@@ -292,6 +318,17 @@ export const ja = {
   keyInvalid: 'キーを入力してください。',
   keyFailed: 'キーの保存または接続に失敗しました。',
   custom: 'カスタム',
+  oauthTitle: '{name} にサインイン',
+  oauthStarting: 'サインインを開始しています…',
+  oauthWaiting: 'ブラウザでサインインを完了してください。',
+  oauthOpenPage: 'サインインページを開く',
+  oauthDeviceTitle: 'このコードでサインインを確認',
+  oauthUserCode: 'コード: {code}',
+  oauthClientHint: 'サーバーは自動登録に対応していません。アプリの client id を入力してください。',
+  oauthClientLabel: 'Client ID',
+  oauthContinue: '続行',
+  oauthFailed: 'サインインが完了しませんでした。',
+  oauthDisconnect: '切断',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -388,6 +425,17 @@ export const es = {
   keyInvalid: 'Introduzca la clave.',
   keyFailed: 'No se pudo guardar la clave ni conectar el conector.',
   custom: 'Personalizado',
+  oauthTitle: 'Iniciar sesión en {name}',
+  oauthStarting: 'Iniciando sesión…',
+  oauthWaiting: 'Termine de iniciar sesión en el navegador.',
+  oauthOpenPage: 'Abrir página de inicio de sesión',
+  oauthDeviceTitle: 'Confirme el inicio de sesión con este código',
+  oauthUserCode: 'Código: {code}',
+  oauthClientHint: 'El servidor no admite el registro automático. Introduzca el client id de la aplicación.',
+  oauthClientLabel: 'Client ID',
+  oauthContinue: 'Continuar',
+  oauthFailed: 'El inicio de sesión no terminó.',
+  oauthDisconnect: 'Desconectar',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -484,6 +532,17 @@ export const fr = {
   keyInvalid: 'Saisissez la clé.',
   keyFailed: 'Impossible d’enregistrer la clé ou de connecter le connecteur.',
   custom: 'Personnalisé',
+  oauthTitle: 'Connexion à {name}',
+  oauthStarting: 'Démarrage de la connexion…',
+  oauthWaiting: 'Terminez la connexion dans votre navigateur.',
+  oauthOpenPage: 'Ouvrir la page de connexion',
+  oauthDeviceTitle: 'Confirmez la connexion avec ce code',
+  oauthUserCode: 'Code : {code}',
+  oauthClientHint: 'Le serveur ne prend pas en charge l’enregistrement automatique. Saisissez le client id de l’application.',
+  oauthClientLabel: 'Client ID',
+  oauthContinue: 'Continuer',
+  oauthFailed: 'La connexion ne s’est pas terminée.',
+  oauthDisconnect: 'Déconnecter',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -580,6 +639,17 @@ export const de = {
   keyInvalid: 'Geben Sie den Schlüssel ein.',
   keyFailed: 'Schlüssel speichern oder Konnektor verbinden fehlgeschlagen.',
   custom: 'Eigener',
+  oauthTitle: 'Anmeldung bei {name}',
+  oauthStarting: 'Anmeldung wird gestartet…',
+  oauthWaiting: 'Schließen Sie die Anmeldung im Browser ab.',
+  oauthOpenPage: 'Anmeldeseite öffnen',
+  oauthDeviceTitle: 'Bestätigen Sie die Anmeldung mit diesem Code',
+  oauthUserCode: 'Code: {code}',
+  oauthClientHint: 'Der Server unterstützt keine automatische Registrierung. Geben Sie die Client-ID der Anwendung ein.',
+  oauthClientLabel: 'Client-ID',
+  oauthContinue: 'Weiter',
+  oauthFailed: 'Die Anmeldung wurde nicht abgeschlossen.',
+  oauthDisconnect: 'Trennen',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -676,6 +746,17 @@ export const ru = {
   keyInvalid: 'Введите ключ.',
   keyFailed: 'Не удалось сохранить ключ или подключить коннектор.',
   custom: 'Свой',
+  oauthTitle: 'Вход в {name}',
+  oauthStarting: 'Начинаем вход…',
+  oauthWaiting: 'Завершите вход в браузере.',
+  oauthOpenPage: 'Открыть страницу входа',
+  oauthDeviceTitle: 'Подтвердите вход по коду',
+  oauthUserCode: 'Код: {code}',
+  oauthClientHint: 'Сервер не поддерживает автоматическую регистрацию. Укажите client id приложения.',
+  oauthClientLabel: 'Client ID',
+  oauthContinue: 'Продолжить',
+  oauthFailed: 'Вход не завершён.',
+  oauthDisconnect: 'Отключить',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -772,4 +853,15 @@ export const pt = {
   keyInvalid: 'Informe a chave.',
   keyFailed: 'Não foi possível salvar a chave nem conectar o conector.',
   custom: 'Personalizado',
+  oauthTitle: 'Entrar em {name}',
+  oauthStarting: 'Iniciando login…',
+  oauthWaiting: 'Conclua o login no navegador.',
+  oauthOpenPage: 'Abrir página de login',
+  oauthDeviceTitle: 'Confirme o login com este código',
+  oauthUserCode: 'Código: {code}',
+  oauthClientHint: 'O servidor não oferece registro automático. Informe o client id do aplicativo.',
+  oauthClientLabel: 'Client ID',
+  oauthContinue: 'Continuar',
+  oauthFailed: 'O login não foi concluído.',
+  oauthDisconnect: 'Desconectar',
 } satisfies Record<keyof typeof en, string>
