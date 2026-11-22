@@ -17,7 +17,7 @@ export const BUNDLE = '@deepseek-ai/dsh-connectors-bundle'
 /** Loader row id whose settings document owns the managed servers. */
 export const MCP_MANAGER_ROW = 'mcp-manager'
 
-/** Services the card needs: Remote calls, slots, locale, and the manager's settings form. */
+/** Services the card needs: the mounted manager Remote plus slots, locale, and the settings form. */
 export const inject = ['remote', 'slots', 'locale', 'configForms']
 
 /**
@@ -27,18 +27,22 @@ export const inject = ['remote', 'slots', 'locale', 'configForms']
  */
 export function mountConnectors(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { en, zh, ja, es, fr, de, ru, pt }), 'connectors: dictionaries')
-  const host: ConnectorsHost = {
-    watch: signal => ctx.remote.mcpManager.watch(signal),
-    restart: name => ctx.remote.mcpManager.restart(name),
-    probe: (name, signal) => ctx.remote.mcpManager.probe(name, signal),
-  }
-  const controller = new ConnectorsCardController({
-    scope: ctx.configForms.get<ConnectorsSettings>(MCP_MANAGER_ROW), host, logger: ctx.logger,
+  // The manager namespace arrives after the Remote contribution mounts, so wait for that exact service.
+  ctx.inject(['remote.mcpManager'], (child) => {
+    const manager = child.remote.mcpManager
+    const host: ConnectorsHost = {
+      watch: signal => manager.watch(signal),
+      restart: name => manager.restart(name),
+      probe: (name, signal) => manager.probe(name, signal),
+    }
+    const controller = new ConnectorsCardController({
+      scope: child.configForms.get<ConnectorsSettings>(MCP_MANAGER_ROW), host, logger: child.logger,
+    })
+    child.effect(() => () => { controller.dispose() }, 'connectors: card state')
+    child.slots.inject('plugins.bundle.config', () => child.slots.register({
+      name: 'plugins.bundle.config', key: BUNDLE, locale: NS, inject: () => controller.inject(),
+    }, ConnectorsCard))
   })
-  ctx.effect(() => () => { controller.dispose() }, 'connectors: card state')
-  ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
-    name: 'plugins.bundle.config', key: BUNDLE, locale: NS, inject: () => controller.inject(),
-  }, ConnectorsCard))
 }
 
 /**
