@@ -1,5 +1,5 @@
 /** The plugins-page contribution, its dictionaries, and its state lifetime. */
-import { Context } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
@@ -49,7 +49,12 @@ async function fixture() {
   })())
   const restart = vi.fn(async (): Promise<RemoteResult<void>> => ({ ok: true, value: undefined }))
   const probeCall = vi.fn(async (): Promise<RemoteResult<McpProbeResult>> => ({ ok: true, value: probe }))
-  ctx.provide('remote', { mcpManager: { watch, restart, probe: probeCall } } as never)
+  // The Remote service's traceable proxy resolves `remote.mcpManager` from the dotted namespace service.
+  class TestRemote extends Service {
+    constructor() { super(ctx, 'remote') }
+  }
+  new TestRemote()
+  ctx.provide('remote.mcpManager', { watch, restart, probe: probeCall } as never)
   const locale = new LocaleRuntime(ctx)
   const register = vi.spyOn(locale, 'register')
   ctx.provide('locale', locale)
