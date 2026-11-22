@@ -34,6 +34,8 @@
 .tileAbout { font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .tileState { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
 .tileHint { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); max-width: 180px; text-align: end; }
+.tileActions { display: inline-flex; align-items: center; gap: 6px; }
+.userCode { font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 16px; letter-spacing: 0.08em; color: var(--dsw-alias-label-primary); }
 .keyPrompt { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
 
 .formTitle { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary); }

@@ -70,6 +70,7 @@ describe('release families', () => {
       '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp',
       '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native',
       '@deepseek-ai/dsh-connectors-bundle',
+      '@deepseek-ai/dsh-mcp-oauth',
       '@deepseek-ai/dsh-experimental-cot-translation-bundle',
       '@deepseek-ai/dsh-creation-recommendations',
       '@deepseek-ai/dsh-cua-bundle',

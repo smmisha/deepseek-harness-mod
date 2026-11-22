@@ -2257,6 +2257,30 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'mcpOAuth',
+    summary: 'OAuth sign-in for MCP connectors.',
+    description: 'OAuth sign-in for MCP connectors. One instance owns the loopback callback listener of the running attempt, the local token gateway, the manager registrations of signed-in servers, and their durable grants.',
+    methods: [
+      {
+        signature: '@Remote async signIn(request: McpOAuthSignInRequest): Promise<McpOAuthStart>',
+        description: 'Start or resume sign-in for one connector. A stored grant whose token is still usable restores the manager entry without a browser; otherwise the attempt either returns the authorization URL, one device-flow prompt, a request for a client id, or a rejection reason.',
+        parameters: [{ name: 'request', description: 'connector identity and the flow the card selected.' }],
+        returns: 'how this attempt proceeds.',
+      },
+      {
+        signature: '@Remote status(id: string): McpOAuthStatus',
+        description: 'Report the attempt that last ran for one connector.',
+        parameters: [{ name: 'id', description: 'connector id.' }],
+        returns: 'idle, pending, connected, or the last failure.',
+      },
+      {
+        signature: '@Remote async signOut(id: string): Promise<void>',
+        description: 'Stop a pending attempt and withdraw one signed-in connector: remove its manager entry and delete its stored grant.',
+        parameters: [{ name: 'id', description: 'connector id.' }],
+      },
+    ],
+  },
+  {
     key: 'mcpResources',
     summary: 'Scoped resource access plus three tools shared by configured MCP servers.',
     description: 'Scoped resource access plus three tools shared by configured MCP servers.',
@@ -7620,6 +7644,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'McpManagedServerView',
     declaration: 'export interface McpManagedServerView {\n    name: string;\n    configured: boolean;\n    status: McpManagedServerStatus;\n}',
+  },
+  {
+    name: 'McpOAuthSignInRequest',
+    declaration: 'export interface McpOAuthSignInRequest {\n    readonly id: string;\n    readonly name: string;\n    readonly url: string;\n    readonly scopes?: readonly string[];\n    readonly clientId?: string;\n    readonly device?: boolean;\n}',
+  },
+  {
+    name: 'McpOAuthStart',
+    declaration: 'export type McpOAuthStart = {\n    readonly kind: \'connected\';\n} | {\n    readonly kind: \'browser\';\n    readonly url: string;\n} | {\n    readonly kind: \'device\';\n    readonly userCode: string;\n    readonly verificationUri: string;\n    readonly interval: number;\n    readonly expiresAt: number;\n} | {\n    readonly kind: \'needs-client\';\n} | {\n    readonly kind: \'rejected\';\n    readonly message: string;\n};',
+  },
+  {
+    name: 'McpOAuthStatus',
+    declaration: 'export type McpOAuthStatus = {\n    readonly state: \'idle\';\n} | {\n    readonly state: \'pending\';\n} | {\n    readonly state: \'connected\';\n} | {\n    readonly state: \'error\';\n    readonly message: string;\n};',
   },
   {
     name: 'McpProbeFailure',

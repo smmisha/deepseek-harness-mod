@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Enable the **Connectors (MCP)** page in Plugins. The card offers a catalog of MCP services with search and category filters, lists every MCP server the Host manages with its transport and live state, and supports connect, add, delete, restart, probe, and an enabled switch. It writes through the manager's settings form; secret values appear as names only. The MCP manager already ships in Web and Desktop, so the bundle adds the card alone.
+Enable the **Connectors (MCP)** page in Plugins. The card offers a catalog of MCP services with search and category filters, lists every MCP server the Host manages with its transport and live state, and supports connect, add, delete, restart, probe, and an enabled switch. OAuth connectors sign in through the bundled OAuth package. It writes through the manager's settings form; secret values appear as names only. The MCP manager already ships in Web and Desktop, so the bundle adds the card and its sign-in service.
 
 ## Table of Contents
 
@@ -27,7 +27,9 @@ Enable the **Connectors (MCP)** page in Plugins. The card offers a catalog of MC
 
 In Web or Desktop, open **Plugins**, then **Experimental plugins → More**, and switch on **Connectors (MCP)**. An enabled bundle also appears in the main plugin list; switching it off returns it to the Experimental plugins list only.
 
-Open the card to browse the catalog and the managed servers. Search matches names, ids, and descriptions; the chips filter one category; **Recommended** ranks GitHub, Notion, Linear, Figma, and Slack; each category previews three entries with **Show all**. **Connect** writes one server for a no-sign-in entry; a key entry first asks for the key, stores it in the credential vault, and keeps only a `${credential:NAME}` reference. OAuth entries stay disabled until sign-in ships.
+Open the card to browse the catalog and the managed servers. Search matches names, ids, and descriptions; the chips filter one category; **Recommended** ranks GitHub, Notion, Linear, Figma, and Slack; each category previews three entries with **Show all**. **Connect** writes one server for a no-sign-in entry; a key entry first asks for the key, stores it in the credential vault, and keeps only a `${credential:NAME}` reference.
+
+An OAuth entry opens the browser for PKCE sign-in, or shows a device code for GitHub. The sign-in service discovers the authorization server, registers the client when the server allows it, and asks for a client id when it does not. The stored grant stays in the credential vault; the manager entry points at a local token gateway, so the access token never reaches the settings document. After a Host restart the entry needs one sign-in again, which restores it from the stored grant without the browser.
 
 **Connected** shows the registered tool count; **disabled** entries keep their configuration; a failed entry shows the manager's diagnostic. **Restart** rebuilds one server from its current entry, and **Probe** connects once, lists tools, and closes without touching the live instance — a disabled entry can be probed too.
 
@@ -77,7 +79,8 @@ The card changes no request content; enabling or disabling a server through its 
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **OAuth connectors wait for sign-in** — the catalog lists every OAuth service with a coming-soon hint instead of a connect action.
+- **OAuth sign-in supports browser PKCE and the GitHub device flow** — another server that only offers a device flow needs its endpoints added to the package before it can sign in.
+- **A Host restart ends signed-in entries** — the grant stays stored, so the next sign-in restores the entry from it without a browser.
 - **One entry per connect or save** — the catalog creates a server entry; editing an existing entry stays in the settings document.
 - **Commands and credentials are write-once here** — the card adds and deletes entries but never edits an existing command, URL, or credential template.
 - **Plugin-registered servers are read-only** — an entry a plugin contributes is enabled while the plugin runs, so its switch and delete button do not appear.

@@ -34,11 +34,12 @@ const emptyDraft: ConnectorsDraft = {
 
 const closedAdd: ConnectorsAddState = { open: false, saving: false, draft: emptyDraft }
 
-const closedCatalog: CatalogState = { query: '', filter: 'all', recommended: [], sections: [] }
+const closedCatalog: CatalogState = { query: '', filter: 'all', recommended: [], sections: [], oauthAvailable: false }
 
 type CardAction = 'toggle' | 'restart' | 'probe' | 'openAdd' | 'cancelAdd' | 'editDraft' | 'saveAdd' | 'remove'
   | 'setCatalogQuery' | 'setCatalogFilter' | 'expandCatalog' | 'connect' | 'requestKey'
   | 'editCatalogKey' | 'cancelCatalogKey' | 'saveCatalogKey' | 'custom'
+  | 'startOAuth' | 'editOAuthClientId' | 'cancelOAuth' | 'disconnectOAuth'
 
 function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsCardInjected, CardAction>> = {}) {
   const store = createSnapshotStore<ConnectorsState>({
@@ -64,6 +65,10 @@ function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsC
     editCatalogKey: vi.fn(),
     cancelCatalogKey: vi.fn(),
     saveCatalogKey: vi.fn(async () => {}),
+    startOAuth: vi.fn(async () => undefined),
+    editOAuthClientId: vi.fn(),
+    cancelOAuth: vi.fn(),
+    disconnectOAuth: vi.fn(async () => {}),
     custom: vi.fn(),
     ...actions,
   } as ConnectorsCardProps

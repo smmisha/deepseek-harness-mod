@@ -4,6 +4,7 @@ import type { McpManagedServerStatus, McpManagedServerView } from '@deepseek-ai/
 import type { McpProbeResult } from '@deepseek-ai/dsh-mcp-client/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
+import type { McpOAuthSignInRequest, McpOAuthStart, McpOAuthStatus } from '@deepseek-ai/dsh-mcp-oauth/types'
 import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import {
   ConnectorsCardController,
@@ -48,7 +49,11 @@ function stream() {
   }
 }
 
-function fixture(settings: ConnectorsSettings | undefined = {}, layers: { base?: unknown; user?: unknown } = {}) {
+function fixture(
+  settings: ConnectorsSettings | undefined = {},
+  layers: { base?: unknown; user?: unknown } = {},
+  withOAuth = true,
+) {
   const form = stubConfigForm<ConnectorsSettings>()
   form.publish({ status: 'ready', writable: true, value: settings, base: layers.base, user: layers.user, revision: 4 })
   const source = stream()
@@ -61,11 +66,22 @@ function fixture(settings: ConnectorsSettings | undefined = {}, layers: { base?:
   const host: ConnectorsHost = { watch, restart, probe: probeCall }
   const logger = { warn: vi.fn() }
   const setCredential = vi.fn(async (_ref: string, _value: string): Promise<RemoteResult<void>> => ({ ok: true, value: undefined }))
+  const oauthSignIn = vi.fn(async (_request: McpOAuthSignInRequest): Promise<McpOAuthStart> => ({ kind: 'browser', url: 'https://auth.example.test/start' }))
+  const oauthStatus = vi.fn(async (_id: string): Promise<McpOAuthStatus> => ({ state: 'pending' }))
+  const oauthCancel = vi.fn(async (_id: string): Promise<void> => {})
+  const oauthSignOut = vi.fn(async (_id: string): Promise<void> => {})
   const controller = new ConnectorsCardController({
-    scope: form.scope, host, credentials: { set: setCredential }, logger,
+    scope: form.scope,
+    host,
+    credentials: { set: setCredential },
+    ...withOAuth ? { oauth: { signIn: oauthSignIn, status: oauthStatus, cancel: oauthCancel, signOut: oauthSignOut } } : {},
+    logger,
   })
   const snapshot = () => controller.inject().hooks.connectors.getSnapshot()
-  return { controller, form, host, watch, restart, probeCall, setCredential, logger, source, snapshot }
+  return {
+    controller, form, host, watch, restart, probeCall, setCredential, oauthSignIn, oauthStatus, oauthCancel,
+    oauthSignOut, logger, source, snapshot,
+  }
 }
 
 describe('ConnectorsCardController', () => {
@@ -730,5 +746,188 @@ describe('ConnectorsCardController catalog', () => {
       b.controller.dispose()
       throw error
     }
+  })
+})
+
+describe('ConnectorsCardController OAuth', () => {
+  it('opens a browser attempt and clears the prompt when the Host reports the connection', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await expect(face.startOAuth('github')).resolves.toBe('https://auth.example.test/start')
+      expect(b.oauthSignIn).toHaveBeenCalledWith({
+        id: 'github', name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/',
+        scopes: ['repo', 'read:org'], device: true,
+      })
+      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'github', phase: 'browser', url: 'https://auth.example.test/start' })
+      expect(b.snapshot().catalog.oauthAvailable).toBe(true)
+      b.oauthStatus.mockResolvedValueOnce({ state: 'pending' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
+      b.oauthStatus.mockResolvedValueOnce({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally {
+      b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts a device attempt, a client-id request, and reports a rejection', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      b.oauthSignIn.mockResolvedValueOnce({
+        kind: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+        interval: 5, expiresAt: Date.now() + 60_000,
+      })
+      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toMatchObject({
+        id: 'github', phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+      })
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'needs-client' })
+      await face.startOAuth('github')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'needs-client', clientId: '' })
+      face.editOAuthClientId('the-client')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ clientId: 'the-client' })
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'rejected', message: 'The server said no.' })
+      await face.startOAuth('github', 'the-client')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'The server said no.' })
+      b.oauthSignIn.mockRejectedValueOnce(new Error('carrier lost'))
+      await face.startOAuth('github')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'carrier lost' })
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'connected' })
+      await face.startOAuth('github')
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally { b.controller.dispose() }
+  })
+
+  it('starts a browser entry that declares neither scopes nor a device flow', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.editOAuthClientId('ignored-before-a-prompt')
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      await face.startOAuth('notion')
+      expect(b.oauthSignIn).toHaveBeenCalledWith({
+        id: 'notion', name: 'Notion', url: 'https://mcp.notion.com/mcp',
+      })
+      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion', phase: 'browser' })
+    } finally { b.controller.dispose() }
+  })
+
+  it('ignores a poll that resolves after its prompt was replaced or closed', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    const firstPoll = Promise.withResolvers<McpOAuthStatus>()
+    try {
+      const face = b.controller.inject()
+      b.oauthStatus.mockImplementationOnce(async () => firstPoll.promise)
+      await face.startOAuth('github')
+      await vi.advanceTimersByTimeAsync(1_000)
+      await face.startOAuth('notion')
+      firstPoll.resolve({ state: 'pending' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion' })
+      const secondPoll = Promise.withResolvers<McpOAuthStatus>()
+      b.oauthStatus.mockImplementationOnce(async () => secondPoll.promise)
+      await vi.advanceTimersByTimeAsync(1_000)
+      face.cancelOAuth()
+      secondPoll.resolve({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally {
+      b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('refuses OAuth starts for other entries, without the package, and while one is in flight', async () => {
+    const b = fixture()
+    const pending = Promise.withResolvers<McpOAuthStart>()
+    b.oauthSignIn.mockImplementationOnce(async () => pending.promise)
+    try {
+      const face = b.controller.inject()
+      await expect(face.startOAuth('exa')).resolves.toBeUndefined()
+      await expect(face.startOAuth('missing')).resolves.toBeUndefined()
+      const first = face.startOAuth('github')
+      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      expect(b.oauthSignIn).toHaveBeenCalledOnce()
+      pending.resolve({ kind: 'connected' })
+      await first
+    } finally { b.controller.dispose() }
+    const noOauth = fixture(undefined, {}, false)
+    try {
+      await expect(noOauth.controller.inject().startOAuth('github')).resolves.toBeUndefined()
+      expect(noOauth.snapshot().catalog.oauthAvailable).toBe(false)
+    } finally { noOauth.controller.dispose() }
+  })
+
+  it('cancels an attempt and clears its prompt', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.cancelOAuth()
+      expect(b.oauthCancel).not.toHaveBeenCalled()
+      await face.startOAuth('github')
+      face.cancelOAuth()
+      expect(b.oauthCancel).toHaveBeenCalledWith('github')
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthCancel.mockRejectedValueOnce(new Error('already gone'))
+      await face.startOAuth('github')
+      face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      expect(b.snapshot().error).toBeUndefined()
+    } finally { b.controller.dispose() }
+  })
+
+  it('reports a polling failure and stops on a prompt change or a failed status read', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('github')
+      b.oauthStatus.mockResolvedValueOnce({ state: 'error', message: 'The browser flow expired.' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'The browser flow expired.' })
+      await face.startOAuth('github')
+      b.oauthStatus.mockRejectedValueOnce(new Error('carrier lost'))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
+      b.oauthStatus.mockResolvedValueOnce({ state: 'idle' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
+      face.cancelOAuth()
+      b.oauthStatus.mockResolvedValueOnce({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally {
+      b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('disconnects a signed-in OAuth connector and reports a refusal', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('github')
+      await face.disconnectOAuth('github')
+      expect(b.oauthSignOut).toHaveBeenCalledWith('github')
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthSignOut.mockRejectedValueOnce(new Error('the Host refused'))
+      await face.disconnectOAuth('github')
+      expect(b.snapshot().error).toEqual({ kind: 'action', message: 'the Host refused' })
+    } finally { b.controller.dispose() }
+    const noOauth = fixture(undefined, {}, false)
+    try {
+      await noOauth.controller.inject().disconnectOAuth('github')
+    } finally { noOauth.controller.dispose() }
+  })
+
+  it('disposes without an OAuth timer when no attempt is open', () => {
+    const b = fixture()
+    b.controller.dispose()
   })
 })

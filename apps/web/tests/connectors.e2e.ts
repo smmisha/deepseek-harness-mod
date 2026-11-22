@@ -90,7 +90,10 @@ it('shows the empty card and its add form in the real Web composition', async ()
     const catalog = detail.locator('[data-connector-catalog]')
     await catalog.getByText('连接器', { exact: true }).waitFor()
     await catalog.getByText('GitHub', { exact: true }).first().waitFor()
-    expect(await catalog.getByText('需要 OAuth 登录——即将推出').count()).toBeGreaterThan(0)
+    // The bundle also mounts the OAuth host, so an OAuth entry is connectable instead of hinted.
+    expect(await catalog.locator('[data-catalog-section="recommended"]').getByRole('button', { name: '连接 GitHub', exact: true }).count()).toBe(1)
+    expect(await catalog.getByText('需要 OAuth 登录——即将推出').count()).toBe(0)
+    expect(card.scaffold.ctx.get('mcpOAuth')).toBeDefined()
     // A no-sign-in connector connects through the real settings form.
     const search = catalog.getByLabel('搜索', { exact: true })
     await search.fill('DeepWiki')

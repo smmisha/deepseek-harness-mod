@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CatalogPanel, ConfiguredServersTitle, type CatalogActions, type CatalogPanelProps,
 } from '../src/client/CatalogPanel.tsx'
-import type { CatalogKeyState, CatalogTile } from '../src/client/connectors-card-controller.ts'
+import type { CatalogKeyState, CatalogTile, OAuthPrompt } from '../src/client/connectors-card-controller.ts'
 import { en } from '../src/client/locales.ts'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 type Translate = CatalogPanelProps['t']
 
@@ -29,12 +29,16 @@ function actions(): CatalogActions {
     editCatalogKey: vi.fn(),
     cancelCatalogKey: vi.fn(),
     saveCatalogKey: vi.fn(async () => {}),
+    startOAuth: vi.fn(async () => undefined),
+    editOAuthClientId: vi.fn(),
+    cancelOAuth: vi.fn(),
+    disconnectOAuth: vi.fn(async () => {}),
     custom: vi.fn(),
   }
 }
 
-function renderPanel(catalog: CatalogPanelProps['catalog'], acts: CatalogActions = actions()) {
-  render(<CatalogPanel t={t} catalog={catalog} actions={acts} />)
+function renderPanel(catalog: Omit<CatalogPanelProps['catalog'], 'oauthAvailable'> & { readonly oauthAvailable?: boolean }, acts: CatalogActions = actions()) {
+  render(<CatalogPanel t={t} catalog={{ oauthAvailable: false, ...catalog }} actions={acts} />)
   return acts
 }
 
@@ -147,5 +151,98 @@ describe('CatalogPanel', () => {
   it('renders the configured-servers heading beside the catalog', () => {
     render(<ConfiguredServersTitle t={t} />)
     expect(screen.getByText(en.serversTitle)).toBeDefined()
+  })
+
+  it('connects an OAuth entry by opening the authorization page it receives', async () => {
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation(() => opened as never)
+    const acts: CatalogActions = { ...actions(), startOAuth: vi.fn(async () => 'https://auth.example.test/start') }
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledWith('github') })
+    await vi.waitFor(() => { expect(opened.location.href).toBe('https://auth.example.test/start') })
+    expect(opened.close).not.toHaveBeenCalled()
+  })
+
+  it('closes the placeholder tab when no authorization page arrives', async () => {
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation(() => opened as never)
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(opened.close).toHaveBeenCalledOnce() })
+  })
+
+  it('offers disconnect for a connected OAuth entry', () => {
+    const acts = renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{
+        category: 'dev', expanded: false, hidden: 0,
+        tiles: [tile({
+          id: 'github', name: 'GitHub', auth: 'oauth', connected: true,
+          status: { state: 'connected', toolCount: 3, connectedAt: 1 },
+        })],
+      }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.oauthDisconnect }))
+    expect(acts.disconnectOAuth).toHaveBeenCalledWith('github')
+  })
+
+  const prompt = (patch: Partial<OAuthPrompt> & Pick<OAuthPrompt, 'phase'>): OAuthPrompt => ({
+    id: 'github', name: 'GitHub', clientId: '', saving: false, ...patch,
+  }) as OAuthPrompt
+
+  it('renders the OAuth progress, device code, and client-id phases', () => {
+    const acts = actions()
+    renderPanel({ query: '', filter: 'all', recommended: [], sections: [], oauth: prompt({ phase: 'starting', saving: true }) }, acts)
+    expect(screen.getByText(en.oauthStarting)).toBeDefined()
+    expect(screen.queryByRole('button', { name: en.cancel })).toBeNull()
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'browser', url: 'https://auth.example.test/start' }),
+    }, acts)
+    expect(screen.getByText(en.oauthWaiting)).toBeDefined()
+    expect(screen.getByRole('link', { name: en.oauthOpenPage })).toHaveProperty('href', 'https://auth.example.test/start')
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device' }),
+    }, acts)
+    expect(screen.getByText(en.oauthUserCode.replace('{code}', 'ABCD-1234'))).toBeDefined()
+    expect(screen.getByRole('link', { name: en.oauthOpenPage })).toHaveProperty('href', 'https://example.test/device')
+    fireEvent.click(screen.getByRole('button', { name: en.cancel }))
+    expect(acts.cancelOAuth).toHaveBeenCalledOnce()
+  })
+
+  it('asks for and submits a client id, and reports an OAuth failure', () => {
+    const acts = actions()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'needs-client', clientId: '' }),
+    }, acts)
+    expect(screen.getByText(en.oauthClientHint)).toBeDefined()
+    expect(screen.getByRole('button', { name: en.oauthContinue })).toHaveProperty('disabled', true)
+    fireEvent.change(screen.getByLabelText(en.oauthClientLabel), { target: { value: 'client-123' } })
+    expect(acts.editOAuthClientId).toHaveBeenCalledWith('client-123')
+    cleanup()
+    const filled = actions()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'needs-client', clientId: 'client-123' }),
+    }, filled)
+    fireEvent.click(screen.getByRole('button', { name: en.oauthContinue }))
+    expect(filled.startOAuth).toHaveBeenCalledWith('github', 'client-123')
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'error', error: 'The server refused the sign-in.' }),
+    }, acts)
+    expect(screen.getByRole('alert').textContent).toBe('The server refused the sign-in.')
   })
 })

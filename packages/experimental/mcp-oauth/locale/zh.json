@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP OAuth 登录",
+    "description": "登录受 OAuth 保护的 MCP 连接器，并通过管理器贡献它们的工具。"
+  }
+}

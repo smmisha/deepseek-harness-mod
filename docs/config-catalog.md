@@ -2603,6 +2603,29 @@ export interface McpManagedServerEntry {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-manager -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mcp-oauth -->
+<a id="deepseek-aidsh-mcp-oauth"></a>
+
+## `@deepseek-ai/dsh-mcp-oauth`
+
+- `inject`: `mcpManager` · `credentials`
+- `source`: [`packages/experimental/mcp-oauth/src/index.ts:48`](../packages/experimental/mcp-oauth/src/index.ts)
+
+```ts config-catalog
+/** Live plugin configuration. */
+export interface Config {
+  /** Loopback callback port; 0 asks the OS for a free one. */
+  callbackPort: number
+  /** Gateway port; 0 asks the OS for a free one. */
+  gatewayPort: number
+  /** How long one browser or device attempt may stay pending without a token. */
+  signInTimeoutMs: number
+  /** Per-request timeout for discovery and token calls. */
+  requestTimeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-oauth -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 <a id="deepseek-aidsh-message-feedback"></a>
 
