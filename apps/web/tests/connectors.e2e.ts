@@ -82,15 +82,49 @@ async function closeRealCard(card: RealCard): Promise<void> {
 
 it('shows the empty card and its add form in the real Web composition', async () => {
   const card = await openRealCard(false)
+  const { detail, settingsPath } = card
   try {
-    await card.detail.getByText('暂无连接器', { exact: true }).waitFor()
-    expect(await card.detail.textContent()).not.toContain('无法读取服务器状态。')
-    await card.detail.getByRole('button', { name: '添加', exact: true }).click()
-    await card.detail.getByLabel('名称', { exact: true }).waitFor()
-    await card.detail.getByLabel('名称', { exact: true }).fill('local')
-    await card.detail.getByLabel('命令', { exact: true }).fill('npx')
-    await card.detail.getByRole('button', { name: '取消', exact: true }).click()
-    await card.detail.getByText('暂无连接器', { exact: true }).waitFor()
+    await detail.getByText('暂无连接器', { exact: true }).waitFor()
+    expect(await detail.textContent()).not.toContain('无法读取服务器状态。')
+    // The catalog comes from the shipped data: recommendations, OAuth hints, and road addresses.
+    const catalog = detail.locator('[data-connector-catalog]')
+    await catalog.getByText('连接器', { exact: true }).waitFor()
+    await catalog.getByText('GitHub', { exact: true }).first().waitFor()
+    expect(await catalog.getByText('需要 OAuth 登录——即将推出').count()).toBeGreaterThan(0)
+    // A no-sign-in connector connects through the real settings form.
+    const search = catalog.getByLabel('搜索', { exact: true })
+    await search.fill('DeepWiki')
+    await catalog.getByRole('button', { name: '连接 DeepWiki', exact: true }).click()
+    await detail.locator('[data-connectors-servers] [data-connector="deepwiki"]').waitFor()
+    await vi.waitFor(async () => {
+      expect((await configuredServers(settingsPath)).deepwiki).toMatchObject({
+        transport: 'streamable-http', url: 'https://mcp.deepwiki.com/mcp',
+      })
+    })
+    await detail.getByRole('button', { name: '删除 deepwiki', exact: true }).click()
+    await vi.waitFor(async () => { expect(await configuredServers(settingsPath)).not.toHaveProperty('deepwiki') })
+    // A key connector stores the key in the credential vault and keeps only a template.
+    await search.fill('Amap')
+    await catalog.getByRole('button', { name: '连接 Amap', exact: true }).click()
+    await catalog.getByLabel('API 密钥', { exact: true }).fill('e2e-secret-key')
+    await catalog.getByRole('button', { name: '保存', exact: true }).click()
+    await detail.locator('[data-connectors-servers] [data-connector="amap"]').waitFor()
+    await vi.waitFor(async () => {
+      expect((await configuredServers(settingsPath)).amap).toMatchObject({
+        transport: 'streamable-http',
+        url: 'https://mcp.amap.com/mcp?key=${credential:CONNECTOR_AMAP_KEY}',
+      })
+    })
+    expect(await detail.textContent()).not.toContain('e2e-secret-key')
+    await detail.getByRole('button', { name: '删除 amap', exact: true }).click()
+    await vi.waitFor(async () => { expect(await configuredServers(settingsPath)).not.toHaveProperty('amap') })
+    // The custom form still opens from the catalog toolbar.
+    await detail.getByRole('button', { name: '添加', exact: true }).click()
+    await detail.getByLabel('名称', { exact: true }).waitFor()
+    await detail.getByLabel('名称', { exact: true }).fill('local')
+    await detail.getByLabel('命令', { exact: true }).fill('npx')
+    await detail.getByRole('button', { name: '取消', exact: true }).click()
+    await detail.getByText('暂无连接器', { exact: true }).waitFor()
   } finally { await closeRealCard(card) }
 })
 

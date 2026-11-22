@@ -4,6 +4,11 @@ import type { McpProbeResult } from '@deepseek-ai/dsh-mcp-client/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsFormPathOp, SettingsFormScope } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  CATALOG_CATEGORIES, CONNECTOR_CATALOG, CONNECTOR_CATALOG_BY_ID, RECOMMENDED_ENTRIES,
+  catalogEntry, catalogKey, catalogKeySecret, catalogKeyTemplate, catalogNoneServer,
+  type CatalogAuthKind, type CatalogCategoryId, type CatalogEntry, type CatalogKeySpec,
+} from './catalog.ts'
 
 /** One server transport the manager accepts. */
 export type ConnectorsTransport = 'stdio' | 'streamable-http'
@@ -64,12 +69,24 @@ export interface ConnectorsLogger {
   warn(message: string): void
 }
 
+/** Credential storage calls the card makes for key-authenticated catalog entries. */
+export interface ConnectorsCredentials {
+  /**
+   * Store one secret under a reference; no read path returns the value.
+   * @param ref - credential reference name.
+   * @param value - non-empty secret.
+   */
+  set(ref: string, value: string): Promise<RemoteResult<void>>
+}
+
 /** Everything the controller needs from its plugin context. */
 export interface ConnectorsControllerOptions {
   /** Host-backed configuration form for the manager's entry. */
   readonly scope: SettingsFormScope<ConnectorsSettings>
   /** Manager Remote calls. */
   readonly host: ConnectorsHost
+  /** Credential storage behind the catalog's key connectors. */
+  readonly credentials: ConnectorsCredentials
   /** Optional diagnostic sink. */
   readonly logger?: ConnectorsLogger
 }
@@ -78,6 +95,71 @@ export interface ConnectorsControllerOptions {
 export type ConnectorsError =
   | { readonly kind: 'write' }
   | { readonly kind: 'action'; readonly message?: string }
+
+/** Catalog filter: one category or every entry. */
+export type ConnectorsCatalogFilter = 'all' | CatalogCategoryId
+
+/** One catalog entry as the panel renders it. */
+export interface CatalogTile {
+  /** Catalog id, also the configured server name. */
+  readonly id: string
+  /** Display name. */
+  readonly name: string
+  /** One-line description. */
+  readonly about: string
+  /** Catalog category. */
+  readonly category: CatalogCategoryId
+  /** How the connector signs in. */
+  readonly auth: CatalogAuthKind
+  /** Whether the settings document already holds this server. */
+  readonly connected: boolean
+  /** Current manager status for a connected server. */
+  readonly status?: McpManagedServerStatus
+}
+
+/** One rendered category section. */
+export interface CatalogSection {
+  /** Category this section lists. */
+  readonly category: CatalogCategoryId
+  /** Tiles currently visible in the section. */
+  readonly tiles: readonly CatalogTile[]
+  /** Whether the section shows every entry. */
+  readonly expanded: boolean
+  /** Entries hidden behind the show-all action. */
+  readonly hidden: number
+}
+
+/** Key prompt for one key-authenticated connector. */
+export interface CatalogKeyState {
+  /** Catalog id being connected. */
+  readonly id: string
+  /** Display name for the prompt heading. */
+  readonly name: string
+  /** Current key draft. */
+  readonly value: string
+  /** Whether a save is in flight. */
+  readonly saving: boolean
+  /** Whether the draft was refused as empty. */
+  readonly invalid: boolean
+  /** Whether the key or the server write failed. */
+  readonly failed: boolean
+  /** Page where the reader obtains a key. */
+  readonly helpUrl?: string
+}
+
+/** Catalog snapshot the panel renders. */
+export interface CatalogState {
+  /** Current search text. */
+  readonly query: string
+  /** Selected category or `all`. */
+  readonly filter: ConnectorsCatalogFilter
+  /** Recommended entries on the root view. */
+  readonly recommended: readonly CatalogTile[]
+  /** Visible category sections. */
+  readonly sections: readonly CatalogSection[]
+  /** Open key prompt, when one is shown. */
+  readonly key?: CatalogKeyState
+}
 
 /** Draft of one server the reader is adding. */
 export interface ConnectorsDraft {
@@ -164,6 +246,8 @@ export interface ConnectorsState {
   readonly rows: readonly ConnectorsRow[]
   /** The add form's state. */
   readonly add: ConnectorsAddState
+  /** The connector catalog and its filters. */
+  readonly catalog: CatalogState
   /** The last refused or failed action. */
   readonly error?: ConnectorsError
   /** Whether the server-state stream failed. */
@@ -207,6 +291,42 @@ export interface ConnectorsCardInjected {
    * @param name - configured server name.
    */
   readonly remove: (name: string) => Promise<void>
+  /**
+   * Replace the catalog search text.
+   * @param query - new search text.
+   */
+  readonly setCatalogQuery: (query: string) => void
+  /**
+   * Select one catalog category or `all`.
+   * @param filter - category id or `all`.
+   */
+  readonly setCatalogFilter: (filter: ConnectorsCatalogFilter) => void
+  /**
+   * Toggle one category between its preview and full list.
+   * @param category - catalog category.
+   */
+  readonly expandCatalog: (category: CatalogCategoryId) => void
+  /**
+   * Connect a no-sign-in catalog entry.
+   * @param id - catalog id.
+   */
+  readonly connect: (id: string) => Promise<void>
+  /**
+   * Open the key prompt for one key-authenticated entry.
+   * @param id - catalog id.
+   */
+  readonly requestKey: (id: string) => void
+  /**
+   * Replace the key draft.
+   * @param value - new draft text.
+   */
+  readonly editCatalogKey: (value: string) => void
+  /** Close the key prompt and drop its draft. */
+  readonly cancelCatalogKey: () => void
+  /** Store the key and write the connector entry. */
+  readonly saveCatalogKey: () => Promise<void>
+  /** Open the custom-server add form. */
+  readonly custom: () => void
 }
 
 /** Server-name grammar the manager accepts for a configured entry. */
@@ -223,8 +343,6 @@ const EMPTY_DRAFT: ConnectorsDraft = {
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : ''
 }
-
-/** Split a textarea into non-empty trimmed lines. */
 function linesOf(text: string): string[] {
   return text.split(/\r?\n/gu).map(line => line.trim()).filter(line => line !== '')
 }
@@ -284,6 +402,30 @@ function rowOf(
   }
 }
 
+/**
+ * Build the server entry one catalog connection writes.
+ * @param entry - catalog entry.
+ * @param key - key placement of a key-authenticated entry.
+ * @param template - credential reference the manager resolves at request time.
+ * @returns the manager server entry.
+ */
+export function catalogServerValue(entry: CatalogEntry, key: CatalogKeySpec, template: string): ConnectorsServerSettings {
+  const headers = entry.headers ?? {}
+  if (key.location === 'query') {
+    const separator = entry.url.includes('?') ? '&' : '?'
+    return {
+      transport: 'streamable-http',
+      url: `${entry.url}${separator}${encodeURIComponent(key.name)}=${template}`,
+      ...Object.keys(headers).length === 0 ? {} : { headers },
+    }
+  }
+  return {
+    transport: 'streamable-http',
+    url: entry.url,
+    headers: { ...headers, [key.name]: `${key.prefix ?? ''}${template}` },
+  }
+}
+
 /** Card state, the server-state stream, and the settings writes over one entry. */
 export class ConnectorsCardController {
   private readonly store: SnapshotStore<ConnectorsState>
@@ -299,6 +441,10 @@ export class ConnectorsCardController {
   private draftError: ConnectorsDraftError | undefined
   private addOpen = false
   private savingAdd = false
+  private catalogQuery = ''
+  private catalogFilter: ConnectorsCatalogFilter = 'all'
+  private readonly catalogExpanded = new Set<CatalogCategoryId>()
+  private catalogKey: CatalogKeyState | undefined
 
   /** @param options - the manager's settings form, Remote calls, and diagnostics sink. */
   constructor(private readonly options: ConnectorsControllerOptions) {
@@ -359,6 +505,7 @@ export class ConnectorsCardController {
         saving: this.savingAdd,
         ...this.draftError === undefined ? {} : { invalid: this.draftError },
       },
+      catalog: this.catalogProjection(entries),
       streamFailed: this.watchFailed,
       ...this.error === undefined ? {} : { error: this.error },
     }
@@ -367,6 +514,45 @@ export class ConnectorsCardController {
   private fail(error: ConnectorsError): void {
     this.error = error
     this.publish()
+  }
+
+  private catalogProjection(entries: Readonly<Record<string, ConnectorsServerSettings>>): CatalogState {
+    const query = this.catalogQuery.trim().toLowerCase()
+    const connected = new Set([...Object.keys(entries), ...this.statuses.keys()])
+    const tileOf = (entry: CatalogEntry): CatalogTile => {
+      const status = this.statuses.get(entry.id)
+      return {
+        id: entry.id,
+        name: entry.name,
+        about: entry.about,
+        category: entry.category,
+        auth: entry.auth,
+        connected: connected.has(entry.id),
+        ...status === undefined ? {} : { status },
+      }
+    }
+    const matches = CONNECTOR_CATALOG.filter(entry => query === ''
+      || `${entry.name} ${entry.about} ${entry.id}`.toLowerCase().includes(query))
+    const visible = matches.filter(entry => this.catalogFilter === 'all' || entry.category === this.catalogFilter)
+    const recommended = query === '' && this.catalogFilter === 'all'
+      ? RECOMMENDED_ENTRIES.map(tileOf)
+      : []
+    const sections = CATALOG_CATEGORIES.flatMap((category): CatalogSection[] => {
+      const tiles = visible.filter(entry => entry.category === category)
+      if (tiles.length === 0) return []
+      const expanded = this.catalogFilter === category || this.catalogExpanded.has(category)
+      const shown = expanded ? tiles : tiles.slice(0, 3)
+      return [{
+        category, expanded, hidden: expanded ? 0 : Math.max(0, tiles.length - 3), tiles: shown.map(tileOf),
+      }]
+    })
+    return {
+      query: this.catalogQuery,
+      filter: this.catalogFilter,
+      recommended,
+      sections,
+      ...this.catalogKey === undefined ? {} : { key: this.catalogKey },
+    }
   }
 
   private failAction(error: unknown): void {
@@ -389,6 +575,15 @@ export class ConnectorsCardController {
       editDraft: (field, value) => { this.editDraft(field, value) },
       saveAdd: async () => { await this.saveAdd() },
       remove: async (name) => { await this.remove(name) },
+      setCatalogQuery: (query) => { this.setCatalogQuery(query) },
+      setCatalogFilter: (filter) => { this.setCatalogFilter(filter) },
+      expandCatalog: (category) => { this.expandCatalog(category) },
+      connect: async (id) => { await this.connect(id) },
+      requestKey: (id) => { this.requestKey(id) },
+      editCatalogKey: (value) => { this.editCatalogKey(value) },
+      cancelCatalogKey: () => { this.cancelCatalogKey() },
+      saveCatalogKey: async () => { await this.saveCatalogKey() },
+      custom: () => { this.openAdd() },
     }
   }
 
@@ -469,6 +664,141 @@ export class ConnectorsCardController {
       if (!await this.options.scope.mutate(ops, snapshot.revision)) this.fail({ kind: 'write' })
     } catch (_error) {
       this.fail({ kind: 'write' })
+    }
+  }
+
+  /**
+   * Replace the catalog search text.
+   * @param query - new search text.
+   */
+  setCatalogQuery(query: string): void {
+    this.catalogQuery = query
+    this.publish()
+  }
+
+  /**
+   * Select one catalog category or `all`.
+   * @param filter - category id or `all`.
+   */
+  setCatalogFilter(filter: ConnectorsCatalogFilter): void {
+    this.catalogFilter = filter
+    this.publish()
+  }
+
+  /**
+   * Toggle one category between its preview and full list.
+   * @param category - catalog category.
+   */
+  expandCatalog(category: CatalogCategoryId): void {
+    if (this.catalogExpanded.has(category)) this.catalogExpanded.delete(category)
+    else this.catalogExpanded.add(category)
+    this.publish()
+  }
+
+  /**
+   * Connect a no-sign-in catalog entry.
+   * @param id - catalog id.
+   */
+  async connect(id: string): Promise<void> {
+    const entry = CONNECTOR_CATALOG_BY_ID.get(id)
+    if (entry === undefined || entry.auth !== 'none') return
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    if (Object.hasOwn(serversOf(snapshot.value), id)) return
+    this.error = undefined
+    this.publish()
+    const value = catalogNoneServer(entry)
+    try {
+      if (!await this.options.scope.mutate([{ op: 'set', path: ['servers', id], value }], snapshot.revision)) {
+        this.fail({ kind: 'write' })
+      }
+    } catch (_error) {
+      this.fail({ kind: 'write' })
+    }
+  }
+
+  /**
+   * Open the key prompt for one key-authenticated entry.
+   * @param id - catalog id.
+   */
+  requestKey(id: string): void {
+    const entry = CONNECTOR_CATALOG_BY_ID.get(id)
+    if (entry === undefined || entry.auth !== 'key') return
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    if (Object.hasOwn(serversOf(snapshot.value), id)) return
+    this.error = undefined
+    this.catalogKey = {
+      id: entry.id,
+      name: entry.name,
+      value: '',
+      saving: false,
+      invalid: false,
+      failed: false,
+      helpUrl: catalogKey(entry).helpUrl,
+    }
+    this.publish()
+  }
+
+  /**
+   * Replace the key draft.
+   * @param value - new draft text.
+   */
+  editCatalogKey(value: string): void {
+    if (this.catalogKey === undefined) return
+    this.catalogKey = { ...this.catalogKey, value, invalid: false, failed: false }
+    this.publish()
+  }
+
+  /** Close the key prompt and drop its draft. */
+  cancelCatalogKey(): void {
+    this.catalogKey = undefined
+    this.publish()
+  }
+
+  /** Store the key, then write the connector entry through the settings form. */
+  async saveCatalogKey(): Promise<void> {
+    const key = this.catalogKey
+    if (key === undefined || key.saving) return
+    const entry = catalogEntry(key.id)
+    const keySpec = catalogKey(entry)
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    const value = key.value.trim()
+    if (value === '') {
+      this.catalogKey = { ...key, invalid: true }
+      this.publish()
+      return
+    }
+    this.catalogKey = { ...key, saving: true, invalid: false, failed: false }
+    this.error = undefined
+    this.publish()
+    const reference = catalogKeySecret(entry.id)
+    let stored = false
+    try {
+      const result = await this.options.credentials.set(reference, value)
+      stored = result.ok
+    } catch (_error) {
+      stored = false
+    }
+    if (!stored) {
+      this.catalogKey = { ...key, saving: false, failed: true }
+      this.publish()
+      return
+    }
+    const server = catalogServerValue(entry, keySpec, catalogKeyTemplate(entry))
+    try {
+      if (await this.options.scope.mutate([{ op: 'set', path: ['servers', entry.id], value: server }], snapshot.revision)) {
+        this.catalogKey = undefined
+      } else {
+        this.catalogKey = { ...key, saving: false, failed: true }
+        this.fail({ kind: 'write' })
+      }
+    } catch (_error) {
+      this.catalogKey = { ...key, saving: false, failed: true }
+      this.fail({ kind: 'write' })
+    } finally {
+      this.publish()
     }
   }
 

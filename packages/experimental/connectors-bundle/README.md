@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Enable the **Connectors (MCP)** page in Plugins. The card lists every MCP server the Host manages with its transport and live state, offers restart, probe, and an enabled switch, adds stdio or streamable-http servers, and deletes user-layer entries. It writes through the manager's settings form; secret values appear as names only. The MCP manager already ships in Web and Desktop, so the bundle adds the card alone.
+Enable the **Connectors (MCP)** page in Plugins. The card offers a catalog of MCP services with search and category filters, lists every MCP server the Host manages with its transport and live state, and supports connect, add, delete, restart, probe, and an enabled switch. It writes through the manager's settings form; secret values appear as names only. The MCP manager already ships in Web and Desktop, so the bundle adds the card alone.
 
 ## Table of Contents
 
@@ -27,7 +27,9 @@ Enable the **Connectors (MCP)** page in Plugins. The card lists every MCP server
 
 In Web or Desktop, open **Plugins**, then **Experimental plugins → More**, and switch on **Connectors (MCP)**. An enabled bundle also appears in the main plugin list; switching it off returns it to the Experimental plugins list only.
 
-Open the card to read the managed servers. **Connected** shows the registered tool count; **disabled** entries keep their configuration; a failed entry shows the manager's diagnostic. **Restart** rebuilds one server from its current entry, and **Probe** connects once, lists tools, and closes without touching the live instance — a disabled entry can be probed too.
+Open the card to browse the catalog and the managed servers. Search matches names, ids, and descriptions; the chips filter one category; **Recommended** ranks GitHub, Notion, Linear, Figma, and Slack; each category previews three entries with **Show all**. **Connect** writes one server for a no-sign-in entry; a key entry first asks for the key, stores it in the credential vault, and keeps only a `${credential:NAME}` reference. OAuth entries stay disabled until sign-in ships.
+
+**Connected** shows the registered tool count; **disabled** entries keep their configuration; a failed entry shows the manager's diagnostic. **Restart** rebuilds one server from its current entry, and **Probe** connects once, lists tools, and closes without touching the live instance — a disabled entry can be probed too.
 
 **Add** opens a form for one server: a unique name and either the stdio fields (command, one argument per line, `KEY=VALUE` environment names, working directory) or the streamable-http fields (URL and `Name: value` headers). Secrets belong in `${credential:NAME}` references rather than values. The card refuses an invalid or duplicate name and a missing command or URL before any write.
 
@@ -75,7 +77,8 @@ The card changes no request content; enabling or disabling a server through its 
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **One entry per save** — the add form creates a server; editing an existing entry stays in the settings document.
+- **OAuth connectors wait for sign-in** — the catalog lists every OAuth service with a coming-soon hint instead of a connect action.
+- **One entry per connect or save** — the catalog creates a server entry; editing an existing entry stays in the settings document.
 - **Commands and credentials are write-once here** — the card adds and deletes entries but never edits an existing command, URL, or credential template.
 - **Plugin-registered servers are read-only** — an entry a plugin contributes is enabled while the plugin runs, so its switch and delete button do not appear.
 - **Inherited entries cannot be deleted** — a server the profile composes can only be switched off; the user layer owns deletion.

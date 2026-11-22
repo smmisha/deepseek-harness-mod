@@ -60,9 +60,12 @@ function fixture(settings: ConnectorsSettings | undefined = {}, layers: { base?:
   ): Promise<RemoteResult<McpProbeResult>> => ({ ok: true, value: success }))
   const host: ConnectorsHost = { watch, restart, probe: probeCall }
   const logger = { warn: vi.fn() }
-  const controller = new ConnectorsCardController({ scope: form.scope, host, logger })
+  const setCredential = vi.fn(async (_ref: string, _value: string): Promise<RemoteResult<void>> => ({ ok: true, value: undefined }))
+  const controller = new ConnectorsCardController({
+    scope: form.scope, host, credentials: { set: setCredential }, logger,
+  })
   const snapshot = () => controller.inject().hooks.connectors.getSnapshot()
-  return { controller, form, host, watch, restart, probeCall, logger, source, snapshot }
+  return { controller, form, host, watch, restart, probeCall, setCredential, logger, source, snapshot }
 }
 
 describe('ConnectorsCardController', () => {
@@ -506,5 +509,226 @@ describe('ConnectorsCardController add and remove', () => {
       await face.remove('own')
       expect(b.snapshot().error).toEqual({ kind: 'write' })
     } finally { b.controller.dispose() }
+  })
+})
+
+describe('ConnectorsCardController catalog', () => {
+  it('ranks the recommended entries and previews each category', () => {
+    const b = fixture()
+    try {
+      const catalog = b.snapshot().catalog
+      expect(catalog.recommended.map(tile => tile.id)).toEqual(['github', 'notion', 'linear', 'figma', 'slack'])
+      expect(catalog.recommended[0]).toMatchObject({ name: 'GitHub', auth: 'oauth', connected: false })
+      const dev = catalog.sections.find(section => section.category === 'dev')!
+      expect(dev).toMatchObject({ expanded: false, hidden: 3 })
+      expect(dev.tiles).toHaveLength(3)
+      expect(catalog.sections.map(section => section.category)).toEqual([
+        'dev', 'docs', 'work', 'design', 'data', 'commerce', 'search',
+      ])
+    } finally { b.controller.dispose() }
+  })
+
+  it('filters by search text and by one category', () => {
+    const b = fixture()
+    try {
+      b.controller.inject().setCatalogQuery('exa')
+      let catalog = b.snapshot().catalog
+      expect(catalog.recommended).toEqual([])
+      expect(catalog.sections.flatMap(section => section.tiles.map(tile => tile.id))).toEqual(['context7', 'exa'])
+      b.controller.inject().setCatalogQuery('')
+      b.controller.inject().setCatalogFilter('docs')
+      catalog = b.snapshot().catalog
+      expect(catalog.filter).toBe('docs')
+      expect(catalog.recommended).toEqual([])
+      expect(catalog.sections.map(section => section.category)).toEqual(['docs'])
+      expect(catalog.sections[0]).toMatchObject({ expanded: true, hidden: 0 })
+      b.controller.inject().setCatalogQuery('zzz')
+      expect(b.snapshot().catalog).toMatchObject({ recommended: [], sections: [] })
+      expect(b.snapshot().catalog.query).toBe('zzz')
+    } finally { b.controller.dispose() }
+  })
+
+  it('expands and collapses one category preview', () => {
+    const b = fixture()
+    try {
+      b.controller.inject().expandCatalog('data')
+      let data = b.snapshot().catalog.sections.find(section => section.category === 'data')!
+      expect(data).toMatchObject({ expanded: true, hidden: 0 })
+      expect(data.tiles).toHaveLength(4)
+      b.controller.inject().expandCatalog('data')
+      data = b.snapshot().catalog.sections.find(section => section.category === 'data')!
+      expect(data).toMatchObject({ expanded: false, hidden: 1 })
+    } finally { b.controller.dispose() }
+  })
+
+  it('connects a no-sign-in entry through the settings form and marks it connected', async () => {
+    const b = fixture()
+    try {
+      await b.controller.inject().connect('exa')
+      expect(b.form.mutate).toHaveBeenCalledWith([{
+        op: 'set', path: ['servers', 'exa'], value: { transport: 'streamable-http', url: 'https://mcp.exa.ai/mcp' },
+      }], 4)
+      b.form.publish({ status: 'ready', writable: true, revision: 5, value: { servers: { exa: { transport: 'streamable-http', url: 'https://mcp.exa.ai/mcp' } } } })
+      const tile = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(candidate => candidate.id === 'exa')!
+      expect(tile).toMatchObject({ connected: true, auth: 'none' })
+      b.form.mutate.mockClear()
+      await b.controller.inject().connect('exa')
+      expect(b.form.mutate).not.toHaveBeenCalled()
+    } finally { b.controller.dispose() }
+  })
+
+  it('refuses unknown, signed-in, and unwritable connections', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.connect('unknown')
+      await face.connect('github')
+      b.form.publish({ status: 'loading' })
+      await face.connect('exa')
+      b.form.publish({ status: 'ready', writable: false, value: {}, revision: 1 })
+      await face.connect('exa')
+      expect(b.form.mutate).not.toHaveBeenCalled()
+      b.form.publish({ status: 'ready', writable: true, value: {}, revision: 2 })
+      b.form.mutate.mockResolvedValueOnce(false)
+      await face.connect('exa')
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+      b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
+      await face.connect('exa')
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+    } finally { b.controller.dispose() }
+  })
+
+  it('opens the key prompt only for a writable, unconnected key entry', () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.requestKey('exa')
+      face.requestKey('unknown')
+      expect(b.snapshot().catalog.key).toBeUndefined()
+      b.form.publish({ status: 'loading' })
+      face.requestKey('amap')
+      expect(b.snapshot().catalog.key).toBeUndefined()
+      b.form.publish({ status: 'ready', writable: false, value: {}, revision: 1 })
+      face.requestKey('amap')
+      expect(b.snapshot().catalog.key).toBeUndefined()
+      b.form.publish({ status: 'ready', writable: true, value: {}, revision: 2 })
+      face.requestKey('amap')
+      expect(b.snapshot().catalog.key).toMatchObject({
+        id: 'amap', name: 'Amap', value: '', helpUrl: 'https://lbs.amap.com/api/mcp-server/create',
+      })
+      face.editCatalogKey('abc')
+      expect(b.snapshot().catalog.key).toMatchObject({ value: 'abc' })
+      face.cancelCatalogKey()
+      expect(b.snapshot().catalog.key).toBeUndefined()
+      face.editCatalogKey('ignored')
+      b.form.publish({ status: 'ready', writable: true, revision: 3, value: { servers: { amap: { transport: 'streamable-http', url: 'x' } } } })
+      face.requestKey('amap')
+      expect(b.snapshot().catalog.key).toBeUndefined()
+    } finally { b.controller.dispose() }
+  })
+
+  it('refuses an empty key without writing', async () => {
+    const b = fixture()
+    try {
+      await b.controller.inject().saveCatalogKey()
+      expect(b.snapshot().catalog.key).toBeUndefined()
+      b.controller.inject().requestKey('amap')
+      await b.controller.inject().saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ invalid: true, saving: false })
+      expect(b.setCredential).not.toHaveBeenCalled()
+      expect(b.form.mutate).not.toHaveBeenCalled()
+      b.form.publish({ status: 'loading' })
+      await b.controller.inject().saveCatalogKey()
+      b.form.publish({ status: 'ready', writable: false, revision: 1 })
+      await b.controller.inject().saveCatalogKey()
+      expect(b.setCredential).not.toHaveBeenCalled()
+    } finally { b.controller.dispose() }
+  })
+
+  it('stores the key, then writes the connector with its credential template', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.requestKey('amap')
+      face.editCatalogKey(' secret-key ')
+      await face.saveCatalogKey()
+      expect(b.setCredential).toHaveBeenCalledWith('CONNECTOR_AMAP_KEY', 'secret-key')
+      expect(b.form.mutate).toHaveBeenCalledWith([{
+        op: 'set',
+        path: ['servers', 'amap'],
+        value: { transport: 'streamable-http', url: 'https://mcp.amap.com/mcp?key=${credential:CONNECTOR_AMAP_KEY}' },
+      }], 4)
+      expect(b.snapshot().catalog.key).toBeUndefined()
+    } finally { b.controller.dispose() }
+  })
+
+  it('reports a refused or throwing key store without writing a server', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.requestKey('amap')
+      face.editCatalogKey('key')
+      b.setCredential.mockResolvedValueOnce({ ok: false, error: new RemoteError('gateway/internal', 'refused', {}) })
+      await face.saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ saving: false, failed: true, value: 'key' })
+      expect(b.form.mutate).not.toHaveBeenCalled()
+      b.setCredential.mockRejectedValueOnce(new Error('vault down'))
+      face.requestKey('amap')
+      face.editCatalogKey('key')
+      await face.saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ failed: true })
+    } finally { b.controller.dispose() }
+  })
+
+  it('reports a connector write refusal after the key was stored', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      b.form.mutate.mockResolvedValueOnce(false)
+      face.requestKey('amap')
+      face.editCatalogKey('key')
+      await face.saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ saving: false, failed: true })
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+      b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
+      face.requestKey('amap')
+      face.editCatalogKey('key')
+      await face.saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ failed: true })
+    } finally { b.controller.dispose() }
+  })
+
+  it('starts only one key save at a time', async () => {
+    const b = fixture()
+    const pending = Promise.withResolvers<RemoteResult<void>>()
+    b.setCredential.mockImplementationOnce(async () => pending.promise)
+    try {
+      const face = b.controller.inject()
+      face.requestKey('amap')
+      face.editCatalogKey('key')
+      const first = face.saveCatalogKey()
+      expect(b.snapshot().catalog.key).toMatchObject({ saving: true })
+      await face.saveCatalogKey()
+      expect(b.setCredential).toHaveBeenCalledOnce()
+      pending.resolve({ ok: true, value: undefined })
+      await first
+    } finally { b.controller.dispose() }
+  })
+
+  it('opens the custom form from the catalog and labels a connected stream tile', () => {
+    const b = fixture()
+    try {
+      b.controller.inject().custom()
+      expect(b.snapshot().add.open).toBe(true)
+      b.controller.cancelAdd()
+      b.source.push([{ name: 'exa', configured: true, status: connected }])
+      return vi.waitFor(() => {
+        const tile = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(candidate => candidate.id === 'exa')!
+        expect(tile).toMatchObject({ connected: true, status: connected })
+      }).finally(() => { b.controller.dispose() })
+    } catch (error) {
+      b.controller.dispose()
+      throw error
+    }
   })
 })
