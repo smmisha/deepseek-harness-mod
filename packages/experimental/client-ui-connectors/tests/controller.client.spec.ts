@@ -48,9 +48,9 @@ function stream() {
   }
 }
 
-function fixture(settings: ConnectorsSettings | undefined = {}) {
+function fixture(settings: ConnectorsSettings | undefined = {}, layers: { base?: unknown; user?: unknown } = {}) {
   const form = stubConfigForm<ConnectorsSettings>()
-  form.publish({ status: 'ready', writable: true, value: settings, revision: 4 })
+  form.publish({ status: 'ready', writable: true, value: settings, base: layers.base, user: layers.user, revision: 4 })
   const source = stream()
   const watch = vi.fn(source.watch)
   const restart = vi.fn(async (): Promise<RemoteResult<void>> => ({ ok: true, value: undefined }))
@@ -272,5 +272,239 @@ describe('ConnectorsCardController', () => {
   it('has a host half that contributes nothing', () => {
     expect(applyHost).toBeTypeOf('function')
     applyHost()
+  })
+})
+
+describe('ConnectorsCardController add and remove', () => {
+  it('opens an empty draft, edits it, and discards it, but never on a read-only or unloaded form', () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.openAdd()
+      expect(b.snapshot().add).toMatchObject({ open: true, saving: false, draft: { name: '', transport: 'stdio' } })
+      face.editDraft('name', 'alpha')
+      face.editDraft('command', 'npx')
+      face.editDraft('transport', 'streamable-http')
+      expect(b.snapshot().add.draft).toMatchObject({ name: 'alpha', command: 'npx', transport: 'streamable-http' })
+      face.cancelAdd()
+      expect(b.snapshot().add).toMatchObject({ open: false, draft: { name: '' } })
+      b.form.publish({ status: 'loading' })
+      face.openAdd()
+      expect(b.snapshot().add.open).toBe(false)
+      b.form.publish({ status: 'ready', writable: false, value: {}, revision: 1 })
+      face.openAdd()
+      expect(b.snapshot().add.open).toBe(false)
+    } finally { b.controller.dispose() }
+  })
+
+  it('adds a stdio server with its arguments, environment pairs, and working directory', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.openAdd()
+      face.editDraft('name', ' local ')
+      face.editDraft('command', ' npx ')
+      face.editDraft('args', ' -y\n@modelcontextprotocol/server-github \n')
+      face.editDraft('env', 'GITHUB_TOKEN=${credential:GITHUB_TOKEN}\nEMPTY=')
+      face.editDraft('cwd', '/tmp/work')
+      face.editDraft('headers', 'ignored: value')
+      await face.saveAdd()
+      expect(b.form.mutate).toHaveBeenCalledWith([{
+        op: 'set',
+        path: ['servers', 'local'],
+        value: {
+          transport: 'stdio',
+          command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          env: { GITHUB_TOKEN: '${credential:GITHUB_TOKEN}', EMPTY: '' },
+          cwd: '/tmp/work',
+        },
+      }], 4)
+      expect(b.snapshot().add).toMatchObject({ open: false, draft: { name: '' } })
+    } finally { b.controller.dispose() }
+  })
+
+  it('adds a streamable-http server and omits an empty header map', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.openAdd()
+      face.editDraft('transport', 'streamable-http')
+      face.editDraft('name', 'remote')
+      face.editDraft('url', ' https://mcp.example/mcp ')
+      await face.saveAdd()
+      expect(b.form.mutate).toHaveBeenLastCalledWith([{
+        op: 'set', path: ['servers', 'remote'], value: { transport: 'streamable-http', url: 'https://mcp.example/mcp' },
+      }], 4)
+      face.openAdd()
+      face.editDraft('transport', 'streamable-http')
+      face.editDraft('name', 'remote2')
+      face.editDraft('url', 'https://mcp.example/other')
+      face.editDraft('headers', 'Authorization: Bearer ${credential:MCP_TOKEN}\nX-Trace: abc:def')
+      await face.saveAdd()
+      expect(b.form.mutate).toHaveBeenLastCalledWith([{
+        op: 'set',
+        path: ['servers', 'remote2'],
+        value: {
+          transport: 'streamable-http',
+          url: 'https://mcp.example/other',
+          headers: { Authorization: 'Bearer ${credential:MCP_TOKEN}', 'X-Trace': 'abc:def' },
+        },
+      }], 4)
+    } finally { b.controller.dispose() }
+  })
+
+  it('refuses invalid names, duplicate names, and missing transport fields without writing', async () => {
+    const b = fixture({ servers: { existing: { transport: 'stdio', command: 'npx' } } })
+    try {
+      const face = b.controller.inject()
+      const attempt = async (field: 'name' | 'command' | 'url' | 'env' | 'headers', value: string) => {
+        face.editDraft(field, value)
+        await face.saveAdd()
+        return b.snapshot().add.invalid
+      }
+      face.openAdd()
+      expect(await attempt('name', 'bad name')).toBe('name')
+      expect(await attempt('name', 'a'.repeat(33))).toBe('name')
+      expect(await attempt('name', 'existing')).toBe('nameTaken')
+      b.source.push([view('plugin', connected)])
+      await vi.waitFor(() => { expect(b.snapshot().rows.some(row => row.name === 'plugin')).toBe(true) })
+      expect(await attempt('name', 'plugin')).toBe('nameTaken')
+      face.editDraft('name', 'valid')
+      face.editDraft('transport', 'stdio')
+      expect(await attempt('command', '')).toBe('command')
+      face.editDraft('command', 'npx')
+      expect(await attempt('env', 'BROKEN')).toBe('env')
+      face.editDraft('env', 'A=B')
+      face.editDraft('transport', 'streamable-http')
+      expect(await attempt('url', '')).toBe('url')
+      expect(await attempt('url', 'ftp://example')).toBe('urlInvalid')
+      face.editDraft('url', 'https://example/mcp')
+      expect(await attempt('headers', 'BROKEN')).toBe('headers')
+      b.form.mutate.mockClear()
+      await face.saveAdd()
+      expect(b.form.mutate).not.toHaveBeenCalled()
+      face.editDraft('headers', 'X-A: 1')
+      expect(b.snapshot().add.invalid).toBeUndefined()
+    } finally { b.controller.dispose() }
+  })
+
+  it('reports a refused or throwing write and keeps the draft open', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.openAdd()
+      face.editDraft('name', 'alpha')
+      face.editDraft('command', 'npx')
+      b.form.mutate.mockResolvedValueOnce(false)
+      await face.saveAdd()
+      expect(b.snapshot()).toMatchObject({ error: { kind: 'write' }, add: { open: true, draft: { name: 'alpha' } } })
+      b.form.mutate.mockRejectedValueOnce(new Error('revision conflict'))
+      await face.saveAdd()
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+      expect(b.snapshot().add.open).toBe(true)
+      expect(b.snapshot().add.saving).toBe(false)
+    } finally { b.controller.dispose() }
+  })
+
+  it('ignores saves while closed, unloaded, read-only, or already saving', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.saveAdd()
+      b.form.publish({ status: 'loading' })
+      face.openAdd()
+      await face.saveAdd()
+      b.form.publish({ status: 'ready', writable: false, value: {}, revision: 1 })
+      await face.saveAdd()
+      b.form.publish({ status: 'ready', writable: true, value: {}, revision: 2 })
+      face.openAdd()
+      face.editDraft('name', 'alpha')
+      face.editDraft('command', 'npx')
+      b.form.publish({ status: 'loading' })
+      await face.saveAdd()
+      b.form.publish({ status: 'ready', writable: false, revision: 3 })
+      await face.saveAdd()
+      b.form.publish({ status: 'ready', writable: true, value: {}, base: undefined, user: undefined, revision: 4 })
+      const pending = Promise.withResolvers<boolean>()
+      b.form.mutate.mockImplementationOnce(async () => pending.promise)
+      const first = face.saveAdd()
+      expect(b.snapshot().add.saving).toBe(true)
+      await face.saveAdd()
+      expect(b.form.mutate).toHaveBeenCalledOnce()
+      pending.resolve(true)
+      await first
+      expect(b.snapshot().add.open).toBe(false)
+    } finally { b.controller.dispose() }
+  })
+
+  it('marks base entries as inherited and only user-layer entries as deletable', () => {
+    const b = fixture({ servers: { base: { transport: 'stdio', command: 'npx' }, own: { transport: 'stdio', command: 'npx' } } },
+      { base: { servers: { base: { transport: 'stdio', command: 'npx' } } }, user: { servers: { own: { transport: 'stdio', command: 'npx' } } } })
+    try {
+      const rows = b.snapshot().rows
+      expect(rows.find(row => row.name === 'base')).toMatchObject({ inherited: true, deletable: false })
+      expect(rows.find(row => row.name === 'own')).toMatchObject({ inherited: false, deletable: true })
+    } finally { b.controller.dispose() }
+  })
+
+  it('treats malformed layer snapshots as empty and skips primitive entries', () => {
+    const b = fixture({ servers: {} }, { base: null, user: { servers: { own: 42, good: { transport: 'stdio' } } } })
+    try {
+      expect(b.snapshot().rows).toEqual([])
+      b.form.publish({
+        status: 'ready', writable: true, value: {}, revision: 5,
+        base: { servers: 'not-a-map' }, user: { servers: { good: { transport: 'stdio' } } },
+      })
+      expect(b.snapshot().add.open).toBe(false)
+      b.controller.openAdd()
+      b.controller.editDraft('name', 'taken')
+      b.controller.editDraft('command', 'npx')
+      b.form.publish({
+        status: 'ready', writable: true, value: { servers: { taken: { transport: 'stdio' } } }, revision: 6,
+        base: { servers: null }, user: { servers: { taken: { transport: 'stdio' } } },
+      })
+    } finally { b.controller.dispose() }
+  })
+
+  it('deletes a user-layer server and refuses inherited, registered, and absent entries', async () => {
+    const b = fixture({ servers: {
+      own: { transport: 'stdio', command: 'npx' },
+      base: { transport: 'stdio', command: 'npx' },
+    } }, {
+      base: { servers: { base: { transport: 'stdio', command: 'npx' } } },
+      user: { servers: { own: { transport: 'stdio', command: 'npx' }, base: { transport: 'stdio', command: 'npx' } } },
+    })
+    try {
+      const face = b.controller.inject()
+      await face.remove('base')
+      await face.remove('plugin')
+      expect(b.form.mutate).not.toHaveBeenCalled()
+      await face.remove('own')
+      expect(b.form.mutate).toHaveBeenCalledWith([{ op: 'unset', path: ['servers', 'own'] }], 4)
+    } finally { b.controller.dispose() }
+  })
+
+  it('reports a refused or throwing delete and ignores a read-only document', async () => {
+    const b = fixture({ servers: { own: { transport: 'stdio', command: 'npx' } } },
+      { user: { servers: { own: { transport: 'stdio', command: 'npx' } } } })
+    try {
+      const face = b.controller.inject()
+      b.form.publish({ status: 'loading' })
+      await face.remove('own')
+      b.form.publish({ status: 'ready', writable: false, revision: 2 })
+      await face.remove('own')
+      b.form.publish({
+        status: 'ready', writable: true, revision: 3,
+        value: { servers: { own: { transport: 'stdio', command: 'npx' } } },
+        user: { servers: { own: { transport: 'stdio', command: 'npx' } } },
+      })
+      b.form.mutate.mockResolvedValueOnce(false)
+      await face.remove('own')
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+      b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
+      await face.remove('own')
+      expect(b.snapshot().error).toEqual({ kind: 'write' })
+    } finally { b.controller.dispose() }
   })
 })

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Connectors (MCP)",
-    "description": "MCP connectors card on the Plugins page: server list, state, restart, probe, and enablement."
+    "description": "MCP connectors card on the Plugins page: list, state, add, delete, restart, probe, and enablement."
   }
 }

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The Plugins-page connectors card. It lists every MCP server the Host manages, shows its transport and live state, and offers restart, probe, and an enabled switch. It writes only `servers.<name>.enabled` through the manager's settings form; environment variables and headers render as names only. The connectors bundle mounts the card on its Plugins page.
+The Plugins-page connectors card. It lists every MCP server the Host manages, shows its transport and live state, offers restart, probe, and an enabled switch, adds stdio or streamable-http servers, and deletes user-layer entries. It writes through the manager's settings form; environment variables and headers render as names only. The connectors bundle mounts the card on its Plugins page.
 
 ## Table of Contents
 
@@ -29,7 +29,9 @@ The card is part of the [connectors bundle](../connectors-bundle/README.md); ena
 
 Each row shows the server name, its transport, and its live state. **Connected** rows show the registered tool count; **disabled** rows keep their configuration; a failed row shows the manager's diagnostic. **Restart** rebuilds one server from its current entry, and **Probe** connects once, lists the advertised tools, and closes without touching the live instance. The **Enabled** switch writes the settings document's `servers.<name>.enabled`; switching it off unmounts the instance while keeping the entry.
 
-Secret values never render: environment variables and headers appear as names only. The card never changes commands, URLs, or credentials — those stay in the profile or settings document.
+**Add** opens one form: a unique name plus the stdio fields (command, arguments one per line, `KEY=VALUE` environment lines, working directory) or the streamable-http fields (URL, `Name: value` headers). Secrets belong in `${credential:NAME}` references. The form refuses an invalid or duplicate name and a missing command or URL before writing, and it keeps its draft when the Host refuses the write.
+
+**Delete** removes only entries the user layer added. A profile-composed server is marked **Inherited** and can only be switched off. Secret values never render: environment variables and headers appear as names only.
 
 -----
 
@@ -66,9 +68,10 @@ No direct effect; the MCP manager owns the request-prefix effect when a server's
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **List and state in this version** — adding a server, deleting a user-layer entry, and the connectors catalog arrive with the next changes to the bundle.
-- **The enabled flag is the only write** — commands, URLs, and credentials remain in the profile or settings document.
-- **Plugin-registered servers are read-only** — a plugin contributes such an entry for its own lifetime, so the card omits its switch.
+- **One entry per save** — the add form creates a server; editing an existing entry stays in the settings document.
+- **Write-once commands and credentials** — the card adds and deletes entries but never edits an existing command, URL, or credential template.
+- **Plugin-registered servers are read-only** — a plugin contributes such an entry for its own lifetime, so the card omits its switch and delete button.
+- **Inherited entries cannot be deleted** — a server the profile composes can only be switched off; the user layer owns deletion.
 - **Names only for secrets** — environment-variable and header values resolve on the Host and never reach the browser.
 
 -----

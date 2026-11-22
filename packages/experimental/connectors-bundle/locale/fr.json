@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Connecteurs (MCP)",
-    "description": "Serveurs MCP et leur état : redémarrer, vérifier et activer.",
+    "description": "Serveurs MCP, leur état et leurs actions : ajouter, supprimer, redémarrer, vérifier et activer.",
     "detail": "docs/DETAIL.md"
   }
 }

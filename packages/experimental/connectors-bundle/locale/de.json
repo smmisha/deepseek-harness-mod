@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Konnektoren (MCP)",
-    "description": "MCP-Server mit ihrem Zustand: neu starten, prüfen und aktivieren.",
+    "description": "MCP-Server, ihr Zustand und ihre Aktionen: hinzufügen, löschen, neu starten, prüfen und aktivieren.",
     "detail": "docs/DETAIL.md"
   }
 }
