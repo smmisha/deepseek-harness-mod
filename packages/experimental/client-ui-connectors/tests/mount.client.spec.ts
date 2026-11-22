@@ -23,6 +23,9 @@ interface CardFace {
   toggle(name: string, enabled: boolean): Promise<void>
   restart(name: string): Promise<void>
   probe(name: string): Promise<void>
+  requestKey(id: string): void
+  editCatalogKey(value: string): void
+  saveCatalogKey(): Promise<void>
 }
 
 /**
@@ -55,13 +58,15 @@ async function fixture() {
   }
   new TestRemote()
   ctx.provide('remote.mcpManager', { watch, restart, probe: probeCall } as never)
+  const setCredential = vi.fn(async (): Promise<RemoteResult<void>> => ({ ok: true, value: undefined }))
+  ctx.provide('remote.credentials', { set: setCredential } as never)
   const locale = new LocaleRuntime(ctx)
   const register = vi.spyOn(locale, 'register')
   ctx.provide('locale', locale)
   ctx.provide('configForms', { get: (name: string) => { expect(name).toBe('mcp-manager'); return scope.scope } } as never)
   await ctx.plugin(SlotRegistry)
   ctx.slots.register({ name: 'root', children: { 'plugins.bundle.config': { kind: 'keyed', scope: 'root' } } } as never, () => null)
-  return { ctx, scope, watch, restart, probeCall, register, frame,
+  return { ctx, scope, watch, restart, probeCall, setCredential, register, frame,
     deliver: (list: readonly McpManagedServerView[]) => { deliver = () => {}; frame.resolve(undefined); return list } }
 }
 
@@ -87,6 +92,10 @@ it('registers its dictionaries, watches the manager, and hands the card a live f
     expect(b.restart).toHaveBeenCalledWith('alpha')
     await face.probe('alpha')
     expect(b.probeCall).toHaveBeenCalledWith('alpha', expect.any(AbortSignal))
+    face.requestKey('amap')
+    face.editCatalogKey('stored-key')
+    await face.saveCatalogKey()
+    expect(b.setCredential).toHaveBeenCalledWith('CONNECTOR_AMAP_KEY', 'stored-key')
     expect(b.watch).toHaveBeenCalledOnce()
   } finally { await fiber.dispose() }
   expect(b.ctx.slots.entries('plugins.bundle.config')).toHaveLength(0)

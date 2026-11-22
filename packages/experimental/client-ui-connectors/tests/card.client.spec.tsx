@@ -8,7 +8,7 @@ import type { McpManagedServerStatus } from '@deepseek-ai/dsh-mcp-manager/types'
 import type { McpProbeResult } from '@deepseek-ai/dsh-mcp-client/types'
 import { ConnectorsCard, type ConnectorsCardProps } from '../src/client/ConnectorsCard.tsx'
 import type {
-  ConnectorsAddState, ConnectorsCardInjected, ConnectorsDraft, ConnectorsRow, ConnectorsState,
+  CatalogState, ConnectorsAddState, ConnectorsCardInjected, ConnectorsDraft, ConnectorsRow, ConnectorsState,
 } from '../src/client/connectors-card-controller.ts'
 import { en } from '../src/client/locales.ts'
 
@@ -34,11 +34,15 @@ const emptyDraft: ConnectorsDraft = {
 
 const closedAdd: ConnectorsAddState = { open: false, saving: false, draft: emptyDraft }
 
+const closedCatalog: CatalogState = { query: '', filter: 'all', recommended: [], sections: [] }
+
 type CardAction = 'toggle' | 'restart' | 'probe' | 'openAdd' | 'cancelAdd' | 'editDraft' | 'saveAdd' | 'remove'
+  | 'setCatalogQuery' | 'setCatalogFilter' | 'expandCatalog' | 'connect' | 'requestKey'
+  | 'editCatalogKey' | 'cancelCatalogKey' | 'saveCatalogKey' | 'custom'
 
 function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsCardInjected, CardAction>> = {}) {
   const store = createSnapshotStore<ConnectorsState>({
-    available: true, writable: true, streamFailed: false, rows: [], add: closedAdd, ...state,
+    available: true, writable: true, streamFailed: false, rows: [], add: closedAdd, catalog: closedCatalog, ...state,
   })
   const props = {
     view: 'page' as const,
@@ -52,6 +56,15 @@ function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsC
     editDraft: vi.fn(),
     saveAdd: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
+    setCatalogQuery: vi.fn(),
+    setCatalogFilter: vi.fn(),
+    expandCatalog: vi.fn(),
+    connect: vi.fn(async () => {}),
+    requestKey: vi.fn(),
+    editCatalogKey: vi.fn(),
+    cancelCatalogKey: vi.fn(),
+    saveCatalogKey: vi.fn(async () => {}),
+    custom: vi.fn(),
     ...actions,
   } as ConnectorsCardProps
   const rendered = render(<ConnectorsCard {...props} />)

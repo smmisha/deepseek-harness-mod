@@ -1,12 +1,13 @@
-/** MCP connectors card: server list, live state, add form, and row actions on the Plugins page. */
+/** MCP connectors card: server list, live state, add form, catalog, and row actions on the Plugins page. */
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type { McpManagedServerStatus } from '@deepseek-ai/dsh-mcp-manager/types'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { CatalogPanel, ConfiguredServersTitle, type CatalogActions } from './CatalogPanel.tsx'
 import { NS } from './locales.ts'
 import type {
   ConnectorsAddState, ConnectorsCardInjected, ConnectorsDraftError,
 } from './connectors-card-controller.ts'
+import { statusDiagnostic, statusLabel } from './status.ts'
 import css from './ConnectorsCard.module.css'
 
 /** Props the Plugins page binds for the connectors bundle. */
@@ -15,27 +16,6 @@ export type ConnectorsCardProps =
   & PropsLocale<typeof NS>
   & InjectFace<ConnectorsCardInjected>
 
-/** Status copy of one managed server. */
-function statusLabel(status: McpManagedServerStatus | undefined, t: ConnectorsCardProps['t']): string {
-  if (status === undefined) return t('statusUnknown')
-  switch (status.state) {
-    case 'connected': return t('statusConnected')
-    case 'connecting': return t('statusConnecting')
-    case 'reconnecting': return t('statusReconnecting')
-    case 'waiting-credentials': return t('statusWaitingCredentials')
-    case 'failed': return t('statusFailed')
-    case 'closed': return t('statusClosed')
-    case 'disabled': return t('statusDisabled')
-  }
-}
-
-/** Diagnostic text the manager recorded for one status, when it has one. */
-function statusDiagnostic(status: McpManagedServerStatus | undefined): string | undefined {
-  if (status === undefined) return undefined
-  if (status.state === 'waiting-credentials' || status.state === 'reconnecting') return status.lastError
-  if (status.state === 'failed') return 'lastError' in status ? status.lastError : undefined
-  return undefined
-}
 
 /** Validation message for the current add draft, when it was refused. */
 function draftMessage(error: ConnectorsDraftError, t: ConnectorsCardProps['t']): string {
@@ -134,6 +114,17 @@ function AddForm({ add, props }: { add: ConnectorsAddState; props: ConnectorsCar
 export function ConnectorsCard(props: ConnectorsCardProps) {
   const { t } = props
   const state = props.useConnectors(snapshot => snapshot)
+  const catalogActions: CatalogActions = {
+    setCatalogQuery: props.setCatalogQuery,
+    setCatalogFilter: props.setCatalogFilter,
+    expandCatalog: props.expandCatalog,
+    connect: props.connect,
+    requestKey: props.requestKey,
+    editCatalogKey: props.editCatalogKey,
+    cancelCatalogKey: props.cancelCatalogKey,
+    saveCatalogKey: props.saveCatalogKey,
+    custom: props.custom,
+  }
   if (!state.available) return <p className={css.notice} role="status">{t('unavailable')}</p>
   return <div className={css.card}>
     {state.streamFailed && <p className={css.notice} role="status">{t('streamFailed')}</p>}
@@ -146,6 +137,8 @@ export function ConnectorsCard(props: ConnectorsCardProps) {
           : t('actionFailed', { message: state.error.message })}
     </p>}
     {state.add.open && <AddForm add={state.add} props={props} />}
+    <CatalogPanel t={t} catalog={state.catalog} actions={catalogActions} />
+    <ConfiguredServersTitle t={t} />
     {state.writable && !state.add.open && state.rows.length > 0
       && <Button size="sm" onClick={() => { props.openAdd() }}>{t('add')}</Button>}
     {state.rows.length === 0
@@ -154,7 +147,7 @@ export function ConnectorsCard(props: ConnectorsCardProps) {
         <p className={css.notice}>{t('emptyHint')}</p>
         {state.writable && <Button size="sm" onClick={() => { props.openAdd() }}>{t('add')}</Button>}
       </div>
-      : <ul className={css.list}>
+      : <ul className={css.list} data-connectors-servers>
         {state.rows.map((row) => {
           const disabled = !state.writable
           const busy = row.busy !== undefined

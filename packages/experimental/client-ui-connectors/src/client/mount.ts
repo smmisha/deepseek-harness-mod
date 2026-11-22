@@ -27,16 +27,20 @@ export const inject = ['remote', 'slots', 'locale', 'configForms']
  */
 export function mountConnectors(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { en, zh, ja, es, fr, de, ru, pt }), 'connectors: dictionaries')
-  // The manager namespace arrives after the Remote contribution mounts, so wait for that exact service.
-  ctx.inject(['remote.mcpManager'], (child) => {
+  // The manager and credential namespaces arrive after the Remote contribution mounts.
+  ctx.inject(['remote.mcpManager', 'remote.credentials'], (child) => {
     const manager = child.remote.mcpManager
+    const credentials = child.remote.credentials
     const host: ConnectorsHost = {
       watch: signal => manager.watch(signal),
       restart: name => manager.restart(name),
       probe: (name, signal) => manager.probe(name, signal),
     }
     const controller = new ConnectorsCardController({
-      scope: child.configForms.get<ConnectorsSettings>(MCP_MANAGER_ROW), host, logger: child.logger,
+      scope: child.configForms.get<ConnectorsSettings>(MCP_MANAGER_ROW),
+      host,
+      credentials: { set: (ref, value) => credentials.set(ref, value) },
+      logger: child.logger,
     })
     child.effect(() => () => { controller.dispose() }, 'connectors: card state')
     child.slots.inject('plugins.bundle.config', () => child.slots.register({
