@@ -38,7 +38,7 @@ kind: "package-group"
 |---|---|---|
 | [`action-cards`](action-cards/README.zh.md) | 回答下方的可选操作卡片：提议工具、卡片状态、用户操作与状态通知 | `ctx.actionCards` |
 | [`client-ui-action-cards`](client-ui-action-cards/README.zh.md) | 已完成回答下方的卡片框架、种类正文与提议过程行 | — |
-| [`client-ui-connectors`](client-ui-connectors/README.zh.md) | 插件页上列出 MCP 服务器、实时状态与行内动作的卡片 | — |
+| [`client-ui-connectors`](client-ui-connectors/README.zh.md) | 插件页上列出 MCP 服务器、实时状态并执行添加/删除/重启/检查/启用动作的卡片 | — |
 | [`creation-recommendations`](creation-recommendations/README.zh.md) | 针对明确需求创建持续可用、可移除的界面插件 | — |
 | [`client-ui-creation-recommendations`](client-ui-creation-recommendations/README.zh.md) | 个性化页面卡片正文、位置选择和撤销 | — |
 | [`plugin-recommendations`](plugin-recommendations/README.zh.md) | 在对话中针对明确需求推荐官方插件 | `ctx.pluginRecommendations` |
@@ -81,7 +81,7 @@ kind: "package-group"
 | [CUA](cua/README.zh.md) | 应用与窗口对象、授权执行和权限控件。 | `ctx.cuaAccess` |
 | [macOS CUA](cua-macos/README.zh.md) | Swift 原生执行与平台组件准备。 | `ctx.computerUse` |
 | [`cua-bundle`](cua-bundle/README.zh.md) | 面向 PTC 会话、默认关闭的 Computer Use 开关 | — |
-| [`connectors-bundle`](connectors-bundle/README.zh.md) | 默认关闭的插件页 MCP 连接器卡片：服务器列表、状态、重启、检查与启用 | — |
+| [`connectors-bundle`](connectors-bundle/README.zh.md) | 默认关闭的插件页 MCP 连接器卡片：服务器列表、状态、添加、删除、重启、检查与启用 | — |
 | [`computer-use-cua-driver-mcp`](computer-use-cua-driver-mcp/README.zh.md) | 通过 MCP 使用已安装的 Cua Driver | `ctx.computerUse` |
 | [`computer-use-cua-driver-native`](computer-use-cua-driver-native/README.zh.md) | 嵌入 Cua Driver 原生 npm 运行时 | `ctx.computerUse` |
 | [`browser-use-playwright-mcp`](browser-use-playwright-mcp/README.zh.md) | 通过 MCP 提供 Playwright 浏览器工具 | `ctx.browserUse` |

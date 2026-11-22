@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Konnektoren (MCP)",
-    "description": "MCP-Konnektorenkarte auf der Plugins-Seite: Serverliste, Zustand, Neustart, Prüfung und Aktivierung."
+    "description": "MCP-Konnektorenkarte auf der Plugins-Seite: Liste, Zustand, Hinzufügen, Löschen, Neustart, Prüfung und Aktivierung."
   }
 }

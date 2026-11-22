@@ -16,3 +16,10 @@
 .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-primary); }
 .probeOk { margin: 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .probeFailed { margin: 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
+.form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); }
+.formTitle { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dsw-alias-label-primary); }
+.field label { font-size: 13px; color: var(--dsw-alias-label-primary); }
+.field input, .field select, .field textarea { min-height: 32px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); padding: 4px 8px; font: inherit; }
+.field textarea { resize: vertical; }
+.hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }

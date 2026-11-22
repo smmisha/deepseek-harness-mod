@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 /** The connectors card renders manager state and forwards row actions. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,9 @@ import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
 import type { McpManagedServerStatus } from '@deepseek-ai/dsh-mcp-manager/types'
 import type { McpProbeResult } from '@deepseek-ai/dsh-mcp-client/types'
 import { ConnectorsCard, type ConnectorsCardProps } from '../src/client/ConnectorsCard.tsx'
-import type { ConnectorsRow, ConnectorsState } from '../src/client/connectors-card-controller.ts'
+import type {
+  ConnectorsAddState, ConnectorsCardInjected, ConnectorsDraft, ConnectorsRow, ConnectorsState,
+} from '../src/client/connectors-card-controller.ts'
 import { en } from '../src/client/locales.ts'
 
 afterEach(cleanup)
@@ -23,12 +25,20 @@ const failedConnect: McpProbeResult = { ok: false, stage: 'connect', message: 'r
 const failedList: McpProbeResult = { ok: false, stage: 'list', message: 'no tools', durationMs: 4, closeConfirmed: true }
 
 const row = (patch: Partial<ConnectorsRow> & { name: string }): ConnectorsRow => ({
-  registered: false, enabled: true, envKeys: [], headerKeys: [], ...patch,
+  registered: false, inherited: false, deletable: false, enabled: true, envKeys: [], headerKeys: [], ...patch,
 })
 
-function view(state: Partial<ConnectorsState>, actions?: Partial<Record<'toggle' | 'restart' | 'probe', unknown>>) {
+const emptyDraft: ConnectorsDraft = {
+  name: '', transport: 'stdio', command: '', args: '', env: '', cwd: '', url: '', headers: '',
+}
+
+const closedAdd: ConnectorsAddState = { open: false, saving: false, draft: emptyDraft }
+
+type CardAction = 'toggle' | 'restart' | 'probe' | 'openAdd' | 'cancelAdd' | 'editDraft' | 'saveAdd' | 'remove'
+
+function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsCardInjected, CardAction>> = {}) {
   const store = createSnapshotStore<ConnectorsState>({
-    available: true, writable: true, streamFailed: false, rows: [], ...state,
+    available: true, writable: true, streamFailed: false, rows: [], add: closedAdd, ...state,
   })
   const props = {
     view: 'page' as const,
@@ -37,6 +47,11 @@ function view(state: Partial<ConnectorsState>, actions?: Partial<Record<'toggle'
     toggle: vi.fn(async () => {}),
     restart: vi.fn(async () => {}),
     probe: vi.fn(async () => {}),
+    openAdd: vi.fn(),
+    cancelAdd: vi.fn(),
+    editDraft: vi.fn(),
+    saveAdd: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
     ...actions,
   } as ConnectorsCardProps
   const rendered = render(<ConnectorsCard {...props} />)
@@ -66,12 +81,13 @@ describe('ConnectorsCard', () => {
     expect(screen.getByRole('alert').textContent).toBe(en.actionFailedUnknown)
   })
 
-  it('offers the empty state with the pending add form', () => {
-    view({})
+  it('offers the empty state and opens the add form from its button', () => {
+    const actions = { openAdd: vi.fn() }
+    view({}, actions)
     expect(screen.getByText(en.empty)).toBeDefined()
     expect(screen.getByText(en.emptyHint)).toBeDefined()
-    expect(screen.getByText(en.addSoon)).toBeDefined()
-    expect(screen.getByRole('button', { name: en.add })).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('button', { name: en.add }))
+    expect(actions.openAdd).toHaveBeenCalledOnce()
   })
 
   it('renders a stdio server with its command, environment names, tool count, and enabled switch', () => {
@@ -175,5 +191,103 @@ describe('ConnectorsCard', () => {
       .replace('{stage}', en.stageConnect).replace('{message}', 'refused'))).toBeDefined()
     expect(screen.getByText(en.probeFailed
       .replace('{stage}', en.stageList).replace('{message}', 'no tools'))).toBeDefined()
+  })
+
+  it('opens the add form from the toolbar above a populated list and hides it while open or read-only', () => {
+    const actions = { openAdd: vi.fn() }
+    view({ rows: [row({ name: 'alpha', transport: 'stdio', command: 'npx' })] }, actions)
+    fireEvent.click(screen.getByRole('button', { name: en.add }))
+    expect(actions.openAdd).toHaveBeenCalledOnce()
+    cleanup()
+    view({ rows: [] })
+    expect(screen.queryByText(en.empty)).not.toBeNull()
+    cleanup()
+    view({ writable: false, rows: [row({ name: 'alpha', transport: 'stdio', command: 'npx' })] })
+    expect(screen.queryByRole('button', { name: en.add })).toBeNull()
+    cleanup()
+    view({ writable: false })
+    expect(screen.queryByRole('button', { name: en.add })).toBeNull()
+  })
+
+  it('renders the stdio add form, forwards edits, and cancels it', () => {
+    const actions = { editDraft: vi.fn(), saveAdd: vi.fn(async () => {}), cancelAdd: vi.fn() }
+    view({ add: { open: true, saving: false, draft: emptyDraft } }, actions)
+    expect(screen.getByText(en.addTitle)).toBeDefined()
+    for (const label of [en.name, en.transportLabel, en.command, en.args, en.env, en.cwd]) {
+      expect(screen.getByLabelText(label, { exact: false })).toBeDefined()
+    }
+    expect(screen.queryByText(en.url)).toBeNull()
+    fireEvent.change(screen.getByLabelText(en.name, { exact: false }), { target: { value: 'alpha' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('name', 'alpha')
+    fireEvent.change(screen.getByLabelText(en.command, { exact: false }), { target: { value: 'npx' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('command', 'npx')
+    fireEvent.change(screen.getByLabelText(en.args, { exact: false }), { target: { value: '-y' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('args', '-y')
+    fireEvent.change(screen.getByLabelText(en.env, { exact: false }), { target: { value: 'A=B' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('env', 'A=B')
+    fireEvent.change(screen.getByLabelText(en.cwd, { exact: false }), { target: { value: '/tmp' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('cwd', '/tmp')
+    fireEvent.change(screen.getByLabelText(en.transportLabel, { exact: false }), { target: { value: 'streamable-http' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('transport', 'streamable-http')
+    fireEvent.click(screen.getByRole('button', { name: en.save }))
+    expect(actions.saveAdd).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: en.cancel }))
+    expect(actions.cancelAdd).toHaveBeenCalledOnce()
+  })
+
+  it('renders the streamable-http fields and the URL and header edits', () => {
+    const actions = { editDraft: vi.fn() }
+    view({
+      add: { open: true, saving: false, draft: { ...emptyDraft, transport: 'streamable-http' } },
+    }, actions)
+    expect(screen.queryByText(en.command)).toBeNull()
+    expect(screen.getByText(en.url)).toBeDefined()
+    expect(screen.getByText(en.headers)).toBeDefined()
+    fireEvent.change(screen.getByLabelText(en.url, { exact: false }), { target: { value: 'https://mcp.example/mcp' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('url', 'https://mcp.example/mcp')
+    fireEvent.change(screen.getByLabelText(en.headers, { exact: false }), { target: { value: 'X-A: 1' } })
+    expect(actions.editDraft).toHaveBeenCalledWith('headers', 'X-A: 1')
+  })
+
+  it('shows the saving label and disables both form buttons while a save runs', () => {
+    view({ add: { open: true, saving: true, draft: emptyDraft } })
+    expect(screen.getByRole('button', { name: en.saving })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: en.cancel })).toHaveProperty('disabled', true)
+  })
+
+  it.each([
+    ['name', ['name'], 'stdio', en.nameInvalid],
+    ['nameTaken', ['name'], 'stdio', en.nameTaken],
+    ['command', ['command'], 'stdio', en.commandRequired],
+    ['url', ['url'], 'streamable-http', en.urlRequired],
+    ['urlInvalid', ['url'], 'streamable-http', en.urlInvalid],
+    ['env', ['env'], 'stdio', en.invalidEnv],
+    ['headers', ['headers'], 'streamable-http', en.invalidHeaders],
+  ] as const)('shows the refusal %s and marks its field invalid', (invalid, fields, transport, message) => {
+    view({ add: { open: true, saving: false, invalid, draft: { ...emptyDraft, transport } } })
+    expect(screen.getByRole('alert').textContent).toBe(message)
+    for (const field of fields) {
+      const label = field === 'name' ? en.name
+        : field === 'command' ? en.command
+          : field === 'url' ? en.url
+            : field === 'env' ? en.env
+              : en.headers
+      expect(screen.getByLabelText(label, { exact: false }).getAttribute('aria-invalid')).toBe('true')
+    }
+    cleanup()
+  })
+
+  it('offers delete only for user-layer entries and marks inherited ones', () => {
+    const actions = { remove: vi.fn(async () => {}) }
+    view({
+      rows: [
+        row({ name: 'own', transport: 'stdio', command: 'npx', deletable: true }),
+        row({ name: 'base', transport: 'stdio', command: 'npx', inherited: true }),
+      ],
+    }, actions)
+    fireEvent.click(screen.getByRole('button', { name: en.deleteFor.replace('{name}', 'own') }))
+    expect(actions.remove).toHaveBeenCalledWith('own')
+    expect(screen.getByText(en.inherited)).toBeDefined()
+    expect(screen.queryByRole('button', { name: en.deleteFor.replace('{name}', 'base') })).toBeNull()
   })
 })

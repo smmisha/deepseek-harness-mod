@@ -5,10 +5,13 @@ import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsFormPathOp, SettingsFormScope } from '@deepseek-ai/dsh-client-ui-primitives'
 
+/** One server transport the manager accepts. */
+export type ConnectorsTransport = 'stdio' | 'streamable-http'
+
 /** One server entry as the MCP manager settings document stores it. */
 export interface ConnectorsServerSettings {
   /** Which transport the instance uses. */
-  readonly transport?: 'stdio' | 'streamable-http'
+  readonly transport?: ConnectorsTransport
   /** stdio: executable used to start the server. */
   readonly command?: string
   /** stdio: arguments passed without shell interpolation. */
@@ -29,12 +32,6 @@ export interface ConnectorsServerSettings {
 export interface ConnectorsSettings {
   /** Managed servers keyed by server name. */
   readonly servers?: Readonly<Record<string, ConnectorsServerSettings>>
-}
-
-/** One frame of the manager's server-state stream: the complete list after an update. */
-export interface ConnectorsWatchFrame {
-  /** The complete server list after this update. */
-  readonly value: readonly McpManagedServerView[]
 }
 
 /** Host calls the card makes; the manager already owns them. */
@@ -82,16 +79,65 @@ export type ConnectorsError =
   | { readonly kind: 'write' }
   | { readonly kind: 'action'; readonly message?: string }
 
+/** Draft of one server the reader is adding. */
+export interface ConnectorsDraft {
+  /** Server name, unique among configured and registered servers. */
+  readonly name: string
+  /** Selected transport. */
+  readonly transport: ConnectorsTransport
+  /** stdio: executable used to start the server. */
+  readonly command: string
+  /** stdio: arguments, one per line. */
+  readonly args: string
+  /** stdio: `KEY=VALUE` environment lines; values may use credential templates. */
+  readonly env: string
+  /** stdio: working directory for the child process. */
+  readonly cwd: string
+  /** streamable-http: MCP endpoint URL. */
+  readonly url: string
+  /** streamable-http: `Name: value` header lines; values may use credential templates. */
+  readonly headers: string
+}
+
+/** Field whose draft value the reader edits. */
+export type ConnectorsDraftField = keyof ConnectorsDraft
+
+/** Why the draft cannot be saved. */
+export type ConnectorsDraftError =
+  | 'name'
+  | 'nameTaken'
+  | 'command'
+  | 'url'
+  | 'urlInvalid'
+  | 'env'
+  | 'headers'
+
+/** The add form as the card renders it. */
+export interface ConnectorsAddState {
+  /** Whether the add form is open. */
+  readonly open: boolean
+  /** Current draft values. */
+  readonly draft: ConnectorsDraft
+  /** Why the last save attempt was refused, when it was. */
+  readonly invalid?: ConnectorsDraftError
+  /** Whether a save is in flight. */
+  readonly saving: boolean
+}
+
 /** One managed server as the card renders it. */
 export interface ConnectorsRow {
   /** Server name, also the tool namespace. */
   readonly name: string
   /** Whether a plugin contributes the entry instead of the settings document. */
   readonly registered: boolean
+  /** Whether the base composition supplies the entry; inherited servers cannot be deleted. */
+  readonly inherited: boolean
+  /** Whether the user layer alone supplies the entry; only these can be deleted. */
+  readonly deletable: boolean
   /** Whether the entry asks for a running instance. */
   readonly enabled: boolean
   /** Transport from the entry, absent for plugin-contributed servers. */
-  readonly transport?: 'stdio' | 'streamable-http'
+  readonly transport?: ConnectorsTransport
   /** stdio command from the entry. */
   readonly command?: string
   /** streamable-http URL from the entry. */
@@ -116,6 +162,8 @@ export interface ConnectorsState {
   readonly writable: boolean
   /** Managed servers in name order. */
   readonly rows: readonly ConnectorsRow[]
+  /** The add form's state. */
+  readonly add: ConnectorsAddState
   /** The last refused or failed action. */
   readonly error?: ConnectorsError
   /** Whether the server-state stream failed. */
@@ -142,6 +190,33 @@ export interface ConnectorsCardInjected {
    * @param name - configured or registered server name.
    */
   readonly probe: (name: string) => Promise<void>
+  /** Open an empty add form. */
+  readonly openAdd: () => void
+  /** Close the add form and drop its draft. */
+  readonly cancelAdd: () => void
+  /**
+   * Replace one draft value.
+   * @param field - draft field to replace.
+   * @param value - new text.
+   */
+  readonly editDraft: (field: ConnectorsDraftField, value: string) => void
+  /** Validate the draft and write the new server entry. */
+  readonly saveAdd: () => Promise<void>
+  /**
+   * Delete one user-layer server entry.
+   * @param name - configured server name.
+   */
+  readonly remove: (name: string) => Promise<void>
+}
+
+/** Server-name grammar the manager accepts for a configured entry. */
+const NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/u
+/** Endpoint grammar accepted for a streamable-http entry. */
+const URL_PATTERN = /^https?:\/\/\S+$/u
+
+/** An empty add draft. */
+const EMPTY_DRAFT: ConnectorsDraft = {
+  name: '', transport: 'stdio', command: '', args: '', env: '', cwd: '', url: '', headers: '',
 }
 
 /** Diagnostic text of an arbitrary thrown value. */
@@ -149,10 +224,45 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : ''
 }
 
+/** Split a textarea into non-empty trimmed lines. */
+function linesOf(text: string): string[] {
+  return text.split(/\r?\n/gu).map(line => line.trim()).filter(line => line !== '')
+}
+
+/**
+ * Parse `KEY=VALUE` or `Name: value` lines.
+ * @param text - textarea contents.
+ * @param separator - the character separating each key from its value.
+ * @returns the pairs, or undefined when a line has no separator or no key.
+ */
+function pairsOf(text: string, separator: '=' | ':'): Record<string, string> | undefined {
+  const pairs: Record<string, string> = {}
+  for (const line of linesOf(text)) {
+    const index = line.indexOf(separator)
+    const key = index < 0 ? '' : line.slice(0, index).trim()
+    if (index < 0 || key === '' || /\s/u.test(key)) return undefined
+    pairs[key] = line.slice(index + 1).trim()
+  }
+  return pairs
+}
+
+/** Read one composition layer's server map without trusting its runtime value. */
+function serversOf(value: unknown): Readonly<Record<string, ConnectorsServerSettings>> {
+  if (typeof value !== 'object' || value === null) return {}
+  const servers = (value as { servers?: unknown }).servers
+  if (typeof servers !== 'object' || servers === null) return {}
+  const result: Record<string, ConnectorsServerSettings> = {}
+  for (const [name, entry] of Object.entries(servers)) {
+    if (typeof entry === 'object' && entry !== null) result[name] = entry as ConnectorsServerSettings
+  }
+  return result
+}
+
 /** Project one settings entry and live status into a row. */
 function rowOf(
   name: string,
   entry: ConnectorsServerSettings | undefined,
+  layers: { readonly inherited: boolean; readonly deletable: boolean },
   status: McpManagedServerStatus | undefined,
   busy: 'restart' | 'probe' | undefined,
   probe: McpProbeResult | undefined,
@@ -160,6 +270,8 @@ function rowOf(
   return {
     name,
     registered: entry === undefined,
+    inherited: layers.inherited,
+    deletable: layers.deletable,
     enabled: entry?.enabled ?? true,
     ...entry?.transport === undefined ? {} : { transport: entry.transport },
     ...entry?.command === undefined ? {} : { command: entry.command },
@@ -172,7 +284,7 @@ function rowOf(
   }
 }
 
-/** Card state, the server-state stream, and the enabled-flag writes over one settings entry. */
+/** Card state, the server-state stream, and the settings writes over one entry. */
 export class ConnectorsCardController {
   private readonly store: SnapshotStore<ConnectorsState>
   private readonly streamAbort = new AbortController()
@@ -183,6 +295,10 @@ export class ConnectorsCardController {
   private readonly unsubscribe: () => void
   private watchFailed = false
   private error: ConnectorsError | undefined
+  private draft: ConnectorsDraft = EMPTY_DRAFT
+  private draftError: ConnectorsDraftError | undefined
+  private addOpen = false
+  private savingAdd = false
 
   /** @param options - the manager's settings form, Remote calls, and diagnostics sink. */
   constructor(private readonly options: ConnectorsControllerOptions) {
@@ -219,12 +335,30 @@ export class ConnectorsCardController {
 
   private projection(): ConnectorsState {
     const snapshot = this.options.scope.getSnapshot()
-    const entries = snapshot.value?.servers ?? {}
+    const entries = serversOf(snapshot.value)
+    const base = serversOf(snapshot.base)
+    const user = serversOf(snapshot.user)
     const names = [...new Set([...Object.keys(entries), ...this.statuses.keys()])].sort()
     return {
       available: snapshot.status === 'ready',
       writable: snapshot.status === 'ready' && snapshot.writable,
-      rows: names.map(name => rowOf(name, entries[name], this.statuses.get(name), this.busy.get(name), this.probes.get(name))),
+      rows: names.map(name => rowOf(
+        name,
+        entries[name],
+        {
+          inherited: Object.hasOwn(base, name),
+          deletable: Object.hasOwn(user, name) && !Object.hasOwn(base, name),
+        },
+        this.statuses.get(name),
+        this.busy.get(name),
+        this.probes.get(name),
+      )),
+      add: {
+        open: this.addOpen,
+        draft: this.draft,
+        saving: this.savingAdd,
+        ...this.draftError === undefined ? {} : { invalid: this.draftError },
+      },
       streamFailed: this.watchFailed,
       ...this.error === undefined ? {} : { error: this.error },
     }
@@ -250,7 +384,127 @@ export class ConnectorsCardController {
       toggle: async (name, enabled) => { await this.toggle(name, enabled) },
       restart: async (name) => { await this.restart(name) },
       probe: async (name) => { await this.probe(name) },
+      openAdd: () => { this.openAdd() },
+      cancelAdd: () => { this.cancelAdd() },
+      editDraft: (field, value) => { this.editDraft(field, value) },
+      saveAdd: async () => { await this.saveAdd() },
+      remove: async (name) => { await this.remove(name) },
     }
+  }
+
+  /** Open an empty add form when the document accepts writes. */
+  openAdd(): void {
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    this.addOpen = true
+    this.draft = EMPTY_DRAFT
+    this.draftError = undefined
+    this.error = undefined
+    this.publish()
+  }
+
+  /** Close the add form and drop its draft. */
+  cancelAdd(): void {
+    this.addOpen = false
+    this.draft = EMPTY_DRAFT
+    this.draftError = undefined
+    this.publish()
+  }
+
+  /**
+   * Replace one draft value and clear the previous validation refusal.
+   * @param field - draft field to replace.
+   * @param value - new text.
+   */
+  editDraft(field: ConnectorsDraftField, value: string): void {
+    this.draft = { ...this.draft, [field]: value }
+    this.draftError = undefined
+    this.publish()
+  }
+
+  /**
+   * Validate the draft and write the new server entry.
+   * A refusal keeps the form open with the draft and a validation reason;
+   * a failed write reports itself and relies on the Host's recovery read.
+   */
+  async saveAdd(): Promise<void> {
+    if (!this.addOpen || this.savingAdd) return
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    const entry = this.validDraft(snapshot)
+    if (entry === undefined) return
+    this.savingAdd = true
+    this.error = undefined
+    this.publish()
+    const ops: readonly SettingsFormPathOp[] = [{ op: 'set', path: ['servers', this.draft.name.trim()], value: entry }]
+    try {
+      if (await this.options.scope.mutate(ops, snapshot.revision)) {
+        this.addOpen = false
+        this.draft = EMPTY_DRAFT
+        this.draftError = undefined
+      } else {
+        this.fail({ kind: 'write' })
+      }
+    } catch (_error) {
+      this.fail({ kind: 'write' })
+    } finally {
+      this.savingAdd = false
+      this.publish()
+    }
+  }
+
+  /**
+   * Delete one user-layer server entry.
+   * Inherited entries and plugin-registered servers are ignored.
+   * @param name - configured server name.
+   */
+  async remove(name: string): Promise<void> {
+    const snapshot = this.options.scope.getSnapshot()
+    if (snapshot.status !== 'ready' || !snapshot.writable) return
+    if (!Object.hasOwn(serversOf(snapshot.user), name) || Object.hasOwn(serversOf(snapshot.base), name)) return
+    this.error = undefined
+    this.publish()
+    const ops: readonly SettingsFormPathOp[] = [{ op: 'unset', path: ['servers', name] }]
+    try {
+      if (!await this.options.scope.mutate(ops, snapshot.revision)) this.fail({ kind: 'write' })
+    } catch (_error) {
+      this.fail({ kind: 'write' })
+    }
+  }
+
+  /** Validate the draft into a server entry, recording the first refusal. */
+  private validDraft(snapshot: ReturnType<SettingsFormScope<ConnectorsSettings>['getSnapshot']>): ConnectorsServerSettings | undefined {
+    const name = this.draft.name.trim()
+    const entries = serversOf(snapshot.value)
+    if (!NAME_PATTERN.test(name)) { this.refuse('name'); return undefined }
+    if (Object.hasOwn(entries, name) || this.statuses.has(name)) { this.refuse('nameTaken'); return undefined }
+    if (this.draft.transport === 'streamable-http') {
+      const url = this.draft.url.trim()
+      if (url === '') { this.refuse('url'); return undefined }
+      if (!URL_PATTERN.test(url)) { this.refuse('urlInvalid'); return undefined }
+      const headers = pairsOf(this.draft.headers, ':')
+      if (headers === undefined) { this.refuse('headers'); return undefined }
+      return Object.keys(headers).length === 0 ? { transport: 'streamable-http', url } : { transport: 'streamable-http', url, headers }
+    }
+    const command = this.draft.command.trim()
+    if (command === '') { this.refuse('command'); return undefined }
+    const env = pairsOf(this.draft.env, '=')
+    if (env === undefined) { this.refuse('env'); return undefined }
+    const args = linesOf(this.draft.args)
+    const cwd = this.draft.cwd.trim()
+    return {
+      transport: 'stdio',
+      command,
+      ...args.length === 0 ? {} : { args },
+      ...Object.keys(env).length === 0 ? {} : { env },
+      ...cwd === '' ? {} : { cwd },
+    }
+  }
+
+  /** Record why the draft cannot be saved and republish it. */
+  private refuse(error: ConnectorsDraftError): void {
+    this.draftError = error
+    this.publish()
   }
 
   /**
