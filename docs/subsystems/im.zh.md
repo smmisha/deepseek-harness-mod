@@ -22,7 +22,7 @@ IM 桥接把外部消息聊天转换为普通 harness 会话。Host 服务 `ctx.
 
 | 类型 | 含义 |
 |---|---|
-| `ImPlatformId` | 一个消息平台标识；此版本仅 Telegram 有适配器。 |
+| `ImPlatformId` | 一个消息平台标识；Telegram、Discord、Slack、QQ 与钉钉有适配器，微信、飞书/Lark 与企业微信尚无。 |
 | `ImPlatformInfo` | 卡片列出的平台、其必需的 `ImFieldSpec` 凭据，以及此构建是否移植。 |
 | `ImConnectionView` | 一个已配置连接：状态（`off`、`connecting`、`ready`、`reconnecting`、`error`）、账号、错误文本、待处理与已批准的 `ImSenderView` 行。 |
 | `ImStatus` | 完整卡片快照：平台、连接与会话工作目录。 |
@@ -35,6 +35,8 @@ IM 桥接把外部消息聊天转换为普通 harness 会话。Host 服务 `ctx.
 ## 连接与凭据
 
 `connect` 在启动传输前通过平台适配器验证提交的字段。非密钥字段保留在连接记录中；每个密钥字段以凭据引用 `IM_<PLATFORM>_<FIELD>` 保存，并在之后重连时读回。只有提供方接受凭据后连接才会启动，因此卡片不会显示从未有效过的连接。
+
+适配器覆盖 Telegram（长轮询）、Discord（Gateway WebSocket 与 REST）、Slack（Socket Mode 与 Web API）、QQ（网关与被动回复）与钉钉（stream 模式）；微信、飞书/Lark 与企业微信会列出但尚不可连接。
 
 `disconnect` 停止轮询并遗忘连接记录；已批准的发送者仍保留，重连时无需再次询问。Host 重启后，`autoConnect` 会启动每个密钥仍可解析的已保存连接。
 

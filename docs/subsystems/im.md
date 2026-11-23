@@ -22,7 +22,7 @@ The IM bridge turns external messenger chats into ordinary harness Sessions. One
 
 | Type | Meaning |
 |---|---|
-| `ImPlatformId` | One messenger identity; Telegram is the only ported adapter. |
+| `ImPlatformId` | One messenger identity; Telegram, Discord, Slack, QQ, and DingTalk carry adapters, while WeChat, Feishu/Lark, and WeCom do not yet. |
 | `ImPlatformInfo` | A platform the card lists, its required `ImFieldSpec` credentials, and whether this build ports it. |
 | `ImConnectionView` | One configured connection: state (`off`, `connecting`, `ready`, `reconnecting`, `error`), account, error text, pending and approved `ImSenderView` rows. |
 | `ImStatus` | The complete card snapshot: platforms, connections, and the Session workspace. |
@@ -35,6 +35,8 @@ The IM bridge turns external messenger chats into ordinary harness Sessions. One
 ## Connections and credentials
 
 `connect` validates the submitted fields through the platform adapter before it starts the transport. Non-secret fields are kept in the connection record; each secret field is stored under the credential reference `IM_<PLATFORM>_<FIELD>` and read back for a later reconnect. A connection starts only after the provider accepted its credentials, so the card never shows a configured connection that was never valid.
+
+Adapters ship for Telegram (long polling), Discord (Gateway WebSocket and REST), Slack (Socket Mode and Web API), QQ (gateway with passive replies), and DingTalk (stream mode); WeChat, Feishu/Lark, and WeCom are listed but cannot connect yet.
 
 `disconnect` stops polling and forgets the connection record; approved senders remain stored so a reconnect does not ask them again. After a Host restart, `autoConnect` starts every stored connection whose secrets still resolve.
 

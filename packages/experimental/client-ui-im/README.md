@@ -52,7 +52,7 @@ No direct effect; the card contributes no prompt text.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **One connection per platform** — connecting again replaces the existing connection.
+- **Five of eight platforms** — Telegram, Discord, Slack, QQ, and DingTalk are connectable; WeChat, Feishu/Lark, and WeCom show a Soon tag.
 - **No attachment or QR surfaces** — only static credential forms exist in this version.
 - **Status is polled** — the card refreshes after each action and while a transport reports connecting or reconnecting, not from a push stream.
 

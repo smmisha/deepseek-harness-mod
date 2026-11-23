@@ -2110,7 +2110,7 @@ export interface TlsConfig {
 ## `@deepseek-ai/dsh-im`
 
 - `inject`: `sessionController` · `credentials` · `agents` · `permissionPresets` · `storageDomain`
-- `source`: [`packages/experimental/im/src/index.ts:41`](../packages/experimental/im/src/index.ts)
+- `source`: [`packages/experimental/im/src/index.ts:45`](../packages/experimental/im/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */

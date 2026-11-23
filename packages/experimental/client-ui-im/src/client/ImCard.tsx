@@ -52,6 +52,17 @@ function refusalText(error: string, fallback: string, t: ImCardProps['t']): stri
   }
 }
 
+/** Localized credential labels keyed by the Host's field key. */
+const FIELD_KEYS: Record<string, ImKey> = {
+  token: 'fieldToken',
+  appId: 'fieldAppId',
+  appSecret: 'fieldAppSecret',
+  clientId: 'fieldClientId',
+  clientSecret: 'fieldClientSecret',
+  appToken: 'fieldAppToken',
+  botToken: 'fieldBotToken',
+}
+
 /**
  * Localize one credential field label.
  * @param key - field key the Host declares.
@@ -59,7 +70,8 @@ function refusalText(error: string, fallback: string, t: ImCardProps['t']): stri
  * @returns the dictionary label, or the key itself for an unported field.
  */
 function fieldLabel(key: string, t: ImCardProps['t']): string {
-  return key === 'token' ? t('fieldToken') : key
+  const known = FIELD_KEYS[key]
+  return known === undefined ? key : t(known)
 }
 
 /** Card heading and its one-line hint. */

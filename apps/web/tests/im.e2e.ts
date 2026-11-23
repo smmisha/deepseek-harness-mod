@@ -66,8 +66,11 @@ it('shows the platform grid and the workspace in the real Web composition', asyn
     await expect.poll(async () => platforms.count()).toBe(8)
     const telegram = detail.locator('[data-im-platform="telegram"]')
     await expect.poll(async () => telegram.getByText('即将推出', { exact: true }).count()).toBe(0)
-    for (const id of ['weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack']) {
+    for (const id of ['weixin', 'feishu', 'wecom']) {
       await expect.poll(async () => detail.locator(`[data-im-platform="${id}"]`).getByText('即将推出', { exact: true }).count()).toBe(1)
+    }
+    for (const id of ['discord', 'slack', 'qq', 'dingtalk']) {
+      await expect.poll(async () => detail.locator(`[data-im-platform="${id}"]`).getByText('即将推出', { exact: true }).count()).toBe(0)
     }
     await telegram.getByRole('button', { name: '连接 Telegram', exact: true }).click()
     const form = detail.locator('[data-im-form="telegram"]')
@@ -77,6 +80,23 @@ it('shows the platform grid and the workspace in the real Web composition', asyn
     await token.fill('123456:not-a-real-token')
     await form.getByRole('button', { name: '取消', exact: true }).click()
     await expect.poll(async () => detail.locator('[data-im-form="telegram"]').count()).toBe(0)
+
+    const forms = [
+      { id: 'discord', passwords: 1, texts: 0 },
+      { id: 'slack', passwords: 2, texts: 0 },
+      { id: 'qq', passwords: 1, texts: 1 },
+      { id: 'dingtalk', passwords: 1, texts: 1 },
+    ] as const
+    for (const expected of forms) {
+      const platform = detail.locator(`[data-im-platform="${expected.id}"]`)
+      await platform.getByRole('button').click()
+      const platformForm = detail.locator(`[data-im-form="${expected.id}"]`)
+      await platformForm.waitFor()
+      await expect.poll(async () => platformForm.locator('input[type="password"]').count()).toBe(expected.passwords)
+      await expect.poll(async () => platformForm.locator('input[type="text"]').count()).toBe(expected.texts)
+      await platformForm.getByRole('button', { name: '取消', exact: true }).click()
+      await expect.poll(async () => detail.locator(`[data-im-form="${expected.id}"]`).count()).toBe(0)
+    }
 
     const workspace = detail.locator('#im-workspace')
     await expect.poll(async () => workspace.inputValue()).toMatch(/im[\\/]workspace$/)

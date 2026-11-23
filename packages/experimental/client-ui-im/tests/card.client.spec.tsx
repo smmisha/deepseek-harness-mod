@@ -127,6 +127,27 @@ describe('ImCard', () => {
     expect(screen.getByLabelText('account')).toMatchObject({ type: 'text' })
   })
 
+  it('localizes the credential labels of QQ and Slack', () => {
+    const qq: ImPlatformInfo = {
+      id: 'qq', available: true,
+      fields: [{ key: 'appId', secret: false }, { key: 'appSecret', secret: true }],
+    }
+    view({ snapshot: bridge({ platforms: [qq] }), selected: { platform: 'qq', fields: {}, saving: false } })
+    expect(screen.getByLabelText(en.fieldAppId)).toMatchObject({ type: 'text' })
+    expect(screen.getByLabelText(en.fieldAppSecret)).toMatchObject({ type: 'password' })
+    cleanup()
+    const slackPlatform: ImPlatformInfo = {
+      id: 'slack', available: true,
+      fields: [{ key: 'appToken', secret: true }, { key: 'botToken', secret: true }],
+    }
+    view({
+      snapshot: bridge({ platforms: [slackPlatform] }),
+      selected: { platform: 'slack', fields: {}, saving: false },
+    })
+    expect(screen.getByLabelText(en.fieldAppToken)).toMatchObject({ type: 'password' })
+    expect(screen.getByLabelText(en.fieldBotToken)).toMatchObject({ type: 'password' })
+  })
+
   it('localizes the field refusal and the Host failure inside the form', () => {
     view({ selected: { platform: 'telegram', fields: { token: '' }, saving: false, error: 'fieldRequired' } })
     expect(screen.getByRole('alert').textContent).toBe(en.fieldRequired)

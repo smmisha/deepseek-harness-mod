@@ -88,15 +88,17 @@ async function boot(options: {
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('lists all eight platforms with only Telegram ported', async () => {
+it('lists all eight platforms with the ported adapters connectable', async () => {
   const b = await boot()
   try {
     const status = await b.service.status()
     expect(status.platforms.map(platform => platform.id)).toEqual([
       'telegram', 'weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack',
     ])
-    expect(status.platforms.find(platform => platform.id === 'telegram')).toMatchObject({ available: true })
-    expect(status.platforms.filter(platform => platform.available)).toHaveLength(1)
+    expect(status.platforms.filter(platform => platform.available).map(platform => platform.id)).toEqual([
+      'telegram', 'dingtalk', 'qq', 'discord', 'slack',
+    ])
+    expect(status.platforms.find(platform => platform.id === 'discord')?.fields).toEqual([{ key: 'token', secret: true }])
     expect(status.connections).toEqual([])
     expect(status.workspaceDir).toContain('im')
   } finally { await b.stop() }
@@ -119,7 +121,7 @@ it('reports a refused token and an unported platform', async () => {
     expect(await b.service.connect({ platform: 'telegram', fields: { token: 'bad' } })).toEqual({
       ok: false, message: 'Unauthorized',
     })
-    expect(await b.service.connect({ platform: 'discord', fields: {} })).toEqual({
+    expect(await b.service.connect({ platform: 'weixin', fields: {} })).toEqual({
       ok: false, message: 'This platform is not ported yet.',
     })
   } finally { await b.stop() }

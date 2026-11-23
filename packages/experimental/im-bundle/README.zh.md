@@ -25,7 +25,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用此包
 
-在「插件」页启用 **消息平台（IM）** 并打开其卡片。Telegram 的 **连接** 会要求 BotFather 令牌。陌生发送者会显示为请求；**批准** 允许该用户交谈，**拒绝** 移除请求。工作目录字段更改 IM 会话拥有的目录；默认是 `<dsh home>/im/workspace`。
+在「插件」页启用 **消息平台（IM）** 并打开其卡片。**连接** 会要求平台凭据：Telegram 与 Discord 的机器人令牌、Slack 的应用令牌与机器人令牌、QQ 的应用 ID 与客户端密钥、钉钉的客户端 ID 与客户端密钥。陌生发送者会显示为请求；**批准** 允许该用户交谈，**拒绝** 移除请求。工作目录字段更改 IM 会话拥有的目录；默认是 `<dsh home>/im/workspace`。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
@@ -52,7 +52,7 @@ kind: "package-bundle"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅支持 Telegram**——其他七个平台在适配器移植前显示「即将推出」标签。
+- **八个平台中的五个**——Telegram、Discord、Slack、QQ 与钉钉可连接；微信、飞书/Lark 与企业微信在对应任务前显示「即将推出」标签。
 - **仅文本**——此版本不转发附件。
 - **无 OAuth 或二维码登录**——需要静态凭据之外登录方式的平台等待后续任务。
 

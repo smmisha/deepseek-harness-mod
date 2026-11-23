@@ -1,4 +1,4 @@
-The bundle adds a **Messengers (IM)** card to the Plugins page and the Host bridge behind it. The card lists Telegram, WeChat, Feishu/Lark, DingTalk, WeCom, QQ, Discord, and Slack; only Telegram is connectable in this version and the others carry a **Soon** tag.
+The bundle adds a **Messengers (IM)** card to the Plugins page and the Host bridge behind it. The card lists Telegram, WeChat, Feishu/Lark, DingTalk, WeCom, QQ, Discord, and Slack. Telegram (long polling), Discord (Gateway WebSocket and REST), Slack (Socket Mode and Web API), QQ (gateway with passive replies), and DingTalk (stream mode) are connectable; WeChat, Feishu/Lark, and WeCom carry a **Soon** tag.
 
 **Connect** on Telegram asks for the BotFather token. The Host validates it with `getMe`, stores it only in the credential vault, and starts long polling. The card shows the account and the transport state: ready, reconnecting, or the error the adapter reported. **Disconnect** stops polling and removes the connection.
 

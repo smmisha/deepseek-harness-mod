@@ -18,6 +18,10 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { dingtalkAdapter } from './dingtalk.ts'
+import { discordAdapter } from './discord.ts'
+import { qqAdapter } from './qq.ts'
+import { slackAdapter } from './slack.ts'
 import { telegramAdapter } from './telegram.ts'
 import { IM_PERMISSION_PRESET, ImBridge } from './bridge.ts'
 import { openImStore } from './state.ts'
@@ -175,7 +179,13 @@ function defaultWorkspace(): string {
 
 /** Adapters this build ports. */
 function adaptersOf(): ReadonlyMap<ImPlatformId, ImAdapter> {
-  return new Map([['telegram', telegramAdapter]])
+  return new Map([
+    ['telegram', telegramAdapter],
+    ['discord', discordAdapter],
+    ['slack', slackAdapter],
+    ['qq', qqAdapter],
+    ['dingtalk', dingtalkAdapter],
+  ])
 }
 
 /** Every listed platform with its availability and fields. */

@@ -25,7 +25,7 @@ The bundle inserts the IM bridge Host service and its Plugins-page card. The car
 <a id="use-this-package"></a>
 ## Use this package
 
-Enable **Messengers (IM)** in Plugins and open its card. **Connect** on Telegram asks for the BotFather token. Unknown senders appear as requests; **Approve** lets that person talk and **Reject** removes the request. The workspace field changes the directory IM Sessions own; the default is `<dsh home>/im/workspace`.
+Enable **Messengers (IM)** in Plugins and open its card. **Connect** asks for the platform's credentials: a bot token for Telegram and Discord, an app token plus a bot token for Slack, an app ID plus client secret for QQ, and a client ID plus client secret for DingTalk. Unknown senders appear as requests; **Approve** lets that person talk and **Reject** removes the request. The workspace field changes the directory IM Sessions own; the default is `<dsh home>/im/workspace`.
 
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
@@ -52,7 +52,7 @@ No direct effect; each IM chat has its own Session and prompt history.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Telegram only** — the other seven platforms appear with a Soon tag until their adapters are ported.
+- **Five of eight platforms** — Telegram, Discord, Slack, QQ, and DingTalk are connectable; WeChat, Feishu/Lark, and WeCom carry a Soon tag until their tasks.
 - **Text only** — attachments are not forwarded in this version.
 - **No OAuth or QR sign-in** — a platform that needs more than a static credential waits for its later task.
 

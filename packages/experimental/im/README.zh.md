@@ -54,8 +54,9 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **仅支持 Telegram**——卡片会列出其他七个平台，其适配器在后续任务中提供。
+- **八个平台中的五个**——此版本提供 Telegram（长轮询）、Discord（Gateway WebSocket 与 REST）、Slack（Socket Mode 与 Web API）、QQ（网关与被动回复）和钉钉（stream 模式）；微信、飞书/Lark 与企业微信在对应任务前显示「即将推出」。
 - **仅文本**——此版本忽略入站附件。
+- **回复窗口**——QQ 只在其窗口内接受被动回复，钉钉保留入站 `sessionWebhook` 20 分钟；超出窗口时适配器使用平台的 OpenAPI 发送路径（若存在）。
 - **传输由 Host 进程持有**——IM 连接随 Host 停止，只有在启用 `autoConnect` 时才会在下次挂载时重连。
 - **每个平台一个连接**——同一平台的第二个账号会替换第一个。
 

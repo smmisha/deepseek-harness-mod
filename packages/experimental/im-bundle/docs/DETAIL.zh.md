@@ -1,4 +1,4 @@
-组合包在「插件」页增加 **消息平台（IM）** 卡片及其背后的 Host 桥接。卡片列出 Telegram、微信、飞书/Lark、钉钉、企业微信、QQ、Discord 与 Slack；此版本只有 Telegram 可连接，其余显示 **即将推出** 标签。
+组合包在「插件」页增加 **消息平台（IM）** 卡片及其背后的 Host 桥接。卡片列出 Telegram、微信、飞书/Lark、钉钉、企业微信、QQ、Discord 与 Slack。Telegram（长轮询）、Discord（Gateway WebSocket 与 REST）、Slack（Socket Mode 与 Web API）、QQ（网关与被动回复）与钉钉（stream 模式）可连接；微信、飞书/Lark 与企业微信显示 **即将推出** 标签。
 
 Telegram 的 **连接** 会要求 BotFather 令牌。Host 用 `getMe` 验证，仅把令牌存入凭据库，然后开始长轮询。卡片显示账号与传输状态：就绪、重连中，或适配器报告的錯誤。**断开连接** 停止轮询并移除连接。
 

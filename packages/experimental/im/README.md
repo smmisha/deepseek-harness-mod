@@ -54,8 +54,9 @@ No direct effect; each external chat keeps its own Session and prompt history.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Telegram only** — the other seven platforms are listed by the card but their adapters arrive in later tasks.
+- **Five of eight platforms** — Telegram (long polling), Discord (Gateway WebSocket and REST), Slack (Socket Mode and Web API), QQ (gateway and passive replies), and DingTalk (stream mode) ship here; WeChat, Feishu/Lark, and WeCom appear with a Soon tag until their tasks.
 - **Text only** — inbound attachments are ignored in this version.
+- **Reply windows** — QQ accepts only passive replies inside its window and DingTalk keeps the inbound `sessionWebhook` for 20 minutes; outside those windows the adapter uses the platform's OpenAPI send path where one exists.
 - **Host process owns the transport** — an IM connection stops with the Host and reconnects on the next mount only when `autoConnect` is enabled.
 - **One connection per platform** — a second account of the same platform replaces the first.
 
