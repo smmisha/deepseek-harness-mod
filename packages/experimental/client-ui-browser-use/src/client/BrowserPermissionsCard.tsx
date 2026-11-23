@@ -164,7 +164,7 @@ export function BrowserPermissionsCard(props: BrowserPermissionsCardProps) {
     <CardHead t={t} />
     {state.error !== undefined
       && <p className={css.error} role="alert">{refusalText(state.error, t('requestFailed'), t)}</p>}
-    /* jscpd:ignore-end */
+    {/* jscpd:ignore-end */}
     {state.grants.length === 0
       ? <div className={css.empty}>
         <p className={css.notice}>{t('empty')}</p>
