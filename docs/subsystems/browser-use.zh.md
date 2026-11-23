@@ -38,6 +38,14 @@ MCP 提供方为其加载后创建的每个活动 Agent 初始化一个客户端
 
 [决策记录](../../.agents/notes/implemented/architecture/2026-09-12-browser-use-provider-registration.zh.md)解释只注册名称的服务与按 Session 管理的所有权。
 
+## 权限
+
+浏览器组合包在 runtime 旁挂载 [`dsh-browser-use-permissions`](../../packages/experimental/browser-use-permissions/README.zh.md)。其 `ctx.browserPermissions` 服务最多保存 50 条按站点的授权；每条授权包含 `*`、主机名或 `*.主机名`、一个或多个操作类型（`page`、`upload`、`download`、`script` 或 `*`）以及可选到期时间。普通主机名匹配其子域，`*.主机名` 只匹配子域；过期授权会被清理。浏览器 runtime 通过 `allows(host, kind)` 同步读取该存储。
+
+runtime 守卫对每次浏览器 MCP 工具调用分类。导航与读取工具始终运行，并从 `navigate_page`/`new_page` 刷新该 Session 记住的站点。`click`、`fill`、`fill_form`、`press_key` 与 `hover` 是页面操作；`upload_file` 是上传；`download_file` 是下载；`evaluate_script` 是脚本；未知浏览器工具按页面操作处理。没有匹配授权时，守卫向 `ctx.approval` 请求一次性决定，只有 `allowed-once` 会继续；其他结果都会让工具调用失败且不执行操作。没有权限服务的组合保持之前的浏览器行为。
+
+[权限卡片](../../packages/experimental/client-ui-browser-use/README.zh.md)列出授权、为站点添加操作与期限并撤销授权。仅凭工具名与参数无法可靠识别支付：守卫只会拒绝字符串参数包含支付详情的调用，而不透明的页面点击仍由页面授权覆盖。
+
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>
@@ -45,6 +53,59 @@ MCP 提供方为其加载后创建的每个活动 Agent 初始化一个客户端
 ## Cordis API
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.zh.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
+
+<a id="ctxbrowserpermissions--browserpermissionsservice"></a>
+
+### `ctx.browserPermissions` — `BrowserPermissionsService`
+
+Browser permission store behind the `browserPermissions` Remote.
+
+The storage domain opens in the background on construction, so allows answers from memory without awaiting storage; it denies every action until the domain is open and after the plugin is disposed.
+
+```ts cordis-catalog
+/**
+ * List active grants, deleting expired records best-effort.
+ *
+ * Views arrive newest first; equal creation times order by ascending grant id,
+ * so the order is stable. A failed prune is logged and the active grants are
+ * still returned.
+ * @returns client-safe views of the unexpired grants.
+ */
+@Remote async list(): Promise<readonly BrowserGrantView[]>
+
+/**
+ * Validate and store one grant request.
+ *
+ * Invalid site, action, or expiry values and a full store return an actionable
+ * refusal instead of throwing. An exact repeat of a stored grant returns that
+ * grant without a second write. Storage failures reject.
+ * @param request - site, action kinds, and optional expiry to store.
+ * @returns the stored or already-present grant view, or the refusal message.
+ */
+@Remote async grant(request: BrowserGrantRequest): Promise<BrowserGrantOutcome>
+
+/**
+ * Delete one grant by id; an unknown id is a no-op.
+ * @param id - grant identity shown by the card.
+ */
+@Remote async revoke(id: string): Promise<void>
+
+/**
+ * Whether a stored grant admits one browser action on a host.
+ *
+ * Reads the open store synchronously from memory, never storage, so the guard
+ * gets a decision without awaiting. Before the domain is open, and after
+ * disposal, every action is denied. The host is trimmed and lowercased here;
+ * an empty host is admitted only by a `*` site grant.
+ * @param host - target host as the guard observed it.
+ * @param kind - concrete browser action the guard is about to perform.
+ * @param at - instant to compare expiries against, in epoch milliseconds; defaults to now.
+ * @returns whether an unexpired grant covers that site and action at that instant.
+ */
+allows(host: string, kind: BrowserActionKind, at: number = Date.now()): boolean
+```
+
+Source: [`packages/experimental/browser-use-permissions/src/index.ts`](../../packages/experimental/browser-use-permissions/src/index.ts)
 
 <a id="ctxbrowseruse--browseruseregistry"></a>
 

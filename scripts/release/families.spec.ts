@@ -75,6 +75,8 @@ describe('release families', () => {
       '@deepseek-ai/dsh-im',
       '@deepseek-ai/dsh-client-ui-im',
       '@deepseek-ai/dsh-im-bundle',
+      '@deepseek-ai/dsh-browser-use-permissions',
+      '@deepseek-ai/dsh-client-ui-browser-use',
       '@deepseek-ai/dsh-experimental-cot-translation-bundle',
       '@deepseek-ai/dsh-creation-recommendations',
       '@deepseek-ai/dsh-cua-bundle',

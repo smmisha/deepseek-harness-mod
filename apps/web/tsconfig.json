@@ -102,6 +102,7 @@
     "tests/plugin-config.e2e.ts",
     "tests/connectors.e2e.ts",
     "tests/im.e2e.ts",
+    "tests/browser-permissions.e2e.ts",
     "tests/input-plugin-extensions.e2e.ts",
     "tests/plugin-manager.e2e.ts",
     "tests/plugin-market-toolbar.e2e.ts",

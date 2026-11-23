@@ -737,6 +737,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns platform connections, adapter transports, owner-approved senders, deterministic chat-to-Session binding, and per-chat prompt queues.',
   },
   {
+    key: 'browserPermissions',
+    pkg: 'browser-use-permissions',
+    title: 'Site-scoped browser action grants',
+    mode: 'service',
+    consumers: ['browser-use-runtime', 'client-ui-browser-use'],
+    note: 'Stores at most 50 expiring or permanent grants for page actions, uploads, downloads, and scripts; the runtime guard checks them before a browser tool may change a page.',
+  },
+  {
     key: 'schedule',
     pkg: 'schedule',
     title: 'Host scheduled messages',

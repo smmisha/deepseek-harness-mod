@@ -363,6 +363,9 @@ export default defineConfig({
         // The IM card entry binds its generated Remote contribution; the bundle e2e and
         // the mount spec cover mountImCard and the card, while this thin entry exists built.
         'packages/experimental/client-ui-im/src/client/index.ts',
+        // The browser permissions card entry binds its generated Remote contribution;
+        // the bundle e2e and mount spec cover the card, while this thin entry exists built.
+        'packages/experimental/client-ui-browser-use/src/client/index.ts',
         // Built Web replays cover the generated Remote wiring of the card entries; their mount modules are source-covered.
         'packages/experimental/client-ui-action-cards/src/client/index.ts',
         'packages/experimental/client-ui-plugin-recommendations/src/client/index.ts',

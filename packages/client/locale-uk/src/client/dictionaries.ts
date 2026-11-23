@@ -8,6 +8,7 @@ import { ukAccountNotifications } from './locales/account-notifications.ts'
 import { ukActionCards } from './locales/action-cards.ts'
 import { ukAgentTeam } from './locales/agent-team.ts'
 import { ukApproval } from './locales/approval.ts'
+import { ukBrowserPermissions } from './locales/browser-permissions.ts'
 import { ukChat } from './locales/chat.ts'
 import { ukClaudeCodeMods } from './locales/claude-code-mods.ts'
 import { ukCommand } from './locales/command.ts'
@@ -95,6 +96,7 @@ export const UK_DICTIONARIES: Readonly<Record<string, UkDictionary>> = {
   'actionCards': ukActionCards,
   'agent-team': ukAgentTeam,
   'approval': ukApproval,
+  'browserPermissions': ukBrowserPermissions,
   'chat': ukChat,
   'claude-code-mods': ukClaudeCodeMods,
   'command': ukCommand,

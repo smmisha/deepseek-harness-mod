@@ -59,6 +59,8 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/im': { kind: 'indirect', reason: 'The bridge turns chat messages into ordinary Session prompts and sends the final reply back; it contributes no prompt text itself.' },
   'packages/experimental/client-ui-im': { kind: 'none', reason: 'The card reads bridge state and sends owner actions without contributing model context.' },
   'packages/experimental/im-bundle': { kind: 'indirect', reason: 'The bridge turns chat messages into ordinary Session prompts and sends the final reply back.' },
+  'packages/experimental/browser-use-permissions': { kind: 'none', reason: 'The permission store grants or refuses browser tool calls without contributing model text.' },
+  'packages/experimental/client-ui-browser-use': { kind: 'none', reason: 'The card edits grants and sends owner decisions without contributing model context.' },
   'packages/experimental/client-ui-cot-translation': { kind: 'indirect', reason: 'The translator owns optional paid queries; normal Session activation delegates startup context to the preset.' },
   'packages/experimental/cot-translation-bundle': { kind: 'indirect', reason: 'The GUI consumer delegates paid query prompts to the translator and normal activation context to the Session preset.' },
   'packages/client/product-analytics': { kind: 'none', reason: 'Desktop analytics observes selected interactions without contributing model context or Session events.' },

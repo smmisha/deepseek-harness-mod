@@ -554,6 +554,36 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'browserPermissions',
+    summary: 'Browser permission store behind the `browserPermissions` Remote.',
+    description: 'Browser permission store behind the `browserPermissions` Remote.\n\nThe storage domain opens in the background on construction, so allows answers from memory without awaiting storage; it denies every action until the domain is open and after the plugin is disposed.',
+    methods: [
+      {
+        signature: '@Remote async list(): Promise<readonly BrowserGrantView[]>',
+        description: 'List active grants, deleting expired records best-effort.\n\nViews arrive newest first; equal creation times order by ascending grant id, so the order is stable. A failed prune is logged and the active grants are still returned.',
+        parameters: [],
+        returns: 'client-safe views of the unexpired grants.',
+      },
+      {
+        signature: '@Remote async grant(request: BrowserGrantRequest): Promise<BrowserGrantOutcome>',
+        description: 'Validate and store one grant request.\n\nInvalid site, action, or expiry values and a full store return an actionable refusal instead of throwing. An exact repeat of a stored grant returns that grant without a second write. Storage failures reject.',
+        parameters: [{ name: 'request', description: 'site, action kinds, and optional expiry to store.' }],
+        returns: 'the stored or already-present grant view, or the refusal message.',
+      },
+      {
+        signature: '@Remote async revoke(id: string): Promise<void>',
+        description: 'Delete one grant by id; an unknown id is a no-op.',
+        parameters: [{ name: 'id', description: 'grant identity shown by the card.' }],
+      },
+      {
+        signature: 'allows(host: string, kind: BrowserActionKind, at: number = Date.now()): boolean',
+        description: 'Whether a stored grant admits one browser action on a host.\n\nReads the open store synchronously from memory, never storage, so the guard gets a decision without awaiting. Before the domain is open, and after disposal, every action is denied. The host is trimmed and lowercased here; an empty host is admitted only by a `*` site grant.',
+        parameters: [{ name: 'host', description: 'target host as the guard observed it.' }, { name: 'kind', description: 'concrete browser action the guard is about to perform.' }, { name: 'at', description: 'instant to compare expiries against, in epoch milliseconds; defaults to now.' }],
+        returns: 'whether an unexpired grant covers that site and action at that instant.',
+      },
+    ],
+  },
+  {
     key: 'browserUse',
     summary: 'Owns one optional provider registration in the shared browser-use service.',
     description: 'Owns one optional provider registration in the shared browser-use service.',
@@ -6317,6 +6347,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
   },
   {
+    name: 'BrowserActionKind',
+    declaration: 'export type BrowserActionKind = \'page\' | \'upload\' | \'download\' | \'script\';',
+  },
+  {
+    name: 'BrowserGrantKind',
+    declaration: 'export type BrowserGrantKind = BrowserActionKind | \'*\';',
+  },
+  {
+    name: 'BrowserGrantOutcome',
+    declaration: 'export type BrowserGrantOutcome = {\n    readonly ok: true;\n    readonly grant: BrowserGrantView;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'BrowserGrantRequest',
+    declaration: 'export interface BrowserGrantRequest {\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n}',
+  },
+  {
+    name: 'BrowserGrantView',
+    declaration: 'export interface BrowserGrantView {\n    readonly id: string;\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n    readonly createdAt: number;\n}',
+  },
+  {
     name: 'BrowserUseProviderName',
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
   },
@@ -7311,10 +7361,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'GoalView',
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
-  },
-  {
-    name: 'GrantRecord',
-    declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
   },
   {
     name: 'HarnessError',
