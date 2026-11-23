@@ -729,6 +729,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Discovers authorization servers, runs browser PKCE or GitHub device sign-in, stores grants in the credential vault, and contributes signed-in servers to the manager through a loopback token gateway.',
   },
   {
+    key: 'im',
+    pkg: 'im',
+    title: 'Messenger-to-Session bridge',
+    mode: 'service',
+    consumers: ['client-ui-im', 'im-bundle'],
+    note: 'Owns platform connections, adapter transports, owner-approved senders, deterministic chat-to-Session binding, and per-chat prompt queues.',
+  },
+  {
     key: 'schedule',
     pkg: 'schedule',
     title: 'Host scheduled messages',

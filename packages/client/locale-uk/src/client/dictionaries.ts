@@ -31,6 +31,7 @@ import { ukForgePanel } from './locales/forge-panel.ts'
 import { ukGoal } from './locales/goal.ts'
 import { ukInspectorPanel } from './locales/inspector-panel.ts'
 import { ukJob } from './locales/job.ts'
+import { ukIm } from './locales/im.ts'
 import { ukLiveshare } from './locales/liveshare.ts'
 import { ukMessageQuotes } from './locales/message-quotes.ts'
 import { ukModel } from './locales/model.ts'
@@ -117,6 +118,7 @@ export const UK_DICTIONARIES: Readonly<Record<string, UkDictionary>> = {
   'goal': ukGoal,
   'inspectorPanel': ukInspectorPanel,
   'job': ukJob,
+  'im': ukIm,
   'liveshare': ukLiveshare,
   'messageQuotes': ukMessageQuotes,
   'model': ukModel,

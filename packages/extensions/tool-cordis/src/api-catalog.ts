@@ -1929,6 +1929,41 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'im',
+    summary: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    description: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    methods: [
+      {
+        signature: '@Remote async status(): Promise<ImStatus>',
+        description: 'Report the card snapshot.',
+        parameters: [],
+        returns: 'platforms, connections, sender decisions, and the workspace.',
+      },
+      {
+        signature: '@Remote async connect(request: ImConnectRequest): Promise<ImConnectOutcome>',
+        description: 'Validate, store, and start one platform connection.',
+        parameters: [{ name: 'request', description: 'platform and submitted fields.' }],
+        returns: 'the account or the failure text.',
+      },
+      {
+        signature: '@Remote async disconnect(platform: ImPlatformId): Promise<void>',
+        description: 'Stop and forget one platform connection.',
+        parameters: [{ name: 'platform', description: 'platform identity.' }],
+      },
+      {
+        signature: '@Remote async decideSender(request: ImDecideSenderRequest): Promise<void>',
+        description: 'Approve or reject one sender.',
+        parameters: [{ name: 'request', description: 'platform, sender, and decision.' }],
+      },
+      {
+        signature: '@Remote async setWorkspace(request: ImWorkspaceRequest): Promise<ImWorkspaceOutcome>',
+        description: 'Persist the Session workspace the bridge creates IM Sessions in.',
+        parameters: [{ name: 'request', description: 'absolute directory, or \'\' to restore the default.' }],
+        returns: 'whether the value was accepted.',
+      },
+    ],
+  },
+  {
     key: 'inspector',
     summary: 'Shared Host/Client service façade over the realm\'s source publisher.',
     description: 'Shared Host/Client service façade over the realm\'s source publisher.',
@@ -7344,6 +7379,54 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ImageVariantId',
     declaration: 'export type ImageVariantId = Branded<\'ImageVariantId\'>;',
+  },
+  {
+    name: 'ImConnectionState',
+    declaration: 'export type ImConnectionState = \'off\' | \'connecting\' | \'ready\' | \'reconnecting\' | \'error\';',
+  },
+  {
+    name: 'ImConnectionView',
+    declaration: 'export interface ImConnectionView {\n    readonly platform: ImPlatformId;\n    readonly state: ImConnectionState;\n    readonly account?: string;\n    readonly error?: string;\n    readonly pending: readonly ImSenderView[];\n    readonly approved: readonly ImSenderView[];\n}',
+  },
+  {
+    name: 'ImConnectOutcome',
+    declaration: 'export type ImConnectOutcome = {\n    readonly ok: true;\n    readonly account: string;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImConnectRequest',
+    declaration: 'export interface ImConnectRequest {\n    readonly platform: ImPlatformId;\n    readonly fields: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'ImDecideSenderRequest',
+    declaration: 'export interface ImDecideSenderRequest {\n    readonly platform: ImPlatformId;\n    readonly senderId: string;\n    readonly approved: boolean;\n}',
+  },
+  {
+    name: 'ImFieldSpec',
+    declaration: 'export interface ImFieldSpec {\n    readonly key: string;\n    readonly secret: boolean;\n}',
+  },
+  {
+    name: 'ImPlatformId',
+    declaration: 'export type ImPlatformId = \'telegram\' | \'discord\' | \'slack\' | \'qq\' | \'dingtalk\' | \'feishu\' | \'wecom\' | \'weixin\';',
+  },
+  {
+    name: 'ImPlatformInfo',
+    declaration: 'export interface ImPlatformInfo {\n    readonly id: ImPlatformId;\n    readonly fields: readonly ImFieldSpec[];\n    readonly available: boolean;\n}',
+  },
+  {
+    name: 'ImSenderView',
+    declaration: 'export interface ImSenderView {\n    readonly senderId: string;\n    readonly name: string;\n    readonly requestedAt: number;\n}',
+  },
+  {
+    name: 'ImStatus',
+    declaration: 'export interface ImStatus {\n    readonly platforms: readonly ImPlatformInfo[];\n    readonly connections: readonly ImConnectionView[];\n    readonly workspaceDir: string;\n}',
+  },
+  {
+    name: 'ImWorkspaceOutcome',
+    declaration: 'export type ImWorkspaceOutcome = {\n    readonly ok: true;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImWorkspaceRequest',
+    declaration: 'export interface ImWorkspaceRequest {\n    readonly workspaceDir: string;\n}',
   },
   {
     name: 'IncompatiblePlugin',

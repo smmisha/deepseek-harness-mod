@@ -60,6 +60,7 @@ export const OPTIONAL_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-usage-bundle',
   '@deepseek-ai/dsh-freechat-bundle',
   '@deepseek-ai/dsh-connectors-bundle',
+  '@deepseek-ai/dsh-im-bundle',
   '@deepseek-ai/dsh-experimental-session-search',
   '@deepseek-ai/dsh-experimental-ralph-bundle',
   '@deepseek-ai/dsh-experimental-terminal-bundle',

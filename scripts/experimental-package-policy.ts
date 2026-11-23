@@ -35,6 +35,9 @@ export const EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS: Readonly<Record<string, strin
   'packages/experimental/client-ui-connectors': '@deepseek-ai/dsh-client-ui-connectors',
   'packages/experimental/connectors-bundle': '@deepseek-ai/dsh-connectors-bundle',
   'packages/experimental/mcp-oauth': '@deepseek-ai/dsh-mcp-oauth',
+  'packages/experimental/im': '@deepseek-ai/dsh-im',
+  'packages/experimental/client-ui-im': '@deepseek-ai/dsh-client-ui-im',
+  'packages/experimental/im-bundle': '@deepseek-ai/dsh-im-bundle',
 } satisfies Record<`packages/experimental/${string}`, `@deepseek-ai/dsh-${string}`>
 
 /** Legacy npm namespace, allowed only in `LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES`. */
