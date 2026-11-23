@@ -61,6 +61,9 @@ const FIELD_KEYS: Record<string, ImKey> = {
   clientSecret: 'fieldClientSecret',
   appToken: 'fieldAppToken',
   botToken: 'fieldBotToken',
+  domain: 'fieldDomain',
+  botId: 'fieldBotId',
+  secret: 'fieldSecret',
 }
 
 /**
@@ -72,6 +75,16 @@ const FIELD_KEYS: Record<string, ImKey> = {
 function fieldLabel(key: string, t: ImCardProps['t']): string {
   const known = FIELD_KEYS[key]
   return known === undefined ? key : t(known)
+}
+
+/**
+ * Normalize one QR payload into an image source.
+ * @param image - image URL, data URL, or raw base64 PNG body from the platform.
+ * @returns a source an `<img>` element can load.
+ */
+function qrSource(image: string): string {
+  if (image.startsWith('data:') || image.startsWith('http')) return image
+  return `data:image/png;base64,${image}`
 }
 
 /** Card heading and its one-line hint. */
@@ -118,6 +131,11 @@ function ConnectionRow({ connection, props }: { connection: ImConnectionView; pr
     {connection.account !== undefined
       && <p className={css.detail}><span className={css.label}>{t('account')}</span>{connection.account}</p>}
     {connection.error !== undefined && <p className={css.error}>{connection.error}</p>}
+    {connection.qr !== undefined && <section className={css.qr}>
+      <h4 className={css.sectionTitle}>{t('qrTitle')}</h4>
+      <img className={css.qrImage} src={qrSource(connection.qr.image)} alt={t('qrTitle')} />
+      <p className={css.hint}>{t('qrHint')}</p>
+    </section>}
     <div className={css.actions}>
       <Button size="sm" onClick={() => { void props.disconnect(connection.platform) }}>{t('disconnect')}</Button>
     </div>

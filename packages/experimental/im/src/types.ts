@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Client-safe IM bridge vocabulary: platform descriptors, connection state, and
  * sender decisions crossing the Remote between the Host bridge and its card.
  * @module @deepseek-ai/dsh-im/types
@@ -38,6 +38,14 @@ export interface ImSenderView {
   readonly requestedAt: number
 }
 
+/** One sign-in QR code the card displays for a platform without static credentials. */
+export interface ImQrCode {
+  /** Image source the card renders, as the platform returned it. */
+  readonly image: string
+  /** When the code stops being accepted, in epoch milliseconds. */
+  readonly expiresAt: number
+}
+
 /** One platform connection as the card displays it. */
 export interface ImConnectionView {
   /** Platform identity. */
@@ -48,6 +56,8 @@ export interface ImConnectionView {
   readonly account?: string
   /** Failure text for the `error` state. */
   readonly error?: string
+  /** Sign-in code while the platform waits for the owner to scan it. */
+  readonly qr?: ImQrCode
   /** Senders waiting for the owner's decision. */
   readonly pending: readonly ImSenderView[]
   /** Senders allowed to talk to the bridge. */
@@ -170,6 +180,16 @@ export interface ImAdapterHandlers {
    * @param error - failure text for a reconnect, without secrets.
    */
   onStatus(state: 'ready' | 'reconnecting', error?: string): void
+  /**
+   * Show or clear the sign-in QR code the owner must scan.
+   * @param qr - the code to display, or undefined once it no longer applies.
+   */
+  onQr?(qr?: ImQrCode): void
+  /**
+   * Report the account the platform signed in, after a QR login.
+   * @param account - display name the connection now stores.
+   */
+  onAccount?(account: string): void
 }
 
 /** Result of one outbound send. */

@@ -20,9 +20,12 @@ import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { dingtalkAdapter } from './dingtalk.ts'
 import { discordAdapter } from './discord.ts'
+import { feishuAdapter } from './feishu.ts'
 import { qqAdapter } from './qq.ts'
 import { slackAdapter } from './slack.ts'
 import { telegramAdapter } from './telegram.ts'
+import { wecomAdapter } from './wecom.ts'
+import { weixinAdapter } from './weixin.ts'
 import { IM_PERMISSION_PRESET, ImBridge } from './bridge.ts'
 import { openImStore } from './state.ts'
 import type { ImAdapter } from './types.ts'
@@ -36,9 +39,16 @@ export type {
   ImSenderView, ImStatus, ImWorkspaceOutcome, ImWorkspaceRequest,
 } from './types.ts'
 
-/** Platforms the card lists, in DS Bot display order; only ported ones carry fields. */
-const PLATFORM_LIST: readonly ImPlatformId[] = [
-  'telegram', 'weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack',
+/** Platforms the card lists, in DS Bot display order, with their adapters. */
+const PLATFORM_ADAPTERS: readonly (readonly [ImPlatformId, ImAdapter])[] = [
+  ['telegram', telegramAdapter],
+  ['weixin', weixinAdapter],
+  ['feishu', feishuAdapter],
+  ['dingtalk', dingtalkAdapter],
+  ['wecom', wecomAdapter],
+  ['qq', qqAdapter],
+  ['discord', discordAdapter],
+  ['slack', slackAdapter],
 ]
 
 /** Plugin configuration. */
@@ -179,22 +189,10 @@ function defaultWorkspace(): string {
 
 /** Adapters this build ports. */
 function adaptersOf(): ReadonlyMap<ImPlatformId, ImAdapter> {
-  return new Map([
-    ['telegram', telegramAdapter],
-    ['discord', discordAdapter],
-    ['slack', slackAdapter],
-    ['qq', qqAdapter],
-    ['dingtalk', dingtalkAdapter],
-  ])
+  return new Map(PLATFORM_ADAPTERS)
 }
 
 /** Every listed platform with its availability and fields. */
 function platformInfos(): readonly ImPlatformInfo[] {
-  const adapters = adaptersOf()
-  return PLATFORM_LIST.map((id) => {
-    const adapter = adapters.get(id)
-    return adapter === undefined
-      ? { id, fields: [], available: false }
-      : { id, fields: adapter.fields, available: true }
-  })
+  return PLATFORM_ADAPTERS.map(([id, adapter]) => ({ id, fields: adapter.fields, available: true }))
 }

@@ -96,9 +96,16 @@ it('lists all eight platforms with the ported adapters connectable', async () =>
       'telegram', 'weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack',
     ])
     expect(status.platforms.filter(platform => platform.available).map(platform => platform.id)).toEqual([
-      'telegram', 'dingtalk', 'qq', 'discord', 'slack',
+      'telegram', 'weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack',
     ])
     expect(status.platforms.find(platform => platform.id === 'discord')?.fields).toEqual([{ key: 'token', secret: true }])
+    expect(status.platforms.find(platform => platform.id === 'weixin')?.fields).toEqual([])
+    expect(status.platforms.find(platform => platform.id === 'feishu')?.fields?.map(field => field.key)).toEqual([
+      'domain', 'appId', 'appSecret',
+    ])
+    expect(status.platforms.find(platform => platform.id === 'wecom')?.fields?.map(field => field.key)).toEqual([
+      'botId', 'secret',
+    ])
     expect(status.connections).toEqual([])
     expect(status.workspaceDir).toContain('im')
   } finally { await b.stop() }
@@ -115,14 +122,11 @@ it('connects Telegram through the Remote and stores the secret', async () => {
   } finally { await b.stop() }
 })
 
-it('reports a refused token and an unported platform', async () => {
+it('reports a refused Telegram token', async () => {
   const b = await boot({ getMe: () => json({ ok: false, description: 'Unauthorized' }, 401) })
   try {
     expect(await b.service.connect({ platform: 'telegram', fields: { token: 'bad' } })).toEqual({
       ok: false, message: 'Unauthorized',
-    })
-    expect(await b.service.connect({ platform: 'weixin', fields: {} })).toEqual({
-      ok: false, message: 'This platform is not ported yet.',
     })
   } finally { await b.stop() }
 })

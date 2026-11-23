@@ -7386,7 +7386,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ImConnectionView',
-    declaration: 'export interface ImConnectionView {\n    readonly platform: ImPlatformId;\n    readonly state: ImConnectionState;\n    readonly account?: string;\n    readonly error?: string;\n    readonly pending: readonly ImSenderView[];\n    readonly approved: readonly ImSenderView[];\n}',
+    declaration: 'export interface ImConnectionView {\n    readonly platform: ImPlatformId;\n    readonly state: ImConnectionState;\n    readonly account?: string;\n    readonly error?: string;\n    readonly qr?: ImQrCode;\n    readonly pending: readonly ImSenderView[];\n    readonly approved: readonly ImSenderView[];\n}',
   },
   {
     name: 'ImConnectOutcome',
@@ -7411,6 +7411,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ImPlatformInfo',
     declaration: 'export interface ImPlatformInfo {\n    readonly id: ImPlatformId;\n    readonly fields: readonly ImFieldSpec[];\n    readonly available: boolean;\n}',
+  },
+  {
+    name: 'ImQrCode',
+    declaration: 'export interface ImQrCode {\n    readonly image: string;\n    readonly expiresAt: number;\n}',
   },
   {
     name: 'ImSenderView',

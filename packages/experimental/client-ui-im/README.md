@@ -52,8 +52,8 @@ No direct effect; the card contributes no prompt text.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Five of eight platforms** — Telegram, Discord, Slack, QQ, and DingTalk are connectable; WeChat, Feishu/Lark, and WeCom show a Soon tag.
-- **No attachment or QR surfaces** — only static credential forms exist in this version.
+- **All eight platforms** — every listed messenger is connectable; WeChat connects by scanning the QR code the card shows.
+- **No attachment or QR upload surfaces** — credentials are static forms; only WeChat uses the in-card QR sign-in.
 - **Status is polled** — the card refreshes after each action and while a transport reports connecting or reconnecting, not from a push stream.
 
 -----

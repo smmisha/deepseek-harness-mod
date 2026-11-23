@@ -207,8 +207,38 @@ describe('ImCard', () => {
     expect(screen.getByText('token expired')).toBeDefined()
   })
 
-  it('approves and rejects a pending sender', () => {
-    const actions = { decide: vi.fn(async () => {}) }
+  it('renders a sign-in QR code from an image URL or raw base64', () => {
+    view({
+      snapshot: bridge({
+        connections: [connection({
+          platform: 'weixin', state: 'connecting', qr: { image: 'https://example.test/qr.png', expiresAt: 1 },
+        })],
+      }),
+    })
+    expect(screen.getByText(en.qrTitle)).toBeDefined()
+    expect(screen.getByText(en.qrHint)).toBeDefined()
+    expect(screen.getByRole('img', { name: en.qrTitle })).toMatchObject({ src: 'https://example.test/qr.png' })
+    cleanup()
+    view({
+      snapshot: bridge({
+        connections: [connection({
+          platform: 'weixin', state: 'connecting', qr: { image: 'aGVsbG8=', expiresAt: 1 },
+        })],
+      }),
+    })
+    expect(screen.getByRole('img', { name: en.qrTitle })).toMatchObject({ src: 'data:image/png;base64,aGVsbG8=' })
+    cleanup()
+    view({
+      snapshot: bridge({
+        connections: [connection({
+          platform: 'weixin', state: 'connecting', qr: { image: 'data:image/png;base64,aGVsbG8=', expiresAt: 1 },
+        })],
+      }),
+    })
+    expect(screen.getByRole('img', { name: en.qrTitle })).toMatchObject({ src: 'data:image/png;base64,aGVsbG8=' })
+  })
+
+  it('approves and rejects a pending sender', () => {    const actions = { decide: vi.fn(async () => {}) }
     view({
       snapshot: bridge({
         connections: [connection({

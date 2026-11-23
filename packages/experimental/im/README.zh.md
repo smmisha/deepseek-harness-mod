@@ -54,8 +54,8 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **八个平台中的五个**——此版本提供 Telegram（长轮询）、Discord（Gateway WebSocket 与 REST）、Slack（Socket Mode 与 Web API）、QQ（网关与被动回复）和钉钉（stream 模式）；微信、飞书/Lark 与企业微信在对应任务前显示「即将推出」。
-- **仅文本**——此版本忽略入站附件。
+- **全部八个平台**——Telegram（长轮询）、Discord（Gateway WebSocket 与 REST）、Slack（Socket Mode 与 Web API）、QQ（网关与被动回复）、钉钉（stream 模式）、飞书/Lark（protobuf 长连接与 OpenAPI 回复）、企业微信（`ws` 网关与订阅）以及微信（扫码登录后长轮询）。
+- **仅文本**——此版本忽略入站附件，也不发送平台按钮或交互卡片；企业微信与微信的媒体下载与解密暂缓。
 - **回复窗口**——QQ 只在其窗口内接受被动回复，钉钉保留入站 `sessionWebhook` 20 分钟；超出窗口时适配器使用平台的 OpenAPI 发送路径（若存在）。
 - **传输由 Host 进程持有**——IM 连接随 Host 停止，只有在启用 `autoConnect` 时才会在下次挂载时重连。
 - **每个平台一个连接**——同一平台的第二个账号会替换第一个。

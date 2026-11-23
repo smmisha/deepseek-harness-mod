@@ -22,7 +22,7 @@ import {
 } from './state.ts'
 import type { ImAdapter, ImAdapterEnv, ImInboundMessage, ImTransport } from './types.ts'
 import type {
-  ImConnectOutcome, ImConnectRequest, ImConnectionState, ImDecideSenderRequest, ImPlatformId, ImPlatformInfo, ImStatus,
+  ImConnectOutcome, ImConnectRequest, ImConnectionState, ImDecideSenderRequest, ImPlatformId, ImPlatformInfo, ImQrCode, ImStatus,
 } from './types.ts'
 
 /** Session prompts a bridge admits carry this request-id prefix. */
@@ -119,11 +119,12 @@ export interface ImBridgeOptions {
 /** One live platform connection. */
 interface ConnectionRuntime {
   readonly platform: ImPlatformId
-  readonly account: string
+  account: string
   readonly fields: Readonly<Record<string, string>>
   readonly abort: AbortController
   state: ImConnectionState
   error?: string
+  qr?: ImQrCode
   transport?: ImTransport
 }
 
@@ -363,6 +364,7 @@ export class ImBridge {
       state: runtime?.state ?? 'off',
       account: record.account,
       ...runtime?.error === undefined ? {} : { error: runtime.error },
+      ...runtime?.qr === undefined ? {} : { qr: runtime.qr },
       pending,
       approved,
     }
@@ -416,8 +418,19 @@ export class ImBridge {
         onMessage: async (message) => { await this.receive(runtime, message) },
         onStatus: (state, error) => {
           runtime.state = state
+          if (state === 'ready') delete runtime.qr
           if (error === undefined) delete runtime.error
           else runtime.error = error
+        },
+        onQr: (qr) => {
+          if (qr === undefined) delete runtime.qr
+          else runtime.qr = qr
+        },
+        onAccount: (account) => {
+          runtime.account = account
+          const key = connectionRecordKey(runtime.platform)
+          const record = this.options.store.connections.get(key)
+          if (record !== undefined) void this.options.store.connections.put(key, { ...record, account })
         },
       })
       if (runtime.abort.signal.aborted) {
@@ -425,7 +438,7 @@ export class ImBridge {
         return false
       }
       runtime.transport = transport
-      if (runtime.state === 'connecting') runtime.state = 'ready'
+      if (runtime.state === 'connecting' && runtime.qr === undefined) runtime.state = 'ready'
       return true
     } catch (error) {
       runtime.state = 'error'

@@ -8,7 +8,7 @@ import type { ImSessionPort, ImCredentialPort } from '../src/bridge.ts'
 import type {
   ImChatRecord, ImConnectionRecord, ImCursors, ImSenderRecord, ImSettings, ImStore,
 } from '../src/state.ts'
-import type { ImFieldSpec, ImPlatformId } from '../src/types.ts'
+import type { ImFieldSpec, ImPlatformId, ImQrCode } from '../src/types.ts'
 
 /** One in-memory table. */
 class MemoryTable<K extends string, V> implements KvTable<K, V> {
@@ -82,6 +82,8 @@ export function fakeAdapter(options: {
   useState?: boolean
   messageDuringConnect?: ImInboundMessage
   connectGate?: Promise<void>
+  account?: string
+  qr?: ImQrCode
 } = {}): FakeAdapter {
   const checks: Array<Readonly<Record<string, string>>> = []
   const connects: Array<Readonly<Record<string, string>>> = []
@@ -104,7 +106,7 @@ export function fakeAdapter(options: {
         env.state.get('checked')
       }
       if (adapter.checkError !== undefined) throw adapter.checkError
-      return { account: '@fake' }
+      return { account: options.account ?? '@fake' }
     },
     async connect(fields, env, handlers) {
       connects.push(fields)
@@ -112,6 +114,8 @@ export function fakeAdapter(options: {
       adapter.handlers = handlers
       if (options.connectGate !== undefined) await options.connectGate
       if (adapter.connectError !== undefined) throw adapter.connectError
+      if (options.qr !== undefined) handlers.onQr?.(options.qr)
+      if (options.account !== undefined) handlers.onAccount?.(options.account)
       if (options.messageDuringConnect !== undefined) await handlers.onMessage(options.messageDuringConnect)
       return transport
     },

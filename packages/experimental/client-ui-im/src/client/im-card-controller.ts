@@ -132,6 +132,7 @@ export class ImCardController {
   private workspaceDraft: string | undefined
   private workspaceSaved = false
   private disposed = false
+  private pollTimer: ReturnType<typeof setInterval> | undefined
 
   /** @param options - the bridge Remote calls and an optional diagnostics sink. */
   constructor(private readonly options: ImCardControllerOptions) {
@@ -189,6 +190,29 @@ export class ImCardController {
       this.selected = undefined
     }
     this.publish()
+    this.schedulePoll()
+  }
+
+  /** Poll while a QR sign-in or a transport reconnect can still change the snapshot. */
+  private schedulePoll(): void {
+    const snapshot = this.snapshot
+    /* v8 ignore next -- refresh publishes a snapshot before scheduling the poll. */
+    if (snapshot === undefined) return
+    const active = snapshot.connections.some(connection => connection.qr !== undefined
+      || connection.state === 'connecting' || connection.state === 'reconnecting')
+    if (!active) {
+      this.stopPoll()
+      return
+    }
+    if (this.pollTimer !== undefined) return
+    this.pollTimer = setInterval(() => { void this.refresh() }, 2000)
+  }
+
+  /** Stop the status poll. */
+  private stopPoll(): void {
+    if (this.pollTimer === undefined) return
+    clearInterval(this.pollTimer)
+    this.pollTimer = undefined
   }
 
   /**
@@ -357,6 +381,7 @@ export class ImCardController {
   /** Stop publishing: results that settle after disposal are dropped. */
   dispose(): void {
     this.disposed = true
+    this.stopPoll()
   }
 
   /** Whether this controller has disposed; the call keeps the flag out of TypeScript flow narrowing. */

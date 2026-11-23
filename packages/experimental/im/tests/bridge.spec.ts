@@ -35,7 +35,7 @@ async function boot(options: {
   const presets: string[] = []
   const warnings: string[] = []
   const bridge = new ImBridge({
-    adapters: new Map([['telegram', adapter]]),
+    adapters: new Map([[adapter.id, adapter]]),
     store,
     sessions,
     credentials,
@@ -108,6 +108,32 @@ it('stores new secrets, reuses stored ones, and validates before connecting', as
   await b.bridge.disconnect('telegram')
   expect(await b.bridge.connect({ platform: 'telegram', fields: {} })).toEqual({ ok: true, account: '@fake' })
   expect(b.adapter.checks.at(-1)).toEqual({ token: 'good' })
+})
+
+it('keeps a QR sign-in visible until login and updates the stored account', async () => {
+  const adapter = fakeAdapter({
+    id: 'weixin', fields: [], account: 'WeChat',
+    qr: { image: 'data:image/png;base64,cXI=', expiresAt: 1 },
+  })
+  const b = await boot({ adapter })
+  expect(await b.bridge.connect({ platform: 'weixin', fields: {} })).toEqual({ ok: true, account: 'WeChat' })
+  expect(b.bridge.status().connections[0]).toMatchObject({
+    platform: 'weixin', state: 'connecting', qr: { image: 'data:image/png;base64,cXI=' },
+  })
+  const handlers = adapter.handlers
+  if (handlers === undefined) throw new Error('the adapter must receive handlers')
+  handlers.onStatus('ready')
+  expect(b.bridge.status().connections[0]?.qr).toBeUndefined()
+  expect(b.bridge.status().connections[0]?.state).toBe('ready')
+  handlers.onQr?.({ image: 'second', expiresAt: 2 })
+  expect(b.bridge.status().connections[0]?.qr).toEqual({ image: 'second', expiresAt: 2 })
+  handlers.onQr?.(undefined)
+  expect(b.bridge.status().connections[0]?.qr).toBeUndefined()
+  handlers.onAccount?.('WeChat owner')
+  await vi.waitFor(() => {
+    expect(b.bridge.status().connections[0]?.account).toBe('WeChat owner')
+  })
+  await b.bridge.disconnect('weixin')
 })
 
 it('reports a transport failure and keeps no connection record', async () => {

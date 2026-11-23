@@ -65,11 +65,7 @@ it('shows the platform grid and the workspace in the real Web composition', asyn
     const platforms = detail.locator('[data-im-platform]')
     await expect.poll(async () => platforms.count()).toBe(8)
     const telegram = detail.locator('[data-im-platform="telegram"]')
-    await expect.poll(async () => telegram.getByText('即将推出', { exact: true }).count()).toBe(0)
-    for (const id of ['weixin', 'feishu', 'wecom']) {
-      await expect.poll(async () => detail.locator(`[data-im-platform="${id}"]`).getByText('即将推出', { exact: true }).count()).toBe(1)
-    }
-    for (const id of ['discord', 'slack', 'qq', 'dingtalk']) {
+    for (const id of ['telegram', 'weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'discord', 'slack']) {
       await expect.poll(async () => detail.locator(`[data-im-platform="${id}"]`).getByText('即将推出', { exact: true }).count()).toBe(0)
     }
     await telegram.getByRole('button', { name: '连接 Telegram', exact: true }).click()
@@ -86,6 +82,9 @@ it('shows the platform grid and the workspace in the real Web composition', asyn
       { id: 'slack', passwords: 2, texts: 0 },
       { id: 'qq', passwords: 1, texts: 1 },
       { id: 'dingtalk', passwords: 1, texts: 1 },
+      { id: 'feishu', passwords: 1, texts: 2 },
+      { id: 'wecom', passwords: 1, texts: 1 },
+      { id: 'weixin', passwords: 0, texts: 0 },
     ] as const
     for (const expected of forms) {
       const platform = detail.locator(`[data-im-platform="${expected.id}"]`)

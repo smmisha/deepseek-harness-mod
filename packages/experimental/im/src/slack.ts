@@ -9,6 +9,7 @@
 
 import type { ImAdapter, ImAdapterEnv, ImInboundMessage, ImTransport } from './types.ts'
 import { chunkMarkdown } from './format.ts'
+import { requiredField, reasonOf } from './field-values.ts'
 import { PermanentSendError, retryDelay, retryWait, withRetry } from './retry.ts'
 
 /** Slack Web API origin; every call appends `/<method>`. */
@@ -82,28 +83,6 @@ interface SlackEvent {
   readonly text?: string
   /** Message timestamp, which is also the message identity. */
   readonly ts?: string
-}
-
-/**
- * Read one required connection field.
- * @param fields - submitted connection fields.
- * @param key - field key.
- * @param label - field name for the failure text.
- * @returns the trimmed field value.
- */
-function fieldOf(fields: Readonly<Record<string, string>>, key: string, label: string): string {
-  const value = (fields[key] ?? '').trim()
-  if (value === '') throw new Error(`Paste the ${label} first`)
-  return value
-}
-
-/**
- * Read the failure text of one thrown value.
- * @param error - the thrown value.
- * @returns its message, or the string form.
- */
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /**
@@ -237,8 +216,8 @@ export const slackAdapter: ImAdapter = {
 
   async check(fields, env) {
     // `auth.test` proves the bot token; Socket Mode also needs the app token, so refuse a missing one here.
-    fieldOf(fields, 'appToken', 'app token')
-    const botToken = fieldOf(fields, 'botToken', 'bot token')
+    requiredField(fields, 'appToken', 'app token')
+    const botToken = requiredField(fields, 'botToken', 'bot token')
     const body = await call(env, 'auth.test', botToken, {})
     if (body.user_id === undefined) throw new Error('Slack did not say which bot these credentials belong to')
     return { account: body.user === undefined ? body.user_id : `@${body.user}` }

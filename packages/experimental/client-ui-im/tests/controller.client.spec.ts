@@ -460,3 +460,58 @@ it('has a host half that contributes nothing', () => {
   expect(applyHost).toBeTypeOf('function')
   applyHost()
 })
+
+it('polls the bridge while a QR sign-in is pending and stops after it clears', async () => {
+  vi.useFakeTimers()
+  const pending: ImStatus = {
+    ...snapshot(),
+    connections: [{
+      platform: 'weixin', state: 'connecting', pending: [], approved: [],
+      qr: { image: 'aGVsbG8=', expiresAt: Date.now() + 60_000 },
+    }],
+  }
+  const reconnecting: ImStatus = {
+    ...snapshot(),
+    connections: [{ platform: 'weixin', state: 'reconnecting', pending: [], approved: [] }],
+  }
+  const b = fixture({
+    prepare: (calls) => {
+      calls.status
+        .mockResolvedValueOnce({ ok: true, value: pending })
+        .mockResolvedValueOnce({ ok: true, value: reconnecting })
+    },
+  })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    expect(b.state()).toMatchObject({ phase: 'ready' })
+    expect(b.state().snapshot?.connections[0]?.qr).toBeDefined()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(b.status).toHaveBeenCalledTimes(2)
+    expect(b.state().snapshot?.connections[0]?.state).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(b.status).toHaveBeenCalledTimes(3)
+    expect(b.state().snapshot?.connections).toEqual([])
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(b.status).toHaveBeenCalledTimes(3)
+  } finally {
+    b.controller.dispose()
+    vi.useRealTimers()
+  }
+})
+
+it('clears the poll when the card disposes', async () => {
+  vi.useFakeTimers()
+  const pending: ImStatus = {
+    ...snapshot(),
+    connections: [{ platform: 'weixin', state: 'connecting', pending: [], approved: [] }],
+  }
+  const b = fixture({
+    prepare: (calls) => { calls.status.mockResolvedValue({ ok: true, value: pending }) },
+  })
+  await vi.advanceTimersByTimeAsync(0)
+  b.controller.dispose()
+  const calls = b.status.mock.calls.length
+  await vi.advanceTimersByTimeAsync(6_000)
+  expect(b.status).toHaveBeenCalledTimes(calls)
+  vi.useRealTimers()
+})
