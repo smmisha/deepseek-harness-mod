@@ -28,6 +28,7 @@ function derivedDocumentStore(remote: object) {
 }
 import { en, zh } from '../src/client/locales.ts'
 import { CurrentVersionRow } from '../src/client/CurrentVersionRow.tsx'
+import { SupportProjectRow } from '../src/client/SupportProjectRow.tsx'
 import { DesktopUpdateBadge } from '../src/client/DesktopUpdateIndicator.tsx'
 import { HostReleasePrompt, type HostReleasePromptProps } from '../src/client/HostReleasePrompt.tsx'
 import type { DesktopUpdateView } from '../src/types.ts'
@@ -283,6 +284,17 @@ describe('current version', () => {
     vi.stubEnv('DSH_CLIENT_VERSION', undefined)
     const view = render(<CurrentVersionRow {...kit} t={t} />)
     expect(view.container.textContent).toBe('')
+  })
+})
+
+describe('support the project', () => {
+  it('links to the voluntary Tribute donation page', () => {
+    render(<SupportProjectRow {...kit} t={t} />)
+    const link = screen.getByRole('link', { name: 'Donate' })
+    expect(link.getAttribute('href')).toBe('https://web.tribute.tg/d/NQl')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByText('The app is free. If it helps you, you can support development with an optional donation.')).toBeTruthy()
   })
 })
 
