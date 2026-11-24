@@ -4,15 +4,31 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apply, Config, type Config as FreeChatConfig } from '../src/index.ts'
+import { DesktopIpcGuestPort, type DesktopHostProcess } from '../src/transport/desktop-ipc.ts'
 import type { GuestPort } from '../src/types.ts'
+
+/** Stands in for the Desktop IPC factory so a test controls the fallback port without a real channel. */
+const desktopIpc = vi.hoisted(() => ({ create: vi.fn<() => DesktopIpcGuestPort | undefined>() }))
+
+vi.mock('../src/transport/desktop-ipc.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/transport/desktop-ipc.ts')>()
+  return { ...actual, desktopIpcGuestPort: desktopIpc.create }
+})
 
 const roots: string[] = []
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })))
 })
+
+beforeEach(() => { desktopIpc.create.mockReset() })
+
+/** Minimal Desktop Host channel for a real fallback port. */
+function fakeHost(): DesktopHostProcess {
+  return { connected: true, send: () => true, on: () => undefined, removeListener: () => undefined }
+}
 
 async function root(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'freechat-plugin-'))
@@ -97,8 +113,23 @@ describe('freechat plugin', () => {
       { server: { port: 0 }, storage: { directory }, transport: { kind: 'electron-guest' }, connectors: { file: join(directory, 'x') } },
       (ctx) => { ctx.provide('freeChatGuestPort', port) },
     )
+    expect(desktopIpc.create).not.toHaveBeenCalled()
     await guest.fiber.await()
     await guest.fiber.dispose()
+  })
+
+  it('falls back to the Desktop Host IPC port and disposes it with the plugin', async () => {
+    const directory = await root()
+    const port = new DesktopIpcGuestPort(fakeHost())
+    const dispose = vi.spyOn(port, 'dispose')
+    desktopIpc.create.mockReturnValue(port)
+    const { fiber } = await mount({
+      server: { port: 0 }, storage: { directory }, transport: { kind: 'electron-guest' }, connectors: { file: join(directory, 'x') },
+    })
+    expect(desktopIpc.create).toHaveBeenCalledTimes(1)
+    await fiber.await()
+    await fiber.dispose()
+    expect(dispose).toHaveBeenCalledTimes(1)
   })
 
   it('refuses options it cannot serve', async () => {
@@ -109,7 +140,7 @@ describe('freechat plugin', () => {
       [{ server: { port: 1.5 } }, 'server.port must be an integer from 0 through 65535'],
       [{ context: { replayTail: 50, maxMessages: 10 } }, 'context.replayTail must not exceed context.maxMessages'],
       [{ storage: { directory: '' } }, 'storage.directory must not be empty'],
-      [{ transport: { kind: 'electron-guest' } }, 'requires the desktop shell to provide the "freeChatGuestPort" service'],
+      [{ transport: { kind: 'electron-guest' } }, 'requires the Desktop app with a signed-in Chat tab'],
     ]
     for (const [config, message] of cases) {
       const { fiber } = await mount(config)

@@ -1680,7 +1680,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-freechat`
 
-- `source`: [`packages/experimental/freechat/src/index.ts:107`](../packages/experimental/freechat/src/index.ts)
+- `source`: [`packages/experimental/freechat/src/index.ts:108`](../packages/experimental/freechat/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration; every section is optional and defaulted explicitly. */

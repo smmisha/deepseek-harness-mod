@@ -15,17 +15,17 @@
   en: 1134b915224d75b4
   zh: 5ff5b6014756df39
 /deepseek-ai-dsh-freechat/use-this-package:
-  en: 9bbd905de9947251
-  zh: 66d89bc99428a949
+  en: 46b6a459820d3df2
+  zh: a05bdff0fc0ee9d9
 /deepseek-ai-dsh-freechat/use-this-package/plugins-page-card:
   en: 5eebf97be3a6588c
   zh: 670aa13f3957f843
-/deepseek-ai-dsh-freechat/use-this-package/browser-transport:
-  en: 692a1ad62c3f1de9
-  zh: 111e0aa4aeb31261
+/deepseek-ai-dsh-freechat/use-this-package/transports:
+  en: 74ab0408ef385976
+  zh: 3a4000f2b93a7556
 /deepseek-ai-dsh-freechat/understand-the-implementation:
-  en: 32c12091fa4a8100
-  zh: dfc12414570a37d9
+  en: 9bf63c9291e94536
+  zh: 2a462afa1a0c21e6
 /deepseek-ai-dsh-freechat/model-experience:
   en: 82f66583c7a28391
   zh: 808fe4dd8c5fa2ac
@@ -33,8 +33,8 @@
   en: bb787097df38c173
   zh: 23150357425e9279
 /deepseek-ai-dsh-freechat/known-limitations-and-deferred-work:
-  en: 48462d889287e923
-  zh: 7494f90eb3340757
+  en: f1cb2715d8b8e029
+  zh: 5603b1e1d02e286b
 /deepseek-ai-dsh-freechat/further-exploration:
   en: 4253b181ab17e7a5
   zh: 7a0305623baaaf33

@@ -45,6 +45,12 @@ const PROVIDER_PREFIX_REMAINDER = /^(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$
 /** Upper bound on a configured navigation allowlist. */
 const MAX_ALLOWED_ORIGINS = 8
 
+/** Upper bound on one script the Host may evaluate in the Chat tab's guest page. */
+const MAX_CHAT_SCRIPT_CHARS = 512 * 1024
+
+/** What a Host free chat request needs before the Chat tab can carry it. */
+const CHAT_GUEST_UNAVAILABLE = 'desktop free chat: open the DSH Chat tab and sign in to chat.deepseek.com first'
+
 /** Google's refusal page titles in the languages the site serves. */
 const PROVIDER_REJECTION_TITLE = /Не удалось войти|Couldn.?t sign you in|Couldn.?t sign in/iu
 
@@ -587,6 +593,27 @@ export class DesktopBrowserGuests {
     const lease = this.chatLease(owner)
     logChatLogin(`system browser requested host=${new URL(lease.policy.url).hostname}`)
     void shell.openExternal(lease.policy.url)
+  }
+
+  /**
+   * Evaluate one script inside the attached Chat tab guest on behalf of the Host's free chat transport.
+   * The shell drives the page the reader signed in to and nothing else: no cookie, storage entry, or
+   * credential is read, and a guest whose main frame left the configured origins is refused.
+   * @param script - self-contained script text evaluated in the guest's main world.
+   * @returns the script's result as the guest's renderer serialized it.
+   * @throws when the script is invalid, no live Chat tab guest is attached, or the page is not an allowed one.
+   */
+  async evaluateChat(script: string): Promise<unknown> {
+    if (typeof script !== 'string' || script.length > MAX_CHAT_SCRIPT_CHARS) {
+      throw new Error(`desktop free chat: a script of at most ${String(MAX_CHAT_SCRIPT_CHARS)} characters is required`)
+    }
+    const lease = [...this.leases.values()].find((entry): entry is ChatLease => entry.kind === 'chat' && entry.guest !== undefined)
+    const guest = lease?.guest
+    if (lease === undefined || guest === undefined || guest.isDestroyed()) throw new Error(CHAT_GUEST_UNAVAILABLE)
+    // A provider sign-in page is not the chat: typing into it would drive the wrong document.
+    if (!chatNavigationAllowed(guest.getURL(), lease.policy.allowedOrigins)) throw new Error(CHAT_GUEST_UNAVAILABLE)
+    const result: unknown = await guest.executeJavaScript(script, true)
+    return result
   }
 
   /** The chat lease this document owns; every chat action belongs to one guest. */

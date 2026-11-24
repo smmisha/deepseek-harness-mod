@@ -16,6 +16,7 @@ import { ModelRegistry } from './kernel/model-registry.ts'
 import { ThreadStore } from './kernel/thread-store.ts'
 import { createFreeChatServer } from './server/openai-server.ts'
 import { CdpGuestPort, DEFAULT_CDP_URL } from './transport/cdp.ts'
+import { desktopIpcGuestPort } from './transport/desktop-ipc.ts'
 import { DEFAULT_GUEST_SELECTORS, ElectronGuestTransport } from './transport/electron-guest.ts'
 import { LoopbackTransport } from './transport/loopback.ts'
 import type { BridgeLogger, ContextPolicy, GuestPort, WebChatTransport } from './types.ts'
@@ -248,6 +249,23 @@ function loggerOf(ctx: Context): BridgeLogger {
 }
 
 /**
+ * Build the guest transport over one page port.
+ * @param options - resolved mount options.
+ * @param port - port that evaluates scripts inside the signed-in chat page.
+ * @returns the transport the kernel drives.
+ */
+function guestTransport(options: ResolvedOptions, port: GuestPort): ElectronGuestTransport {
+  return new ElectronGuestTransport({
+    port,
+    selectors: DEFAULT_GUEST_SELECTORS,
+    pollMs: options.transport.pollMs,
+    idlePolls: options.transport.idlePolls,
+    readyTimeoutMs: options.transport.readyTimeoutMs,
+    answerTimeoutMs: options.transport.answerTimeoutMs,
+  })
+}
+
+/**
  * Select the transport named by configuration.
  * @param ctx - plugin context, for the desktop-provided guest port.
  * @param options - resolved mount options.
@@ -259,27 +277,17 @@ function createTransport(ctx: Context, options: ResolvedOptions): WebChatTranspo
     return new LoopbackTransport(() => 'freechat: loopback transport has no web account; configure transport.kind="electron-guest".')
   }
   if (options.transport.kind === 'cdp') {
-    return new ElectronGuestTransport({
-      port: new CdpGuestPort({ port: options.cdp.port, url: options.cdp.url }),
-      selectors: DEFAULT_GUEST_SELECTORS,
-      pollMs: options.transport.pollMs,
-      idlePolls: options.transport.idlePolls,
-      readyTimeoutMs: options.transport.readyTimeoutMs,
-      answerTimeoutMs: options.transport.answerTimeoutMs,
-    })
+    return guestTransport(options, new CdpGuestPort({ port: options.cdp.port, url: options.cdp.url }))
   }
-  const port = ctx.get('freeChatGuestPort', false)
-  if (port === undefined) {
-    throw new Error('freechat: transport.kind="electron-guest" requires the desktop shell to provide the "freeChatGuestPort" service')
+  const provided = ctx.get('freeChatGuestPort', false)
+  if (provided !== undefined) return guestTransport(options, provided)
+  // Outside a shell-supplied service the Desktop Host answers over process IPC.
+  const fallback = desktopIpcGuestPort()
+  if (fallback === undefined) {
+    throw new Error('freechat: transport.kind="electron-guest" requires the Desktop app with a signed-in Chat tab, or a shell-provided "freeChatGuestPort" service')
   }
-  return new ElectronGuestTransport({
-    port,
-    selectors: DEFAULT_GUEST_SELECTORS,
-    pollMs: options.transport.pollMs,
-    idlePolls: options.transport.idlePolls,
-    readyTimeoutMs: options.transport.readyTimeoutMs,
-    answerTimeoutMs: options.transport.answerTimeoutMs,
-  })
+  ctx.effect(() => () => { fallback.dispose() }, 'freechat.desktop-ipc()')
+  return guestTransport(options, fallback)
 }
 
 /**

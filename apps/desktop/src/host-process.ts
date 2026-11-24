@@ -49,6 +49,23 @@ type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | {
 /** Correlated answer to one shell control request. */
 type DesktopHostControlResponse = Extract<DesktopHostEvent, { readonly requestId: number }>
 
+/** One `freechat-guest-evaluate` request: a script for the Chat tab's signed-in guest page. */
+export interface FreeChatGuestRequest {
+  readonly type: 'freechat-guest-evaluate'
+  /** Correlates the answer with this request; unique within the Host's lifetime. */
+  readonly requestId: number
+  /** Self-contained script text evaluated in the Chat tab guest's main world. */
+  readonly script: string
+}
+
+/** Evaluates one script in the Chat tab's guest page and resolves with its result. */
+export type FreeChatGuestEvaluate = (script: string) => Promise<unknown>
+
+/** Correlated success or failure sent back to the Host for one freechat guest request. */
+type FreeChatGuestResponse =
+  | { readonly type: 'freechat-guest-evaluate'; readonly requestId: number; readonly result: unknown }
+  | { readonly type: 'freechat-guest-evaluate'; readonly requestId: number; readonly error: string }
+
 /** What quitting now would affect, as reported by the Host. */
 export interface DesktopQuitInspection {
   readonly activeTasks: boolean
@@ -59,7 +76,21 @@ export interface DesktopQuitInspection {
 export const QUIT_INSPECTION_DEADLINE_MS = 2_000
 
 const MAX_HOST_DIAGNOSTIC_CHARS = 64 * 1024
+/** Upper bound on one script the Host may evaluate in the Chat tab's guest page. */
+const MAX_FREE_CHAT_SCRIPT_CHARS = 512 * 1024
 const runIdSchema = z.uuid()
+
+/** Whether an IPC message names the freechat guest operation, whatever the rest of it carries. */
+function isFreeChatGuestMessage(
+  message: unknown,
+): message is { readonly type: 'freechat-guest-evaluate'; readonly requestId: unknown; readonly script: unknown } {
+  return typeof message === 'object' && message !== null && 'type' in message && message.type === 'freechat-guest-evaluate'
+}
+
+/** The text one failed freechat evaluation reports to the Host. */
+function freeChatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
 
 function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
   if (typeof message !== 'object' || message === null || !('type' in message)) return false
@@ -186,6 +217,7 @@ export class DesktopHostProcess {
    * @param packageManager - Bundled pnpm entry and Node launcher directory, scoped to package operations.
    * @param onPlatformSession - Private credential updates for embedded Platform views.
    * @param onPluginOperation - Optional diagnostic sink; malformed records are ignored without failing the Host.
+   * @param onFreeChatEvaluate - Optional evaluator for scripts the Host sends to the Chat tab's guest page.
    */
   constructor(
     private readonly node: string,
@@ -199,6 +231,7 @@ export class DesktopHostProcess {
 
     private readonly onPlatformSession?: (session: PlatformSession | null) => void,
     private readonly onPluginOperation?: (record: PluginOperationRecord) => void,
+    private readonly onFreeChatEvaluate?: FreeChatGuestEvaluate,
   ) {}
 
   /**
@@ -227,6 +260,12 @@ export class DesktopHostProcess {
     child.stderr?.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-MAX_HOST_DIAGNOSTIC_CHARS) })
     child.stdout?.pipe(process.stdout)
     child.on('message', (message: unknown) => {
+      // The freechat bridge shares this channel but not the fatal event path: a malformed
+      // request is answered or dropped so a Host bug cannot terminate the application.
+      if (isFreeChatGuestMessage(message)) {
+        this.answerFreeChat(child, message)
+        return
+      }
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'plugin-operation') {
         const record = 'record' in message ? parsePluginOperationRecord(message.record) : undefined
         if (record !== undefined && record.runId === this.runId) {
@@ -335,6 +374,55 @@ export class DesktopHostProcess {
       clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
       this.controlRequests.delete(requestId)
+    }
+  }
+
+  /**
+   * Answer one freechat guest request from the Host child.
+   * @param child - the Host child that sent the request.
+   * @param request - the request's untrusted fields.
+   */
+  private answerFreeChat(
+    child: ChildProcess,
+    request: { readonly requestId: unknown; readonly script: unknown },
+  ): void {
+    const { requestId, script } = request
+    // A request without a usable correlation id has no recipient for an answer, and it
+    // must not reach the fatal event path that ends the Host.
+    if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId <= 0) {
+      console.error('desktop free chat: ignored a request without a usable request id')
+      return
+    }
+    if (typeof script !== 'string' || script.length > MAX_FREE_CHAT_SCRIPT_CHARS) {
+      this.respondFreeChat(child, { type: 'freechat-guest-evaluate', requestId,
+        error: `desktop free chat: the request script must be a string of at most ${String(MAX_FREE_CHAT_SCRIPT_CHARS)} characters` })
+      return
+    }
+    const evaluate = this.onFreeChatEvaluate
+    if (evaluate === undefined) {
+      this.respondFreeChat(child, { type: 'freechat-guest-evaluate', requestId,
+        error: 'desktop free chat: this build cannot evaluate scripts in the Chat tab' })
+      return
+    }
+    void evaluate(script).then(
+      (result: unknown) => { this.respondFreeChat(child, { type: 'freechat-guest-evaluate', requestId, result }) },
+      (error: unknown) => { this.respondFreeChat(child, { type: 'freechat-guest-evaluate', requestId, error: freeChatError(error) }) },
+    )
+  }
+
+  /**
+   * Send one correlated answer, or drop it when the Host's IPC channel is already gone.
+   * @param child - the Host child that awaits the answer.
+   * @param response - the correlated success or error.
+   */
+  private respondFreeChat(child: ChildProcess, response: FreeChatGuestResponse): void {
+    if (!child.connected) return
+    try {
+      child.send(response, (_error) => {
+        // A Host that disconnected while evaluating cannot receive the answer; its exit is reported separately.
+      })
+    } catch (_error) {
+      // A result the IPC serializer rejects must not escape the shell's message handler.
     }
   }
 

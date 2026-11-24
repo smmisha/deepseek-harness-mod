@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Enable the free web chat from Plugins. The bundle mounts the free-chat bridge and declares one `openai-completions` provider route over the local proxy it starts. Each Session talks to a signed-in DeepSeek web chat through a Chrome tab; the bridge keeps thread memory, rotates web conversations, and turns the page's text tool calls into native tool calls. It ships switched off and appears in the Experimental plugins list. A Chrome installation, a DeepSeek web account, and `FREECHAT_TOKEN` are required.
+Enable the free web chat from Plugins. The bundle mounts the free-chat bridge and declares one `openai-completions` provider route over the local proxy it starts. Each Session talks to a signed-in DeepSeek web chat through the Desktop's embedded Chat tab, or through a Chrome tab in other deployments; the bridge keeps thread memory, rotates web conversations, and turns the page's text tool calls into native tool calls. It ships switched off and appears in the Experimental plugins list. A DeepSeek web account and `FREECHAT_TOKEN` are required; Desktop needs no separate Chrome.
 
 ## Table of Contents
 
@@ -27,7 +27,7 @@ Enable the free web chat from Plugins. The bundle mounts the free-chat bridge an
 
 In Web or Desktop, open **Plugins**, then **Experimental plugins → More**, and switch on **Free web chat**. An enabled bundle also appears in the main plugin list; switching it off returns it to the Experimental plugins list only.
 
-Before enabling it, start Chrome with `--remote-debugging-port=9222` and sign in at `https://chat.deepseek.com/`. Set `FREECHAT_TOKEN` in the environment or `.env` to the proxy token: the shipped configuration reads the value from that variable and the round-tripped OpenAI client sends it as the bearer token. The proxy listens on `127.0.0.1:8788`; the route appears in the model picker as **Free web chat** with the `deepseek-web-chat` and `deepseek-web-reasoner` models.
+In Desktop, open the **Chat** tab and sign in at `https://chat.deepseek.com/`; the bridge drives that embedded tab, so no separate Chrome window is needed. In other deployments, start Chrome with `--remote-debugging-port=9222` and sign in there. Set `FREECHAT_TOKEN` in the environment or `.env` to the proxy token: the shipped configuration reads the value from that variable and the round-tripped OpenAI client sends it as the bearer token. The proxy listens on `127.0.0.1:8788`; the route appears in the model picker as **Free web chat** with the `deepseek-web-chat` and `deepseek-web-reasoner` models.
 
 The bridge keeps per-thread memory under `.freechat` and reads MCP connectors from `mcp.servers.json`. A profile can override either inserted row for another port, storage directory, connector file, or browser endpoint. A profile that already inserts the `freechat` row must turn that row into an override with the same `config` before enabling the bundle, or both layers declare the same id.
 
@@ -73,7 +73,8 @@ The route adds its provider and model entries and the bridge adds its instructio
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Chrome and an account are required** — the bundle starts no browser. The bridge drives a Chrome started with `--remote-debugging-port=9222` and already signed in at `https://chat.deepseek.com/`.
+- **A DeepSeek web account is required** — the bridge drives the site's own signed-in page; there is no anonymous mode.
+- **Desktop embeds the Chat tab** — sign in there once; other deployments must start Chrome with `--remote-debugging-port=9222` and sign in at `https://chat.deepseek.com/`.
 - **The proxy token comes from the environment** — `FREECHAT_TOKEN` must match `server.token`; any other bearer token receives `401`.
 - **Tool calls are best-effort** — the free page cannot emit `tool_calls`, so offered schemas are rendered into the prompt and parsed back from text blocks; a malformed block becomes a failed tool result rather than a native call.
 - **One conversation at a time** — a web chat holds one session, so rotation replays a compacted preamble; long sessions lose detail that does not fit the replay tail.

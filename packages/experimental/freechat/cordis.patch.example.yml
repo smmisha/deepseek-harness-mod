@@ -21,8 +21,9 @@
           maxBodyBytes: 8388608
         transport:
           # 'cdp' drives a Chromium tab started with --remote-debugging-port;
-          # set cdp.port below. 'electron-guest' needs the shell to provide the
-          # `freeChatGuestPort` service. 'loopback' needs no web account.
+          # set cdp.port below. 'electron-guest' drives the Desktop app's embedded signed-in
+          # Chat tab (no extra browser); a shell may also provide `freeChatGuestPort`.
+          # 'loopback' needs no web account.
           kind: cdp
           pollMs: 300
           idlePolls: 3

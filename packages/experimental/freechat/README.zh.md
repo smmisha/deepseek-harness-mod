@@ -61,6 +61,8 @@ kind: "package-reference"
 
 本包中的 `cordis.patch.example.yml` 是该 patch 的完整版本。`FREECHAT_TOKEN` 必须与 `server.token` 取值相同；对其他凭据，代理一律返回 `401`。
 
+桌面部署改用 `transport: { kind: electron-guest }` 并去掉 `cdp` 段：桌面应用通过 Host IPC 通道提供 guest 端口。示例中的 `cdp` 段配置独立的浏览器部署。
+
 端点：
 
 | 方法 | 路径 | 用途 |
@@ -79,15 +81,17 @@ kind: "package-reference"
 
 该卡片具备 `dsh.client` 清单、`./client` 导出、`tsdown.client.ts` 打包、生成的 `./typert` 与 `./remote` 接口，以及 `tsconfig.client.json` 接口。它有意不在随附的 Web 组合中：默认产品隔离禁止在 `packages/bundle/web-app` 中放入实验性包。加载本包的 profile 需自行添加该行；没有卡片时，代理及其管理路由同样可用。
 
-### 浏览器传输
+### 传输
 
-在桌面外壳之外，可用的路径是 `transport.kind: cdp`。用持久化 profile 和调试端口启动 Chromium，然后登录聊天一次：
+`transport.kind: electron-guest` 是桌面端路径。桌面应用在自己的 Chat 标签页内嵌已登录的聊天页面，并通过 Host IPC 通道自动提供 guest 端口：`DesktopIpcGuestPort` 把每个脚本发送给 Electron 主进程，并解析与之匹配的结果。桌面部署不需要另外启动 Chrome、不需要调试端口，也不需要外壳发布服务；用户只需在该标签页中登录一次。
+
+在桌面应用之外，`transport.kind: cdp` 驱动 Chromium 标签页。用持久化 profile 和调试端口启动 Chromium，然后登录聊天一次：
 
 ```text
 chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir=<persistent-dir> https://chat.deepseek.com/
 ```
 
-`CdpGuestPort` 附加到一个专用标签页并驱动现有的 DOM 传输；它从不读取 cookie 或 token。页面仍停留在登录界面时，一轮会以可操作的错误失败，而不会一直挂起。外壳提供 `freeChatGuestPort` 时仍可使用 `electron-guest`；`loopback` 不需要浏览器。
+`CdpGuestPort` 附加到一个专用标签页并驱动现有的 DOM 传输；它从不读取 cookie 或 token。页面仍停留在登录界面时，一轮会以可操作的错误失败，而不会一直挂起。仅 Web 的部署仍然需要该浏览器，因为账号由已登录的页面会话提供。外壳也可以提供自己的 `freeChatGuestPort` 服务，其优先级高于桌面 IPC 回退；`loopback` 不需要浏览器。
 
 <a id="understand-the-implementation"></a>
 
@@ -101,7 +105,7 @@ chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir
 4. **解析。** `tools/tool-parser.ts` 从回答中流式输出文本与完整的调用，并保留任何仍可能成为标签的后缀。
 5. **提交。** 该轮追加到 `threads/<id>.jsonl` 与索引，流以一个 `finish` 帧结束；回答调用了工具时，其 `reason` 为 `tool_calls`。
 
-`transport/loopback.ts` 是供测试以及只使用代理的部署所用的脚本化传输。`transport/electron-guest.ts` 通过 `GuestPort` 驱动桌面端已登录的 `<webview>`：填写输入框、提交，并轮询渲染出的回答，直到停止控件消失。该传输从不读取 cookie、存储或 token。
+`transport/loopback.ts` 是供测试以及只使用代理的部署所用的脚本化传输。`transport/electron-guest.ts` 通过 `GuestPort` 驱动桌面端已登录的 `<webview>`：填写输入框、提交，并轮询渲染出的回答，直到停止控件消失。`transport/desktop-ipc.ts` 是桌面 Host 提供的端口：它针对每个脚本通过 `process.send` 发送一个 `freechat-guest-evaluate` 请求，解析匹配的 `process.on('message')` 响应，并在 30 秒内没有回答时让该脚本失败。这两种实现都不读取 cookie、存储或 token。
 
 `connectors/registry.ts` 解析 `mcpServers` 文档，校验每个条目，并把两种形式规范化为 harness MCP 管理器使用的扁平条目：`command` 选择 stdio 传输，`url` 选择可流式 HTTP。
 
@@ -121,8 +125,8 @@ chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir
 
 ## 已知限制与延期工作
 
-- **桌面 guest 端口尚无提供方。** `transport.kind: electron-guest` 仍要求外壳发布 `freeChatGuestPort`。可用的浏览器路径是 `cdp`；由外壳拥有的端口仍是 `apps/desktop` 中的独立集成任务。
-- **需要手动登录一次。** CDP 附加到持久化的 Chromium profile 并驱动页面，但无法完成认证。账号登录前，各轮会以可操作的消息失败。默认选择器按已登录的英文/俄文网页聊天校准；站点重新部署并更改哈希类名时需要在此重新校准。
+- **桌面 guest 端口依赖桌面应用。** `transport.kind: electron-guest` 优先使用外壳提供的 `freeChatGuestPort` 服务，否则使用桌面 Host IPC 通道；两者都不可用时会以可操作的错误失败。仅 Web 的部署仍使用 `cdp`，因此提供该浏览器属于部署的一部分。
+- **需要手动登录一次。** 两种面向浏览器的传输都无法完成认证：CDP 附加到持久化的 Chromium profile 并驱动页面，桌面路径驱动用户已登录的 Chat 标签页。账号登录前，各轮会以可操作的消息失败。默认选择器按已登录的英文/俄文网页聊天校准；站点重新部署并更改哈希类名时需要在此重新校准。
 - **存储是 JSONL，而非 SQLite。** `ThreadStore` 为每个会话拥有一个只追加文件，外加 `index.json`。该接口的存在使 `node:sqlite` 或 `dsh-storage-sqlite` 实现可以在不改动内核的情况下替换它。
 - **假定只有一个网页账号。** 锁按会话而非按账号串行化，因此两个会话共用同一个已登录页面。多账号路由不在范围内。
 - **工具参数原样转发。** 格式错误的 JSON 主体会原样到达 harness 解析器，而不会被修复，因为修复会改变模型所说的内容。

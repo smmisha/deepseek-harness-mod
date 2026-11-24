@@ -67,6 +67,110 @@ process.on('message', message => {
 })
 `
 
+/** Host fixture for the freechat guest protocol: it asks over HTTP and reports what main answered. */
+const FREE_CHAT_HOST = `
+import { createServer } from 'node:http'
+
+const pending = new Map()
+const received = []
+
+const server = createServer((request, response) => {
+  const url = new URL(request.url, 'http://127.0.0.1')
+  if (url.pathname === '/evaluate') {
+    let body = ''
+    request.setEncoding('utf8')
+    request.on('data', chunk => { body += chunk })
+    request.on('end', () => {
+      const requestId = Number(url.searchParams.get('requestId'))
+      pending.set(requestId, (message) => {
+        response.setHeader('content-type', 'application/json')
+        response.end(JSON.stringify(message))
+      })
+      process.send({ type: 'freechat-guest-evaluate', requestId, script: body })
+    })
+    return
+  }
+  if (url.pathname === '/malformed') {
+    process.send({ type: 'freechat-guest-evaluate' })
+    process.send({ type: 'freechat-guest-evaluate', requestId: 'bad', script: 'return 1' })
+    process.send({ type: 'freechat-guest-evaluate', requestId: 0, script: 'return 1' })
+    process.send({ type: 'freechat-guest-evaluate', requestId: 1.5, script: 'return 1' })
+    process.send({ type: 'freechat-guest-evaluate', requestId: 2, script: 7 })
+    process.send({ type: 'freechat-guest-evaluate', requestId: 3, script: 'x'.repeat(512 * 1024 + 1) })
+    response.end('sent')
+    return
+  }
+  if (url.pathname === '/received') {
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify(received))
+    return
+  }
+  response.end('ok')
+})
+server.listen(0, '127.0.0.1', () => {
+  process.send({ type: 'ready', url: 'http://127.0.0.1:' + server.address().port + '/' })
+})
+process.on('message', (message) => {
+  if (message !== null && typeof message === 'object' && message.type === 'freechat-guest-evaluate') {
+    const answer = pending.get(message.requestId)
+    if (answer !== undefined) { pending.delete(message.requestId); answer(message); return }
+    received.push(message)
+    return
+  }
+  if (message.type === 'shutdown') {
+    server.close(() => { process.send({ type: 'shutdown-complete' }, () => process.disconnect()) })
+    server.closeAllConnections()
+  }
+})
+`
+
+/** Host fixture that asks for one evaluation and then drops its IPC channel. */
+const FREE_CHAT_DISCONNECT_HOST = `
+import { createServer } from 'node:http'
+
+const server = createServer((request, response) => {
+  if (request.url === '/evaluate-then-disconnect') {
+    response.end('sent', () => {
+      process.send({ type: 'freechat-guest-evaluate', requestId: 5, script: 'return 1' }, () => {
+        server.closeAllConnections()
+        server.close()
+        process.disconnect()
+      })
+    })
+    return
+  }
+  response.end('ok')
+})
+server.listen(0, '127.0.0.1', () => {
+  process.send({ type: 'ready', url: 'http://127.0.0.1:' + server.address().port + '/' })
+})
+`
+
+/** Create and register one Host process with a freechat evaluator. */
+function freeChatHost(
+  source: string, evaluate: (script: string) => Promise<unknown>, onFailure?: (error: Error) => void,
+): DesktopHostProcess {
+  const runtime = projectWithHost(source)
+  const host = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env, onFailure,
+    undefined, undefined, undefined, undefined, evaluate)
+  hosts.push(host)
+  return host
+}
+
+/** Ask the fixture Host to send one freechat request and report the answer main sent back. */
+async function freeChatAnswer(url: string, requestId: number, script: string): Promise<unknown> {
+  const response = await fetch(new URL(`/evaluate?requestId=${String(requestId)}`, url), { method: 'POST', body: script })
+  const body: unknown = await response.json()
+  return body
+}
+
+/** Answers the fixture recorded for requests it sent without a waiting HTTP caller. */
+async function recordedFreeChatAnswers(url: string): Promise<unknown> {
+  const response = await fetch(new URL('/received', url))
+  const body: unknown = await response.json()
+  return body
+}
+
 function projectWithHost(source = HTTP_HOST): string {
   const project = mkdtempSync(join(tmpdir(), 'dsh-desktop-host-test-'))
   roots.push(project)
@@ -336,6 +440,80 @@ ${HTTP_HOST}`)
     expect(failure).toBeInstanceOf(DesktopHostFatalError)
     expect((failure as DesktopHostFatalError).diagnostic).toBe(diagnostic)
     expect(Object.keys(failure!)).not.toContain('diagnostic')
+  })
+})
+
+describe('desktop host freechat guest requests', () => {
+  it('answers Host freechat evaluations with their correlated result or error', async () => {
+    const evaluate = vi.fn(async (script: string): Promise<unknown> => {
+      if (script === 'return 41 + 1') return 42
+      throw new Error('desktop free chat: open the DSH Chat tab and sign in to chat.deepseek.com first')
+    })
+    const host = freeChatHost(FREE_CHAT_HOST, evaluate)
+    const { url } = await host.start()
+    await expect(freeChatAnswer(url, 1, 'return 41 + 1')).resolves.toEqual({
+      type: 'freechat-guest-evaluate', requestId: 1, result: 42,
+    })
+    await expect(freeChatAnswer(url, 2, 'return document.cookie')).resolves.toEqual({
+      type: 'freechat-guest-evaluate', requestId: 2,
+      error: 'desktop free chat: open the DSH Chat tab and sign in to chat.deepseek.com first',
+    })
+    expect(evaluate.mock.calls.map(call => call[0])).toEqual(['return 41 + 1', 'return document.cookie'])
+    await host.stop()
+  })
+
+  it('answers an error when the shell has no Chat tab evaluator', async () => {
+    const runtime = projectWithHost(FREE_CHAT_HOST)
+    const host = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env)
+    hosts.push(host)
+    const { url } = await host.start()
+    await expect(freeChatAnswer(url, 1, 'return 1')).resolves.toEqual({
+      type: 'freechat-guest-evaluate', requestId: 1,
+      error: 'desktop free chat: this build cannot evaluate scripts in the Chat tab',
+    })
+    await host.stop()
+  })
+
+  it('ignores malformed freechat requests without failing the Host', async () => {
+    const evaluate = vi.fn(async () => 'page value')
+    const failure = vi.fn()
+    const host = freeChatHost(FREE_CHAT_HOST, evaluate, failure)
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { url } = await host.start()
+      await (await fetch(new URL('/malformed', url))).text()
+      // Only the two requests with a usable id and an unusable script are answered.
+      await expect.poll(async () => await recordedFreeChatAnswers(url)).toEqual([
+        { type: 'freechat-guest-evaluate', requestId: 2, error: expect.stringContaining('at most') as string },
+        { type: 'freechat-guest-evaluate', requestId: 3, error: expect.stringContaining('at most') as string },
+      ])
+      expect(evaluate).not.toHaveBeenCalled()
+      expect(failure).not.toHaveBeenCalled()
+      // A request whose id cannot be answered is dropped with a diagnostic instead of an answer.
+      expect(warning.mock.calls.filter(call => call[0] === 'desktop free chat: ignored a request without a usable request id'))
+        .toHaveLength(4)
+      // The channel still carries a well-formed request in both directions.
+      await expect(freeChatAnswer(url, 4, 'return 1')).resolves.toEqual({
+        type: 'freechat-guest-evaluate', requestId: 4, result: 'page value',
+      })
+      await host.stop()
+    } finally { warning.mockRestore() }
+  })
+
+  it('drops the answer safely when the Host disconnects while evaluating', async () => {
+    const evaluation = Promise.withResolvers<unknown>()
+    const evaluate = vi.fn(() => evaluation.promise)
+    const failure = vi.fn()
+    const host = freeChatHost(FREE_CHAT_DISCONNECT_HOST, evaluate, failure)
+    const { url } = await host.start()
+    await (await fetch(new URL('/evaluate-then-disconnect', url))).text()
+    await expect.poll(() => evaluate.mock.calls.length).toBe(1)
+    // Finishing the evaluation after the child dropped its channel must not throw,
+    // and the Host's own exit remains the only reported failure.
+    evaluation.resolve('late result')
+    await expect.poll(() => failure.mock.calls.length).toBe(1)
+    expect(failure).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('host stopped') as string }))
+    await host.stop()
   })
 })
 

@@ -724,6 +724,85 @@ describe('DesktopBrowserGuests chat sign-in', () => {
   })
 })
 
+describe('DesktopBrowserGuests.evaluateChat', () => {
+  /** What every refused Host free chat request reports. */
+  const UNAVAILABLE = 'desktop free chat: open the DSH Chat tab and sign in to chat.deepseek.com first'
+
+  it('evaluates a script in the signed-in chat guest and returns its result', async () => {
+    const { guests, attached } = attachedChat()
+    attached.setURL('https://chat.deepseek.com/a/chat/s/1234')
+    attached.executeJavaScript = vi.fn(async () => ({ composer: true }))
+    await expect(guests.evaluateChat('return document.title')).resolves.toEqual({ composer: true })
+    expect(attached.executeJavaScript).toHaveBeenCalledWith('return document.title', true)
+  })
+
+  it('refuses when no chat guest is attached', async () => {
+    const owner = OWNER()
+    const guests = new DesktopBrowserGuests(() => undefined)
+    await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+    guests.bind(windowOf(owner), () => () => {}, MESSAGES)
+    guests.acquireChat(owner, CONFIG)
+    // A lease whose document never attached a guest holds no page to drive.
+    await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+  })
+
+  it('refuses a chat guest whose renderer is gone', async () => {
+    const { guests, attached } = attachedChat()
+    attached.setURL('https://chat.deepseek.com/')
+    attached.close()
+    await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+    expect(attached.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('refuses a destroyed chat guest the lease still holds', async () => {
+    const { guests, attached } = attachedChat()
+    attached.setURL('https://chat.deepseek.com/')
+    Object.assign(attached, { isDestroyed: () => true })
+    await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+    expect(attached.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('refuses a guest whose main frame left the configured origins', async () => {
+    const { guests, attached } = attachedChat()
+    attached.executeJavaScript = vi.fn(async () => 'page text')
+    const pages = [
+      'about:blank',
+      'https://accounts.google.com/o/oauth2/v2/auth?client_id=x',
+      'https://evil.example/',
+      'http://chat.deepseek.com/',
+    ]
+    for (const page of pages) {
+      attached.setURL(page)
+      await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+    }
+    expect(attached.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('never drives the Sidebar Browser guest', async () => {
+    const owner = OWNER()
+    const guests = new DesktopBrowserGuests(() => undefined)
+    guests.bind(windowOf(owner), () => () => {}, MESSAGES)
+    const reservation = guests.acquire(owner, 'workspace-a')
+    const fake = guest()
+    owner.emit('did-attach-webview', {}, fake)
+    fake.setURL(`about:blank#${reservation.lease}`)
+    fake.emit('dom-ready')
+    fake.setURL('https://example.com/')
+    await expect(guests.evaluateChat('return 1')).rejects.toThrow(UNAVAILABLE)
+    expect(fake.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('refuses a script that is not a string or exceeds the protocol bound', async () => {
+    const { guests, attached } = attachedChat()
+    attached.setURL('https://chat.deepseek.com/')
+    const notText: unknown = 7
+    await expect(guests.evaluateChat(notText as string)).rejects.toThrow('a script of at most 524288 characters is required')
+    await expect(guests.evaluateChat('x'.repeat(512 * 1024 + 1)))
+      .rejects.toThrow('a script of at most 524288 characters is required')
+    expect(attached.executeJavaScript).not.toHaveBeenCalled()
+  })
+})
+
 describe('DesktopBrowserGuests edge policies', () => {
   it('refuses malformed navigation input instead of trusting it', () => {
     expect(chatNavigationAllowed('not a url', ['https://chat.deepseek.com'])).toBe(false)

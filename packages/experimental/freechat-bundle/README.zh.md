@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-在「插件」页启用免费网页聊天。组合包挂载免费聊天桥，并在它启动的本地代理之上声明一个 `openai-completions` 提供方路由。每个 Session 通过 Chrome 标签页与已登录的 DeepSeek 网页聊天对话；桥负责会话记忆、网页会话轮换，并把页面输出的文本工具调用还原为原生工具调用。它默认关闭，出现在「实验性插件」列表。使用需要已安装 Chrome、已登录的 DeepSeek 网页账号以及 `FREECHAT_TOKEN`。
+在「插件」页启用免费网页聊天。组合包挂载免费聊天桥，并在它启动的本地代理之上声明一个 `openai-completions` 提供方路由。每个 Session 通过桌面端内嵌的 Chat 标签页，或其他部署中的 Chrome 标签页，与已登录的 DeepSeek 网页聊天对话；桥负责会话记忆、网页会话轮换，并把页面输出的文本工具调用还原为原生工具调用。它默认关闭，出现在「实验性插件」列表。使用需要已登录的 DeepSeek 网页账号以及 `FREECHAT_TOKEN`；桌面端不需要额外的 Chrome。
 
 ## 目录
 
@@ -27,7 +27,7 @@ kind: "package-bundle"
 
 在 Web 或 Desktop 中打开 **插件**，进入 **实验性插件 → 更多**，启用 **免费网页聊天**。启用后的组合包也会出现在插件主列表；关闭后只回到实验性插件列表。
 
-启用前，用 `--remote-debugging-port=9222` 启动 Chrome，并在 `https://chat.deepseek.com/` 登录。在环境或 `.env` 中把 `FREECHAT_TOKEN` 设为代理 token：随附配置从该变量读取值，OpenAI 客户端把它作为 bearer token 发送。代理监听 `127.0.0.1:8788`；路由以 **Free web chat** 出现在模型选择器中，包含 `deepseek-web-chat` 与 `deepseek-web-reasoner`。
+在桌面端，打开 **Chat** 标签页并在 `https://chat.deepseek.com/` 登录；桥会驱动这个内嵌标签页，无需单独的 Chrome 窗口。其他部署中，用 `--remote-debugging-port=9222` 启动 Chrome 并在其中登录。在环境或 `.env` 中把 `FREECHAT_TOKEN` 设为代理 token：随附配置从该变量读取值，OpenAI 客户端把它作为 bearer token 发送。代理监听 `127.0.0.1:8788`；路由以 **Free web chat** 出现在模型选择器中，包含 `deepseek-web-chat` 与 `deepseek-web-reasoner`。
 
 桥在 `.freechat` 下保存每个会话的记忆，并从 `mcp.servers.json` 读取 MCP 连接器。profile 可以覆盖任一插入行，改用其他端口、存储目录、连接器文件或浏览器端点。如果 profile 已经自己插入 `freechat` 行，启用组合包前必须把该行改成带相同 `config` 的覆盖，否则两层会声明同一个 id。
 
@@ -73,7 +73,8 @@ pnpm dsh web
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **需要 Chrome 与账号**——组合包不启动浏览器。桥驱动的是用 `--remote-debugging-port=9222` 启动并已登录 `https://chat.deepseek.com/` 的 Chrome。
+- **需要 DeepSeek 网页账号**——桥驱动站点自己的已登录页面，没有匿名模式。
+- **桌面端内嵌 Chat 标签页**——在其中登录一次即可；其他部署必须用 `--remote-debugging-port=9222` 启动 Chrome 并登录 `https://chat.deepseek.com/`。
 - **代理 token 来自环境**——`FREECHAT_TOKEN` 必须与 `server.token` 一致；其他 bearer token 会收到 `401`。
 - **工具调用是尽力而为**——免费页面无法发出 `tool_calls`，因此提供的 schema 会渲染进提示，并从文本块还原；格式错误的块会变成失败的工具结果，而不是原生调用。
 - **一次只有一个会话**——网页聊天一次只保留一个会话，因此轮换会重放压缩后的前导；重放尾部放不下的长会话细节会丢失。
