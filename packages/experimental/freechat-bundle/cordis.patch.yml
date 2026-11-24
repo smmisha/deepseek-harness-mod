@@ -8,7 +8,8 @@
           token: !!js process.env.FREECHAT_TOKEN ?? ''
           maxBodyBytes: 8388608
         transport:
-          kind: cdp
+          # Desktop drives its embedded signed-in Chat tab; other deployments use CDP.
+          kind: !!js ctx.get('profileContext')?.name === 'desktop' ? 'electron-guest' : 'cdp'
           pollMs: 300
           idlePolls: 3
           readyTimeoutMs: 60000
