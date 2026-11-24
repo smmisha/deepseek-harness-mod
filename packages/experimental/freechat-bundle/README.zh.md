@@ -74,6 +74,7 @@ pnpm dsh web
 <a id="known-limitations-and-deferred-work"></a>
 
 - **需要 DeepSeek 网页账号**——桥驱动站点自己的已登录页面，没有匿名模式。
+- **自动操作网页聊天可能导致账号受限**——DeepSeek 可能限制或封禁用于此桥的网页账号。插件页会显示该警告；只有在接受该风险时才启用。
 - **桌面端内嵌 Chat 标签页**——在其中登录一次即可；其他部署必须用 `--remote-debugging-port=9222` 启动 Chrome 并登录 `https://chat.deepseek.com/`。
 - **代理 token 来自环境**——`FREECHAT_TOKEN` 必须与 `server.token` 一致；其他 bearer token 会收到 `401`。
 - **工具调用是尽力而为**——免费页面无法发出 `tool_calls`，因此提供的 schema 会渲染进提示，并从文本块还原；格式错误的块会变成失败的工具结果，而不是原生调用。

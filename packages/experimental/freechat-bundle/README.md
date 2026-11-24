@@ -74,6 +74,7 @@ The route adds its provider and model entries and the bridge adds its instructio
 <a id="known-limitations-and-deferred-work"></a>
 
 - **A DeepSeek web account is required** — the bridge drives the site's own signed-in page; there is no anonymous mode.
+- **Automating the web chat can restrict the account** — DeepSeek may limit or block the web account used for this bridge. The Plugins page shows this warning; enable it only if you accept that risk.
 - **Desktop embeds the Chat tab** — sign in there once; other deployments must start Chrome with `--remote-debugging-port=9222` and sign in at `https://chat.deepseek.com/`.
 - **The proxy token comes from the environment** — `FREECHAT_TOKEN` must match `server.token`; any other bearer token receives `401`.
 - **Tool calls are best-effort** — the free page cannot emit `tool_calls`, so offered schemas are rendered into the prompt and parsed back from text blocks; a malformed block becomes a failed tool result rather than a native call.

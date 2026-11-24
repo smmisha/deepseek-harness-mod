@@ -98,6 +98,11 @@ describe('FreeChatPage', () => {
     expect(screen.getByText(en.summary)).toBeDefined()
   })
 
+  it('warns that automating the web chat can restrict the signed-in account', () => {
+    render(<FreeChatPage {...props()} />)
+    expect(screen.getByRole('note').textContent).toBe(en.risk)
+  })
+
   it('shows routes and threads, resets one thread, and reads the bridge again', async () => {
     const page = props()
     render(<FreeChatPage {...page} />)

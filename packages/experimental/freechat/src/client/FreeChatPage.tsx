@@ -102,6 +102,7 @@ function FreeChatBody({ load, reset, t }: FreeChatPageInjected & { readonly t: T
 
   return (
     <div className={css.page}>
+      <p className={css.warning} role="note">{t('risk')}</p>
       <div className={css.toolbar}>
         <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => { void refresh() }}>{t('refresh')}</Button>
       </div>

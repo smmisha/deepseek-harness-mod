@@ -125,6 +125,7 @@ chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir
 
 ## 已知限制与延期工作
 
+- **自动操作网页聊天可能导致账号受限。** 桥通过站点自身页面驱动 `chat.deepseek.com`。DeepSeek 可能限制或封禁用于此目的的网页账号；插件页会在使用卡片前说明该风险。请勿在不能承受损失的账号上启用此桥。
 - **桌面 guest 端口依赖桌面应用。** `transport.kind: electron-guest` 优先使用外壳提供的 `freeChatGuestPort` 服务，否则使用桌面 Host IPC 通道；两者都不可用时会以可操作的错误失败。仅 Web 的部署仍使用 `cdp`，因此提供该浏览器属于部署的一部分。
 - **需要手动登录一次。** 两种面向浏览器的传输都无法完成认证：CDP 附加到持久化的 Chromium profile 并驱动页面，桌面路径驱动用户已登录的 Chat 标签页。账号登录前，各轮会以可操作的消息失败。默认选择器按已登录的英文/俄文网页聊天校准；站点重新部署并更改哈希类名时需要在此重新校准。
 - **存储是 JSONL，而非 SQLite。** `ThreadStore` 为每个会话拥有一个只追加文件，外加 `index.json`。该接口的存在使 `node:sqlite` 或 `dsh-storage-sqlite` 实现可以在不改动内核的情况下替换它。

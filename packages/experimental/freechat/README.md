@@ -117,6 +117,7 @@ A rotation discards the upstream prefix cache: the replacement conversation star
 
 ## Known Limitations and Deferred Work
 
+- **Automating the web chat can restrict the account.** The bridge drives `chat.deepseek.com` through the site's own page. DeepSeek may limit or block the web account used for it; the Plugins page states this risk before the card is used. Do not enable the bridge on accounts you cannot afford to lose.
 - **The Desktop guest port depends on the Desktop app.** `transport.kind: electron-guest` prefers a shell-provided `freeChatGuestPort` service and otherwise uses the Desktop Host IPC channel; it fails with an actionable error when neither is available. A Web-only deployment still drives `cdp`, so supplying that browser is part of the deployment.
 - **One manual sign-in is required.** Neither browser-facing transport can authenticate: CDP attaches to a persistent Chromium profile and drives the page, and the Desktop path drives the Chat tab the user already signed in to. Until the account is signed in, turns fail with an actionable message. The default selectors are calibrated against the signed-in English/Russian web chat; a site redeploy with renamed hashed classes needs calibration here.
 - **Storage is JSONL, not SQLite.** `ThreadStore` owns one append-only file per thread plus `index.json`. The interface exists so a `node:sqlite` or `dsh-storage-sqlite` implementation can replace it without touching the kernel.
