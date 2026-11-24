@@ -343,7 +343,7 @@ describe('ui-settings-general apply', () => {
       'language', 'appearance', 'palette', 'accent', 'font-size', 'message-layout', 'bubble-width', 'motion',
     ]
     const { c } = await client(mock, start)
-    const face = (generalEntry(c).inject as unknown as () => GeneralSectionInjected)()
+    const face = (generalEntry(c).inject!() as object) as GeneralSectionInjected
     const groups = face.hooks.groups
     const first = groups.getSnapshot()
     expect(first.map(group => group.id)).toEqual(['interface', 'work'])

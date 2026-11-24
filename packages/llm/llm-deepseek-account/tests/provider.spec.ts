@@ -230,6 +230,21 @@ describe('on-demand listing reload', () => {
     expect(server.requests).toEqual([])
   })
 
+  it('refuses when the sign-in ends between the check and the reload', async () => {
+    const server = await listing(json({ data: [FLASH] }))
+    let token: string | undefined = 'fixture-account-token'
+    let signOutAfterNextRead = false
+    const ctx = await host(server.origin, () => {
+      const current = token
+      if (signOutAfterNextRead) token = undefined
+      return current
+    })
+    await ctx.plugin(Account, { baseURL: server.baseURL })
+    signOutAfterNextRead = true
+    await expect(ctx.llm.refreshListing(namespaceOf(ctx), 'deepseek-account'))
+      .rejects.toMatchObject({ code: 'ACCOUNT_SIGN_IN_REQUIRED' })
+  })
+
   it('reports a failed reload and keeps the bundled catalog', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     let failing = false

@@ -26,6 +26,7 @@ import { createChatStore } from '../src/client/stores.ts'
 import { CHAT_SETTINGS_NAMESPACE, type ChatSettings } from '../src/chat-settings.ts'
 import type { LinkOpeningRowInjected } from '../src/client/settings/LinkOpeningRow.tsx'
 import type { TranscriptViewRowInjected } from '../src/client/settings/TranscriptViewRow.tsx'
+import type { MessageLayoutRowsInjected } from '../src/client/settings/MessageLayoutRows.tsx'
 
 usePinnedBrowserLanguages('zh-CN')
 
@@ -143,6 +144,44 @@ async function bench(initialSettings?: ChatSettings, withBrowserRegistry = true,
 }
 
 describe('Chat inject API', () => {
+  it('forwards pending-steer actions and message edits for its own Session', async () => {
+    const b = await bench()
+    try {
+      const conversation = b.runtime.ctx.uiConversation
+      const update = vi.spyOn(conversation, 'updatePendingSteer').mockResolvedValue(undefined)
+      const notify = vi.spyOn(conversation, 'notifyPendingSteer').mockImplementation(() => {})
+      const edit = vi.spyOn(conversation, 'editMessage').mockResolvedValue(undefined)
+      const { injected } = b.chatViewApi(b.rootReference)
+      const itemId = MessageId('pending-1')
+      await injected.pendingSteer.update(itemId, { kind: 'edit', text: 'steer differently' })
+      injected.pendingSteer.notify('steer later')
+      await injected.editMessage(3, 'edited request')
+      expect(update).toHaveBeenCalledWith(ROOT, itemId, { kind: 'edit', text: 'steer differently' })
+      expect(notify).toHaveBeenCalledWith(ROOT, 'steer later')
+      expect(edit).toHaveBeenCalledWith(ROOT, 3, 'edited request')
+    } finally {
+      await b.runtime.dispose()
+    }
+  })
+
+  it('saves message layout and bubble width from both Settings rows', async () => {
+    const b = await bench()
+    try {
+      const rows = b.runtime.slots.entries('settings.general.item')
+        .filter(entry => entry.options.id === 'message-layout' || entry.options.id === 'bubble-width')
+      expect(rows.map(entry => entry.options.id)).toEqual(['message-layout', 'bubble-width'])
+      const [layoutRow, widthRow] = rows.map(entry => (entry.inject as () => MessageLayoutRowsInjected)())
+      layoutRow!.setLayout('flat')
+      widthRow!.setWidth('wide')
+      expect(layoutRow!.layout.getSnapshot()).toBe('flat')
+      expect(widthRow!.width.getSnapshot()).toBe('wide')
+      expect(b.chatSettings.set).toHaveBeenCalledWith('messageLayout', 'flat')
+      expect(b.chatSettings.set).toHaveBeenCalledWith('bubbleWidth', 'wide')
+    } finally {
+      await b.runtime.dispose()
+    }
+  })
+
   it('routes text gestures from each Chat view to the registered consumer with its own Session', async () => {
     const b = await bench()
     try {

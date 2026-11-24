@@ -2782,7 +2782,7 @@ describe('Models provider rows', () => {
       operations={operationsWith(scripted.face)}
       schema={settingsSchema}
       t={t}
-      renderSlot={stubRenderSlot() as unknown as ModelsSectionProps['renderSlot']}
+      renderSlot={() => null}
     />)
     const status = screen.getByRole('status')
     expect(status.textContent).toBe(en.loadingProviders)
