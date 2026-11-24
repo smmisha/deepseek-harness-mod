@@ -1,6 +1,6 @@
 /** Repository resolution against a stubbed HTTP layer; no case touches the network. */
 import { describe, expect, it } from 'vitest'
-import { GitHubResolver, isScriptPath, skillFolders } from '../src/github.ts'
+import { GitHubResolver, skillFolders } from '../src/github.ts'
 import type { HttpClient, HttpResponse } from '../src/http.ts'
 
 /** Limits the resolver runs with in these cases. */
@@ -57,19 +57,6 @@ async function failure(routes: Readonly<Record<string, Route>>): Promise<string>
   }
   throw new Error('expected the resolution to fail')
 }
-
-describe('isScriptPath', () => {
-  it.each([
-    ['run.sh', true],
-    ['scripts/setup', true],
-    ['bin/tool', true],
-    ['SKILL.md', false],
-    ['reference/notes.txt', false],
-    ['no-extension', false],
-  ])('classifies %s as a script: %s', (path, expected) => {
-    expect(isScriptPath(path)).toBe(expected)
-  })
-})
 
 describe('skillFolders', () => {
   it('groups blobs by the folder holding a SKILL.md', () => {

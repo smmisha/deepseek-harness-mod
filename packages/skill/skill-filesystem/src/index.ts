@@ -18,17 +18,18 @@ import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type { SkillCategory, SkillVisibility } from '@deepseek-ai/dsh-skill-sources'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  AddSkillFolderResult, LocalSkillFileView, LocalSkillProvenance, LocalSkillView, LocalSourceOptions, LocalSourceView,
+  AddSkillFolderResult, LocalSkillFileView, LocalSkillInstallRecord, LocalSkillView, LocalSourceOptions, LocalSourceView,
 } from './types.ts'
 import { folderPathProblem } from './folder-path.ts'
 export type {
-  AddSkillFolderResult, LocalSkillFileView, LocalSkillProvenance, LocalSkillView, LocalSourceOptions, LocalSourceView,
+  AddSkillFolderResult, LocalSkillFileView, LocalSkillInstallRecord, LocalSkillView, LocalSourceOptions, LocalSourceView,
 } from './types.ts'
 import chokidar from 'chokidar'
 import z from '@deepseek-ai/schemastery'
 import { parse as parseYaml } from 'yaml'
 import type { FileSystem, FsDirEntry, FsTarget } from '@deepseek-ai/dsh-fs'
 import { canonicalizeWatchPath, resolveAgentsHome, resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { isScriptPath } from '@deepseek-ai/dsh-util-workspace-path'
 import {
   BUNDLED_SKILL_RANK,
   isSkillName,
@@ -406,7 +407,7 @@ interface DiscoveredCandidate {
   /** Category the author declared in the frontmatter, when any field declares one. */
   readonly declaredCategory?: string
   /** Install record the installer wrote into the skill's frontmatter metadata. */
-  readonly provenance?: LocalSkillProvenance
+  readonly installRecord?: LocalSkillInstallRecord
   /** Files in the skill's folder; absent when the folder could not be listed. */
   readonly files?: readonly LocalSkillFileView[]
 }
@@ -445,12 +446,6 @@ const MAX_SKILL_FILES = 100
 
 /** Directory levels listed inside one skill bundle. */
 const SKILL_FILE_DEPTH = 3
-
-/** Extensions whose files the agent may run instead of reading them as reference material. */
-const SCRIPT_EXTENSIONS = new Set([
-  'sh', 'bash', 'zsh', 'fish', 'ps1', 'psm1', 'bat', 'cmd', 'py', 'rb', 'pl', 'php', 'js', 'mjs', 'cjs', 'ts', 'lua', 'exe',
-  'com', 'jar',
-])
 
 /** A language tag a skill may declare, so the Skills tab can label author text it renders. */
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/u
@@ -519,9 +514,9 @@ function languageOf(metadata: Readonly<Record<string, unknown>> | undefined): st
  * `repository`, and optionally `commit` and `installedAt`. Installation is not
  * implemented here, so a skill installed any other way carries none.
  * @param metadata - parsed `metadata` object, when the skill declares one.
- * @returns the provenance, or undefined for a skill with no record.
+ * @returns the install record, or undefined for a skill with no record.
  */
-function provenanceOf(metadata: Readonly<Record<string, unknown>> | undefined): LocalSkillProvenance | undefined {
+function installRecordOf(metadata: Readonly<Record<string, unknown>> | undefined): LocalSkillInstallRecord | undefined {
   const url = metadataValue(metadata, 'repository')
   if (url === undefined) return undefined
   const commit = metadataValue(metadata, 'commit')
@@ -611,18 +606,6 @@ function categoryOf(
   const dash = local.indexOf('-')
   const rule = ruleForPrefix(dash < 0 ? local : local.slice(0, dash), rules)
   return rule === undefined ? undefined : { id: rule.id, title: rule.title }
-}
-
-/**
- * Whether a file is a script the agent could run, from its path inside the skill.
- * @param path - path relative to the skill's folder, with `/` separators.
- * @returns true for a `scripts` or `bin` file, or an interpreter/executable extension.
- */
-function isScriptPath(path: string): boolean {
-  const segments = path.split('/')
-  if (segments.slice(0, -1).some(segment => segment === 'scripts' || segment === 'bin')) return true
-  const dot = path.lastIndexOf('.')
-  return dot >= 0 && SCRIPT_EXTENSIONS.has(path.slice(dot + 1).toLowerCase())
 }
 
 /**
@@ -868,7 +851,7 @@ export class FileSystemSkillProvider implements SkillProvider {
         const rows = await Promise.all(discovered.map(async (candidate): Promise<DiscoveredCandidate> => {
           const path = candidatePath(candidate)
           const language = languageOf(candidate.metadata)
-          const provenance = provenanceOf(candidate.metadata)
+          const installRecord = installRecordOf(candidate.metadata)
           const files = await listSkillFiles(candidate.listing, path, this.ctx, root.trustedHost === true)
           return {
             name: candidate.name,
@@ -877,7 +860,7 @@ export class FileSystemSkillProvider implements SkillProvider {
             description: candidate.description,
             ...(language === undefined ? {} : { language }),
             ...(candidate.declaredCategory === undefined ? {} : { declaredCategory: candidate.declaredCategory }),
-            ...(provenance === undefined ? {} : { provenance }),
+            ...(installRecord === undefined ? {} : { installRecord }),
             ...(files === undefined ? {} : { files }),
           }
         }))
@@ -950,7 +933,7 @@ export class FileSystemSkillProvider implements SkillProvider {
           description: normalizeDescription(candidate.description),
           ...(candidate.language === undefined ? {} : { language: candidate.language }),
           ...(candidate.files === undefined ? {} : { files: candidate.files }),
-          ...(candidate.provenance === undefined ? {} : { provenance: candidate.provenance }),
+          ...(candidate.installRecord === undefined ? {} : { installRecord: candidate.installRecord }),
           ...(category === undefined ? {} : { category: category.id, categoryTitle: category.title }),
           status: gate.skillEnabled(root.source, candidate.name) ? 'available' as const : 'disabled' as const,
           ...(winner === undefined ? {} : { shadowedBy: winner }),

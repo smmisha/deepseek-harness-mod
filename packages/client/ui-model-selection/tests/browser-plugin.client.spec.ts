@@ -655,7 +655,7 @@ describe('cycle-effort shortcut', () => {
   it('withdraws the command with the plugin', async () => {
     const b = await bench()
     expect(b.shortcut()).toBeDefined()
-    b.fiber.dispose()
+    await b.fiber.dispose()
     await vi.waitFor(() => { expect(b.shortcut()).toBeUndefined() })
   })
 })

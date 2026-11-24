@@ -17,12 +17,13 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-skill-sources'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
+import { isScriptPath } from '@deepseek-ai/dsh-util-workspace-path'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { extractArchive } from './archive.ts'
-import { declaredDescription, installName, selectBundles, withProvenance } from './bundle.ts'
+import { declaredDescription, installName, selectBundles, withInstallRecord } from './bundle.ts'
 import { ConfigSchema, type Config, type SkillCatalogConfig } from './config.ts'
 import { SkillInstallError } from './errors.ts'
-import { GitHubResolver, isScriptPath, type ResolvedRepository } from './github.ts'
+import { GitHubResolver, type ResolvedRepository } from './github.ts'
 import { createHttpClient, type HttpClient } from './http.ts'
 import { group } from './match.ts'
 import { relativePathProblem } from './relative-path.ts'
@@ -393,8 +394,8 @@ export class SkillInstaller implements SkillInstallService {
       throw new SkillInstallError(`"${name}" is not an installed skill name`, 'SKILL_INSTALL_NOT_INSTALLED', name)
     }
     const target = join(this.root, name)
-    const provenance = await this.installedOrigin(target, name)
-    if (provenance === undefined) {
+    const installRecord = await this.installedOrigin(target, name)
+    if (installRecord === undefined) {
       throw new SkillInstallError(
         `${name} was not installed by this app, so its files are left alone`,
         'SKILL_INSTALL_NOT_INSTALLED',
@@ -452,7 +453,7 @@ export class SkillInstaller implements SkillInstallService {
    * @param original - instruction file text as imported.
    * @param folder - folder the bundle came from.
    * @param payload - how the install obtains its bytes.
-   * @param provenance - origin, commit, and install instant.
+   * @param installRecord - origin, commit, and install instant.
    * @param listing - every file the install would write, the document included.
    * @returns the pending skill.
    */
@@ -460,12 +461,12 @@ export class SkillInstaller implements SkillInstallService {
     original: string,
     folder: string,
     payload: PendingSkill['payload'],
-    provenance: { readonly origin: string; readonly commit?: string; readonly installedAt: string },
+    installRecord: { readonly origin: string; readonly commit?: string; readonly installedAt: string },
     listing: readonly { readonly path: string; readonly size: number }[],
   ): PendingSkill {
     const name = installName(original, folder)
     const description = declaredDescription(original)
-    const document = withProvenance(original, provenance)
+    const document = withInstallRecord(original, installRecord)
     const files: InstallFileView[] = listing.map(file => ({
       path: file.path,
       size: file.path.toLowerCase() === DOCUMENT_BASENAME ? Buffer.byteLength(document) : file.size,
@@ -576,7 +577,7 @@ export class SkillInstaller implements SkillInstallService {
 
   /**
    * Bytes one imported file is written as: the instruction file takes the
-   * provenance-carrying document, every other file its imported bytes.
+   * document carrying the install record, every other file its imported bytes.
    * @param file - file of the imported bundle.
    * @param document - instruction file text with the install record.
    * @returns the bytes to write.
