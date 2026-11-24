@@ -89,7 +89,11 @@ function composeScript(prompt: string, selectors: GuestSelectors): string {
 /** Build the script that reads the newest answer and the streaming state. */
 function readScript(selectors: GuestSelectors): string {
   return `(() => {
-  const messages = Array.from(document.querySelectorAll(${JSON.stringify(selectors.assistantMessage)}));
+  const matches = Array.from(document.querySelectorAll(${JSON.stringify(selectors.assistantMessage)}));
+  // The site nests markdown blocks inside one assistant message; only the
+  // outermost matches are messages. Reading the last nested block would drop
+  // everything that came before it.
+  const messages = matches.filter((node) => !matches.some((other) => other !== node && other.contains(node)));
   const last = messages.length > 0 ? messages[messages.length - 1] : undefined;
   const text = last ? (last.innerText ?? '') : '';
   const streaming = document.querySelector(${JSON.stringify(selectors.stopButton)}) !== null;
