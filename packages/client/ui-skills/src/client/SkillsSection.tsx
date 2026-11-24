@@ -1062,7 +1062,7 @@ export function SkillsSection(props: SkillsSectionProps): ReactNode {
                     <SkillDetail t={t} sourceTitle={titleFor(selectedSkill.source)} skill={selectedSkill.skill}
                       state={selectedSkill.state}
                       {...selectedCategoryTitle === undefined ? {} : { categoryTitle: selectedCategoryTitle }}
-                      onRemove={selectedSkill.skill.provenance === undefined || selectedSkill.skill.name === undefined
+                      onRemove={selectedSkill.skill.installRecord === undefined || selectedSkill.skill.name === undefined
                         ? undefined
                         : () => { setRemoveTarget(selectedSkill.skill) }} />
                   )}

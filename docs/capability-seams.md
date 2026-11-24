@@ -20,6 +20,11 @@ flowchart LR
   svc_cotTranslation["ctx.cotTranslation<br/>Reasoning translation Remote"]
   pkg_experimental_translator["experimental-translator"]
   svc_translator["ctx.translator<br/>Anonymous text translation"]
+  pkg_freechat["freechat"]
+  svc_freeChatGuestPort["ctx.freeChatGuestPort<br/>Free web chat guest port"]
+  svc_freechatAdmin["ctx.freechatAdmin<br/>Free web chat administration Remote"]
+  pkg_usage["usage"]
+  svc_usage["ctx.usage<br/>Token usage Remote"]
   pkg_hmr["hmr"]
   svc_hmr["ctx.hmr<br/>Serialized module and configuration reloads"]
   pkg_app_boot["app-boot"]
@@ -381,6 +386,8 @@ flowchart LR
   pkg_experimental_worktree --> svc_worktrees
   pkg_file_reference --> svc_fileReferences
   pkg_file_reference_local --> svc_fileReferences
+  pkg_freechat --> svc_freeChatGuestPort
+  pkg_freechat --> svc_freechatAdmin
   pkg_fs --> svc_fs
   pkg_fs_local --> svc_fs
   pkg_fs_sandbox --> svc_fs
@@ -471,6 +478,7 @@ flowchart LR
   pkg_tool_subagent --> svc_subagentModelSelection
   pkg_tools --> svc_tools
   pkg_typert_registry --> svc_typert
+  pkg_usage --> svc_usage
   pkg_user_approval --> svc_approval
   pkg_user_questions --> svc_userQuestions
   pkg_web --> svc_web
@@ -527,6 +535,7 @@ flowchart LR
   svc_forge --> pkg_experimental_client_ui_forge
   svc_forge --> pkg_experimental_forge_session
   svc_forgeSession --> pkg_experimental_client_ui_forge
+  svc_freeChatGuestPort --> pkg_freechat
   svc_fs --> pkg_tool_fs
   svc_headlessStartup --> pkg_headless
   svc_hmr --> pkg_app_boot
@@ -660,6 +669,9 @@ flowchart LR
 | `ctx.headlessStartup` | `core` | [`headless`](../packages/bundle/headless) | - | [`headless`](../packages/bundle/headless) | - | Supplies parsed task and run options to the headless runner and its sandbox-policy configuration. |
 | `ctx.cotTranslation` | `service` | [`experimental-client-ui-cot-translation`](../packages/experimental/client-ui-cot-translation) | - | - | - | Serves reasoning translations, reuses saved results, and joins ordinary Session activation for uncached inactive Sessions. |
 | `ctx.translator` | `service` | [`experimental-translator`](../packages/experimental/translator) | - | [`experimental-client-ui-cot-translation`](../packages/experimental/client-ui-cot-translation) | - | Resolves Google or Bing requests and retains shared experimental records through the active Session writer. |
+| `ctx.freeChatGuestPort` | `seam` | [`freechat`](../packages/experimental/freechat) | - | [`freechat`](../packages/experimental/freechat) | - | The desktop shell supplies the guest web view that the electron-guest transport drives; without it that transport refuses to start. |
+| `ctx.freechatAdmin` | `service` | [`freechat`](../packages/experimental/freechat) | - | - | - | Lists routes and thread rows and resets one thread through the authenticated Host connection, so the proxy bearer token stays on the Host. |
+| `ctx.usage` | `service` | [`usage`](../packages/experimental/usage) | - | - | - | Sums model calls from the Session logs into quarter-hour rows and rolling-window totals and reads the DeepSeek balance for the Usage page. |
 | `ctx.hmr` | `core` | [`hmr`](../packages/boot/hmr) | - | [`app-boot`](../packages/boot/app-boot) | - | Owns module and exact configuration watchers; application mutations share its queue and automatic reloads await the application file lock. |
 | `ctx.pluginRegistryProbe` | `core` | [`client-ui-plugin-manager`](../packages/client/ui-plugin-manager) | - | [`client-ui-plugin-manager`](../packages/client/ui-plugin-manager) | - | Races public registry responses on the Host; the Client owns the initial registry recommendation. |
 | `ctx.pluginManager` | `core` | [`plugin-manager`](../packages/boot/plugin-manager) | - | [`plugin-manager`](../packages/boot/plugin-manager), `ui-settings-plugin-inventory` | - | Shares profile package operations with the CLI and reports persisted and running state to Web and agent callers. |

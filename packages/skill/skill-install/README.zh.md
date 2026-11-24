@@ -7,17 +7,18 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 技能页的安装器。读者粘贴 `owner/repo`、GitHub 网址或 `npx skills add …` 命令，或者把 `.zip` 或文件夹拖到页面上。Host 解析来源，预览 `SKILL.md`、文件列表、来源，以及技能是否包含脚本；在读者确认之前不写任何文件。确认后的安装会把文件复制到 `~/.dsh/skills/<name>`，并把该技能记录为关闭状态，只有读者打开后它才会进入模型目录。
 
-## Table of Contents
+## 目录
 
 - [使用此包](#use-this-package)
 - [理解实现](#understand-the-implementation)
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
 - [已知限制与待办](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
 
 -----
 
@@ -119,3 +120,13 @@ metadata:
 - **预览解析会重复。** 确认仓库预览会重新解析文件夹列表，因为预览缓存保存的是计划写入的文件而不是第二份列表。
 - **替换不会保留旧技能除名称以外的开关。** 替换 `pdf` 会保留 `pdf` 的开关条目，因此原本开启的技能在替换后仍然开启。
 - **一个名称对应一个文件夹。** frontmatter 名称不是 kebab-case 的技能会以由它派生的 slug 安装，因此安装名可能与声明名不同。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者工作上下文 — 点击展开</summary>
+
+无。
+
+</details>

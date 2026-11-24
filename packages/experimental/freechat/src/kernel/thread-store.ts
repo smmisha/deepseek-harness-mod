@@ -116,7 +116,10 @@ export class ThreadStore {
     await this.updateIndex(state)
   }
 
-  /** Persisted state of every thread this store has committed. */
+  /**
+   * Persisted state of every thread this store has committed.
+   * @returns a copy of the index, keyed by thread id.
+   */
   async list(): Promise<Record<string, IndexEntry>> {
     const index = await this.readIndex()
     return { ...index.threads }

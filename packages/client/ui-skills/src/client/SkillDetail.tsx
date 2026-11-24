@@ -43,7 +43,7 @@ export function SkillDetail({ t, sourceTitle, categoryTitle, skill, state, onRem
   const language = skill.language
   const files = skill.files ?? []
   const scripts = files.filter(file => file.isScript).length
-  const provenance = skill.provenance
+  const installRecord = skill.installRecord
   return (
     <aside id={DETAIL_PANEL_ID} className={css.detail} aria-label={title}>
       <h2 className={css.title}>{title}</h2>
@@ -103,18 +103,18 @@ export function SkillDetail({ t, sourceTitle, categoryTitle, skill, state, onRem
               )}
           </section>
         )}
-      {provenance === undefined
+      {installRecord === undefined
         ? null
         : (
           <section className={css.section} aria-label={t('detailOrigin')}>
             <p className={css.label} aria-hidden="true">{t('detailOrigin')}</p>
-            <p className={css.provenance}>
-              <code>{provenance.url}</code>
-              {provenance.commit === undefined ? null : <span className={css.commit}>{provenance.commit}</span>}
+            <p className={css.installRecord}>
+              <code>{installRecord.url}</code>
+              {installRecord.commit === undefined ? null : <span className={css.commit}>{installRecord.commit}</span>}
             </p>
-            {provenance.installedAt === undefined
+            {installRecord.installedAt === undefined
               ? null
-              : <p className={css.provenance}>{t('installedOn', { date: formatDate(provenance.installedAt) })}</p>}
+              : <p className={css.installRecord}>{t('installedOn', { date: formatDate(installRecord.installedAt) })}</p>}
             {onRemove === undefined
               ? null
               : (

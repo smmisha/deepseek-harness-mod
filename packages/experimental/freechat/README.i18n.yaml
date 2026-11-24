@@ -9,11 +9,11 @@
   en: 7fa0f46b98696d30
   zh: 67ffe5b86a5e7304
 /deepseek-ai-dsh-freechat/summary:
-  en: c5fe23f6d9c15f5a
-  zh: 02ca959d3873a6c2
+  en: 315a9d9ca1183c79
+  zh: b9653b31ed2288a0
 /deepseek-ai-dsh-freechat/table-of-contents:
-  en: 1134b915224d75b4
-  zh: 5ff5b6014756df39
+  en: 65663b0d5dfa1600
+  zh: dc8dd4f5941b9f74
 /deepseek-ai-dsh-freechat/use-this-package:
   en: 9bbd905de9947251
   zh: 66d89bc99428a949
@@ -25,19 +25,28 @@
   zh: 111e0aa4aeb31261
 /deepseek-ai-dsh-freechat/understand-the-implementation:
   en: 32c12091fa4a8100
-  zh: dfc12414570a37d9
+  zh: 5306c854d97fbccd
+/deepseek-ai-dsh-freechat/further-exploration:
+  en: b5a78d1ca8bc0c0c
+  zh: 5e0ce94b02ed740d
 /deepseek-ai-dsh-freechat/model-experience:
-  en: 82f66583c7a28391
-  zh: 808fe4dd8c5fa2ac
-/deepseek-ai-dsh-freechat/model-experience/kv-cache-effect:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route:
+  en: e4e66cb6d1e62fa1
+  zh: f13f7c14e26ed1da
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/what-the-model-sees:
+  en: 30711b22bc20d97b
+  zh: ed1d1c3f05e63041
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/token-effect:
+  en: 37ad4074d0954a5a
+  zh: 0928c1616719b1bb
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/kv-cache-effect:
   en: bb787097df38c173
   zh: 23150357425e9279
 /deepseek-ai-dsh-freechat/known-limitations-and-deferred-work:
-  en: 48462d889287e923
-  zh: 7494f90eb3340757
-/deepseek-ai-dsh-freechat/further-exploration:
-  en: 4253b181ab17e7a5
-  zh: 7a0305623baaaf33
-/deepseek-ai-dsh-freechat/further-exploration/dev-note:
+  en: 7b3945907a31a173
+  zh: aff55b8b2a5300ed
+/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

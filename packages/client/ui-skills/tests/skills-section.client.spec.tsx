@@ -61,7 +61,7 @@ const SOURCES: readonly LocalSourceView[] = [
           { path: 'SKILL.md', size: 2048, isScript: false },
           { path: 'scripts/audit.sh', size: 1536000, isScript: true },
         ],
-        provenance: { url: 'https://github.com/anthropics/skills', commit: '2c5958e', installedAt: '2026-11-12T09:30:00Z' },
+        installRecord: { url: 'https://github.com/anthropics/skills', commit: '2c5958e', installedAt: '2026-11-12T09:30:00Z' },
       },
       {
         name: 'dup-skill',
@@ -114,7 +114,7 @@ const SOURCES: readonly LocalSourceView[] = [
       description: 'Team skill',
       status: 'available',
       files: [{ path: 'SKILL.md', size: 512, isScript: false }],
-      provenance: { url: 'anthropics/skills' },
+      installRecord: { url: 'anthropics/skills' },
     },
     {
       name: 'plain-team-skill',
@@ -630,7 +630,7 @@ describe('SkillsSection detail panel', () => {
         path: '~\\.dsh\\skills\\plain\\SKILL.md',
         status: 'available',
         files: [{ path: 'SKILL.md', size: 512, isScript: false }],
-        provenance: { url: 'owner/repo', installedAt: '2026-11-12T09:30:00Z' },
+        installRecord: { url: 'owner/repo', installedAt: '2026-11-12T09:30:00Z' },
       }],
     }
     mount({}, [sparse])

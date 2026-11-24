@@ -146,7 +146,7 @@
   overflow-wrap: break-word;
 }
 
-.provenance {
+.installRecord {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -157,7 +157,7 @@
   line-height: 18px;
 }
 
-.provenance code {
+.installRecord code {
   color: var(--dsw-alias-label-secondary);
   font-family: var(--dsw-font-family-mono, ui-monospace, monospace);
   font-size: 11px;

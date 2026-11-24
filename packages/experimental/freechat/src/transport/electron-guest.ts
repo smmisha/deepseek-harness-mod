@@ -30,6 +30,7 @@ export interface GuestSelectors {
 /** Default budget for one web-chat answer; long enough for reasoning, short enough to fail visibly. */
 export const DEFAULT_ANSWER_TIMEOUT_MS = 180_000
 
+/** Default CSS selectors for the chat site's composer, send and stop buttons, answers, and new-chat control. */
 export const DEFAULT_GUEST_SELECTORS: GuestSelectors = {
   composer: 'textarea[name="search"], textarea, [contenteditable="true"]',
   sendButton: '[role="button"][class*="ds-button--primary"], button[type="submit"], button[aria-label*="Send"]',

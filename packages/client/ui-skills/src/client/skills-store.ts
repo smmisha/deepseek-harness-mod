@@ -4,7 +4,7 @@
  * panel is open. The tab itself remounts whenever the reader leaves and returns
  * to it, so this state is a declared store rather than component state.
  */
-import { defineStore } from '@deepseek-ai/dsh-client-store'
+import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
 /** How the catalog board groups its skills. */
 export type SkillsGrouping = 'categories' | 'sources'
@@ -19,11 +19,18 @@ export interface SkillsStoreState {
   grouping: SkillsGrouping
 }
 
+/** Draft mutations the Skills tab dispatches. */
+type SkillsStoreActions = {
+  toggleGroup: (draft: SkillsStoreState, id: string) => void
+  select: (draft: SkillsStoreState, id: string | null) => void
+  setGrouping: (draft: SkillsStoreState, grouping: SkillsGrouping) => void
+}
+
 /**
  * Create the Skills tab's interaction state.
  * @returns the registration-owned store handle.
  */
-export function createSkillsStore() {
+export function createSkillsStore(): EngineStoreHandle<SkillsStoreState, SkillsStoreActions> {
   return defineStore({
     init: (): SkillsStoreState => ({ collapsed: [], selected: null, grouping: 'categories' }),
     actions: {

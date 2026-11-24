@@ -9,22 +9,15 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The free DeepSeek web chat gives a signed-in account one conversation at a time, no API, and no memory the harness can rely on. This package turns that page into a local, OpenAI-compatible model route.
-
-It does four things:
-
-1. **Proxy.** `POST /v1/chat/completions` accepts the OpenAI protocol, including server-sent events, on `127.0.0.1`. Any OpenAI client can target it; the harness reaches it through its own `openai-completions` provider route, so the agent loop, the session log, and the tool pipeline are untouched.
-2. **Memory.** Every committed turn is appended to a JSONL file per thread under the configured storage directory. The web chat holds no history the harness trusts; this package does.
-3. **Rotation.** Before each turn the planner diffs the caller history against what the live web session already received. It sends only the delta; a divergence, a message cap, or a token cap opens a new web conversation and replays a compacted preamble into it.
-4. **Tool bridge.** The free page cannot emit `tool_calls`. The offered OpenAI tool schemas are rendered into the system contract instead, and the model answers with `<tool_call name="…">{…}</tool_call>` blocks, which the stream parser converts back into native `tool_calls` deltas. The harness then executes them through `ctx.tools` — including every tool an MCP server registered.
+Use the free DeepSeek web chat as a local, OpenAI-compatible model route when you have a signed-in account but no API key. Any OpenAI client, including the harness `openai-completions` route, can call `POST /v1/chat/completions` on `127.0.0.1`. Each thread's history stays in local JSONL files; only new turns are sent, and a fresh web conversation with a short recap opens when a limit is hit. Tools, MCP tools included, still work: the model writes `<tool_call>` blocks that come back as native `tool_calls`. It needs one manual sign-in and drives a single web account.
 
 ## Table of Contents
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
-- [Further Exploration](#further-exploration)
 - [Dev Note](#dev-note)
 
 ## Use this package
@@ -101,11 +94,23 @@ One request travels through five stages:
 
 `connectors/registry.ts` parses the `mcpServers` document, validates every entry, and normalizes both forms into the flat entry the harness MCP manager consumes: `command` selects the stdio transport, `url` selects streamable HTTP.
 
+## Further Exploration
+
+- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.md) — the `openai-completions` provider route that points at this proxy.
+- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.md) — the fleet that consumes the normalized connector entries.
+- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.md) — the desktop guest that already embeds the signed-in chat page.
+
 ## Model Experience
 
-The model sees, in this order: the caller's system contract, the tool protocol and catalog, the rotated-context preamble when a session was replaced, the recent conversation, and `<tool_result>` blocks for calls it made. No UI, transport, or bridge vocabulary reaches a prompt.
+### Web chat route
 
-The tool catalog is the only prompt section this package authors unconditionally, and it is empty when the caller offers no tools — a plain chat request stays byte-identical to a request without the bridge.
+#### What the model sees
+
+In this order: the caller's system contract, the tool protocol and catalog, the rotated-context preamble when a session was replaced, the recent conversation, and `<tool_result>` blocks for calls it made. No UI, transport, or bridge vocabulary reaches a prompt.
+
+#### Token effect
+
+The tool catalog is the only prompt section this package authors unconditionally, and it is empty when the caller offers no tools — a plain chat request stays byte-identical to a request without the bridge. A rotation adds a short recap of the earlier conversation.
 
 #### KV Cache effect
 
@@ -120,12 +125,6 @@ A rotation discards the upstream prefix cache: the replacement conversation star
 - **Tool arguments are forwarded verbatim.** A malformed JSON body reaches the harness parser as-is instead of being repaired, because repair would change what the model said.
 - **No real-composition test.** Coverage is unit tests plus an in-process proxy test; the Loader-driven `cordis.yml` composition test required for a product-visible plugin is not written.
 - **Connector wiring stops at the document.** Entries are validated and normalized, but writing them into the running MCP manager's settings is deferred to the connector management surface.
-
-## Further Exploration
-
-- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.md) — the `openai-completions` provider route that points at this proxy.
-- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.md) — the fleet that consumes the normalized connector entries.
-- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.md) — the desktop guest that already embeds the signed-in chat page.
 
 <a id="dev-note"></a>
 ### Dev Note

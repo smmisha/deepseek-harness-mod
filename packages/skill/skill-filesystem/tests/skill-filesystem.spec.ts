@@ -1409,7 +1409,7 @@ describe('FileSystemSkillProvider', () => {
 })
 
 describe('Skills tab detail rows', () => {
-  it('reports files, script marks, a one-line description, language, and provenance', async () => {
+  it('reports files, script marks, a one-line description, language, and install record', async () => {
     const home = await tempDir('detail-rows')
     const project = await tempDir('detail-rows-project')
     const root = join(home, '.dsh', 'skills')
@@ -1442,7 +1442,7 @@ describe('Skills tab detail rows', () => {
     // A YAML block scalar reaches the tab as one paragraph; the model-facing description keeps its lines.
     expect(skill?.description).toBe('First line of the description second line continues.')
     expect(skill?.language).toBe('en-GB')
-    expect(skill?.provenance).toEqual({
+    expect(skill?.installRecord).toEqual({
       url: 'https://github.com/anthropics/skills',
       commit: '2c5958e',
       installedAt: '2026-11-12T09:30:00Z',
@@ -1469,7 +1469,7 @@ describe('Skills tab detail rows', () => {
     expect(skill?.files?.[0]?.isScript).toBe(false)
   })
 
-  it('leaves language and provenance absent for metadata that declares neither', async () => {
+  it('leaves language and install record absent for metadata that declares neither', async () => {
     const home = await tempDir('detail-metadata')
     const root = join(home, '.dsh', 'skills')
     const write = async (name: string, frontmatter: string): Promise<void> => {
@@ -1486,11 +1486,11 @@ describe('Skills tab detail rows', () => {
     const byName = (name: string) => skills.find(entry => entry.name === name)
 
     expect(byName('plain-skill')?.language).toBeUndefined()
-    expect(byName('plain-skill')?.provenance).toBeUndefined()
+    expect(byName('plain-skill')?.installRecord).toBeUndefined()
     // A language must be a tag, a repository a non-empty string, and a date an ISO-8601 value.
     expect(byName('odd-metadata')?.language).toBeUndefined()
-    expect(byName('odd-metadata')?.provenance).toBeUndefined()
-    expect(byName('url-only')?.provenance).toEqual({ url: 'owner/repo' })
+    expect(byName('odd-metadata')?.installRecord).toBeUndefined()
+    expect(byName('url-only')?.installRecord).toEqual({ url: 'owner/repo' })
     expect(byName('text-metadata')?.language).toBeUndefined()
   })
 

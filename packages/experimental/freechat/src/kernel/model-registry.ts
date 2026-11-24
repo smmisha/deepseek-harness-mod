@@ -80,7 +80,10 @@ export class ModelRegistry {
     this.models = mergeModels(BUILTIN_MODELS, options.overrides ?? [])
   }
 
-  /** Every playable model, overrides applied. */
+  /**
+   * Every playable model, overrides applied.
+   * @returns the built-in models merged with the configured overrides.
+   */
   list(): readonly ModelDescriptor[] {
     return this.models
   }

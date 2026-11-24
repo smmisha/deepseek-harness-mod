@@ -102,7 +102,7 @@ skill 可以是被扫描根目录顶层的目录 bundle `<name>/SKILL.md`，也�
 | `description` | 解析后的描述，所有连续空白折叠为一个空格，因此 YAML 块标量会渲染为一段文字。目录条目保留作者原始空白。 |
 | `language` | 当 `metadata.language` 是语言标签时取其值；技能页据此设置 `lang`，并始终对作者文本设置 `dir="auto"`。 |
 | `files` | 最多 100 个文件、三层目录：相对技能文件夹的路径、字节大小，以及是否为脚本（`scripts` 或 `bin` 目录，或解释器/可执行文件扩展名）。列出时只读取元数据，不打开、不运行任何文件。 |
-| `provenance` | `metadata.repository`，以及存在时的 `metadata.commit` 与 ISO-8601 的 `metadata.installedAt`。没有安装记录时为缺失。 |
+| `installRecord` | `metadata.repository`，以及存在时的 `metadata.commit` 与 ISO-8601 的 `metadata.installedAt`。没有安装记录时为缺失。 |
 | `category` | 已配置规则赋予该 skill 的分类标识；没有规则认领时为缺失。没有规则认领的声明词会成为 `declared:<词>`，因此两个不同的词仍是两个分类。 |
 | `categoryTitle` | `category` 的展示名：认领规则的 `title`，或作者声明的词。技能页会翻译内置 id，其他情况显示该值。 |
 

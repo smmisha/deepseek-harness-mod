@@ -9,22 +9,15 @@ kind: "package-reference"
 
 ## 概述
 
-免费的 DeepSeek 网页聊天为已登录账号一次只提供一个会话，没有 API，也没有 harness 可以依赖的记忆。本包把该页面变成一条本地的、OpenAI 兼容的模型路由。
-
-它做四件事：
-
-1. **代理。** `POST /v1/chat/completions` 在 `127.0.0.1` 上接受 OpenAI 协议，包括 server-sent events。任何 OpenAI 客户端都可以指向它；harness 通过自己的 `openai-completions` 提供方路由访问它，因此 agent 循环、会话日志与工具管线都不受影响。
-2. **记忆。** 每个已提交的轮次都会追加到所配置存储目录下、按会话划分的 JSONL 文件中。网页聊天不保存 harness 信任的历史；本包负责保存。
-3. **轮换。** 每轮之前，规划器把调用方历史与当前网页会话已收到的内容做差异比较，只发送增量；出现分叉、消息上限或 token 上限时，会打开新的网页会话，并把压缩后的前导内容重放进去。
-4. **工具桥。** 免费页面无法输出 `tool_calls`。改为把提供的 OpenAI 工具 schema 写进系统约定，由模型以 `<tool_call name="…">{…}</tool_call>` 块作答，流解析器再把它们转回原生的 `tool_calls` 增量。harness 随后通过 `ctx.tools` 执行它们——包括 MCP 服务器注册的每一个工具。
+在有已登录账号但没有 API 密钥时，把免费的 DeepSeek 网页聊天当作本地的、OpenAI 兼容的模型路由使用。任何 OpenAI 客户端，包括 harness 的 `openai-completions` 路由，都可以调用 `127.0.0.1` 上的 `POST /v1/chat/completions`。每个会话的历史保存在本地 JSONL 文件中；只发送新的轮次，达到上限时会打开新的网页会话并附上简短回顾。工具（包括 MCP 工具）照常可用：模型写出 `<tool_call>` 块，再被转回原生的 `tool_calls`。它需要一次手动登录，并且只驱动一个网页账号。
 
 ## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
+- [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
-- [进一步探索](#further-exploration)
 - [开发备注](#dev-note)
 
 <a id="use-this-package"></a>
@@ -105,13 +98,27 @@ chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir
 
 `connectors/registry.ts` 解析 `mcpServers` 文档，校验每个条目，并把两种形式规范化为 harness MCP 管理器使用的扁平条目：`command` 选择 stdio 传输，`url` 选择可流式 HTTP。
 
+<a id="further-exploration"></a>
+
+## 进一步探索
+
+- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.zh.md) —— 指向本代理的 `openai-completions` 提供方路由。
+- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.zh.md) —— 使用规范化连接器条目的服务群。
+- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.zh.md) —— 已嵌入已登录聊天页面的桌面 guest。
+
 <a id="model-experience"></a>
 
 ## 模型体验
 
-模型依次看到：调用方的系统约定、工具协议与目录、会话被替换时的轮换上下文前导、最近的对话，以及它所做调用的 `<tool_result>` 块。任何 UI、传输或桥接词汇都不会进入提示。
+### 网页聊天路由
 
-工具目录是本包唯一无条件编写的提示部分；调用方不提供工具时它为空——普通聊天请求与没有桥接时的请求逐字节相同。
+#### 模型看到什么
+
+依次是：调用方的系统约定、工具协议与目录、会话被替换时的轮换上下文前导、最近的对话，以及它所做调用的 `<tool_result>` 块。任何 UI、传输或桥接词汇都不会进入提示。
+
+#### Token 影响
+
+工具目录是本包唯一无条件编写的提示部分；调用方不提供工具时它为空——普通聊天请求与没有桥接时的请求逐字节相同。一次轮换会加入对之前对话的简短回顾。
 
 #### KV Cache 影响
 
@@ -128,14 +135,6 @@ chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir
 - **工具参数原样转发。** 格式错误的 JSON 主体会原样到达 harness 解析器，而不会被修复，因为修复会改变模型所说的内容。
 - **没有真实组合测试。** 覆盖由单元测试加进程内代理测试组成；面向产品可见插件所要求的、由 Loader 驱动的 `cordis.yml` 组合测试尚未编写。
 - **连接器接入止步于文档。** 条目会被校验与规范化，但把它们写入运行中 MCP 管理器的设置，延期到连接器管理界面完成。
-
-<a id="further-exploration"></a>
-
-## 进一步探索
-
-- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.zh.md) —— 指向本代理的 `openai-completions` 提供方路由。
-- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.zh.md) —— 使用规范化连接器条目的服务群。
-- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.zh.md) —— 已嵌入已登录聊天页面的桌面 guest。
 
 <a id="dev-note"></a>
 ### 开发备注

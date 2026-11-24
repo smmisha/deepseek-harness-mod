@@ -9,23 +9,29 @@
   en: 6c7706a5cf8b3659
   zh: 18e6400dd4c0660f
 /deepseek-ai-dsh-usage/summary:
-  en: 8225395e339fc60b
-  zh: e4bcef2734afde3f
+  en: 4b7396af59bc1f7a
+  zh: 588732379cd92a1a
 /deepseek-ai-dsh-usage/table-of-contents:
-  en: d60e3b5e45b32233
-  zh: 2ef24807de915d0b
+  en: 65663b0d5dfa1600
+  zh: 9a71b7a52fe624ac
 /deepseek-ai-dsh-usage/use-this-package:
   en: 223914ccbe970caa
   zh: 33672bd277791bdb
 /deepseek-ai-dsh-usage/understand-the-implementation:
   en: ab4b1b37fe6a6a82
-  zh: 42a7b15065e70947
-/deepseek-ai-dsh-usage/known-limitations-and-deferred-work:
-  en: b2b47fe96bef9a12
-  zh: 93419bfb58b7fcbe
+  zh: ec9b0ff70cab3de6
 /deepseek-ai-dsh-usage/further-exploration:
-  en: 70af625667e9f32c
-  zh: 89e5dda97fcea2ac
-/deepseek-ai-dsh-usage/further-exploration/dev-note:
+  en: 07f97c55c2aee8ab
+  zh: 21598c1b90ea8c8b
+/deepseek-ai-dsh-usage/model-experience:
+  en: dc946671358ad33e
+  zh: 9aae322aecf247dc
+/deepseek-ai-dsh-usage/model-experience/kv-cache-effect:
+  en: 56615255b67966f7
+  zh: fa30ed0035e411af
+/deepseek-ai-dsh-usage/known-limitations-and-deferred-work:
+  en: 03d2d5f61ae1ea9d
+  zh: ddc39cecb5fe2c92
+/deepseek-ai-dsh-usage/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6
