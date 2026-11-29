@@ -41,7 +41,8 @@
 .skeletonCopy p { color: transparent; }
 .appPlaceholder { width: 160px; height: 1.6em; }
 .pendingHint { visibility: hidden; }
-.permissionAction, .buttonPlaceholder { width: 168px; flex-shrink: 0; }
+.permissionAction, .permissionStatus, .buttonPlaceholder { width: 168px; flex-shrink: 0; }
+.permissionStatus { text-align: center; }
 .permissionAction[data-configured]:disabled { opacity: 1; color: var(--dsw-alias-label-primary); cursor: default; }
 .buttonPlaceholder, .appsPlaceholder {
   display: inline-block;
