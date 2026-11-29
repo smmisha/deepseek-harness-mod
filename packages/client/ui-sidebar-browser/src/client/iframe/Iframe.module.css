@@ -1,0 +1,9 @@
+/** Iframe element rendered by the Web carrier inside the Sidebar content container. */
+.frame {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--dsw-alias-bg-base);
+}

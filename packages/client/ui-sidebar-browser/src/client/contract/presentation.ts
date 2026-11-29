@@ -1,3 +1,5 @@
+/** DOM attachment contract shared by every Browser page carrier. */
+
 /** The presentation face is separate from page navigation and terminal disposal. */
 export interface BrowserPresentation {
   /**

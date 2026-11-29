@@ -57,7 +57,7 @@ kind: "package-reference"
 | OpenAI Codex | OpenAI 官方标记 | https://openai.com/brand | OpenAI 商标，仅按 https://openai.com/brand 用于标识；不修改，不比我们自己的界面更醒目，不暗示背书。 |
 | GitHub | GitHub 官方标记 | https://brand.github.com | GitHub® 是 GitHub, Inc. 的商标，按 GitHub Logo Policy（https://docs.github.com/en/site-policy/other-site-policies/github-logo-policy）使用；不以 octocat 作为产品标识，不暗示合作。 |
 | GitHub Copilot | GitHub 官方标记 | https://brand.github.com | Copilot 的标记即 GitHub 产品标志组合，适用同一 GitHub Logo Policy 条件。 |
-| OpenCode | OpenCode 官方标记 | https://github.com/anomalyco/opencode（`dev` 分支，`.github/assets/logo-ornate-dark.svg`） | MIT。Copyright (c) 2025 opencode；版权与许可声明保留在 [`src/client/assets/opencode.svg`](src/client/assets/opencode.svg)。不修改，不暗示背书。 |
+| OpenCode | OpenCode 官方标记 | https://github.com/anomalyco/opencode（`dev` 分支，`.github/assets/logo-ornate-dark.svg`） | MIT。Copyright (c) 2025 opencode；版权与许可声明保留在 [`src/client/contract/assets/opencode.svg`](src/client/contract/assets/opencode.svg)。不修改，不暗示背书。 |
 | Claude Code | 本包绘制的单字母标记 | — | Anthropic 未公布标记授权，因此不附带任何 Anthropic 或 Claude 标记。「Claude Code」是 Anthropic PBC 的商标；与 Anthropic 无隶属或背书关系。 |
 | Gemini CLI | 本包绘制的单字母标记 | — | Google 的授权流程面向合作伙伴，`google-gemini/gemini-cli` 未附带 logo 资源，因此不附带 Google 标记。Gemini 是 Google LLC 的商标。 |
 | Google Antigravity | 本包绘制的单字母标记 | — | `antigravity.google/brand` 返回 404；不附带 Google 标记。与 Google 无隶属关系。 |

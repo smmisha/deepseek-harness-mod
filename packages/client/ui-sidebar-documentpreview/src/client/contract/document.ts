@@ -1,4 +1,5 @@
 /** Document renderer slot: the owner supplies shared file state, renderers own their presentation. */
+import type { Context } from '@deepseek-ai/cordis'
 import type { PropsRuntime, SlotHookFactory } from '@deepseek-ai/dsh-client-ui-slots'
 import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { RefCallback } from 'react'
@@ -91,6 +92,17 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       hookContext: UseSidebarRightTabInfo
       inject: { hooks: { tabInfo: SlotHookFactory<'sidebar.right.tab.document', UseSidebarRightTabInfo> } }
     }
+    /**
+     * PDF presentation supplied with Office-owned converted bytes: the Office
+     * body declares the seat, and the PDF renderer fills it.
+     */
+    'sidebar.right.tab.document.office.pdf': {
+      kind: 'keyed'
+      scope: 'session'
+      owner: DocumentBodyOwner
+      hookContext: UseSidebarRightTabInfo
+      inject: { hooks: { tabInfo: SlotHookFactory<'sidebar.right.tab.document', UseSidebarRightTabInfo> } }
+    }
   }
 }
 
@@ -105,3 +117,14 @@ export type DocumentPreviewProps = PropsRuntime<'sidebar.right.tab.document'>
  */
 export const documentTabInfoFactory: SlotHookFactory<'sidebar.right.tab.document', UseSidebarRightTabInfo> =
   (_standard, useTabInfo) => useTabInfo
+
+/**
+ * A document body that another renderer contributes at a seat its owner
+ * declares. The seat's owner names the slot and the implementation key; the
+ * registering renderer owns the component, store, and injected face, so the
+ * assembly passes it in instead of one renderer importing its sibling.
+ * @param ctx - owning plugin context.
+ * @param key - implementation identity the seat's owner dispatches under.
+ * @returns the seat registration's disposer.
+ */
+export type DocumentSeatBodyRegistration = (ctx: Context, key: string) => () => void
