@@ -2605,6 +2605,29 @@ export interface McpManagedServerEntry {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-manager -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mcp-oauth -->
+<a id="deepseek-aidsh-mcp-oauth"></a>
+
+## `@deepseek-ai/dsh-mcp-oauth`
+
+- `inject`: `mcpManager` · `credentials`
+- `source`: [`packages/experimental/mcp-oauth/src/index.ts:57`](../packages/experimental/mcp-oauth/src/index.ts)
+
+```ts config-catalog
+/** Live plugin configuration. */
+export interface Config {
+  /** Loopback callback port; 0 asks the OS for a free one. */
+  callbackPort: number
+  /** Gateway port; 0 asks the OS for a free one. */
+  gatewayPort: number
+  /** How long one browser or device attempt may stay pending without a token. */
+  signInTimeoutMs: number
+  /** Per-request timeout for discovery and token calls. */
+  requestTimeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mcp-oauth -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 <a id="deepseek-aidsh-message-feedback"></a>
 
@@ -3486,7 +3509,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-skill-filesystem`
 
 - `inject`: `skills`
-- `source`: [`packages/skill/skill-filesystem/src/index.ts:58`](../packages/skill/skill-filesystem/src/index.ts)
+- `source`: [`packages/skill/skill-filesystem/src/index.ts:69`](../packages/skill/skill-filesystem/src/index.ts)
 
 ```ts config-catalog
 /** Local filesystem skill provider configuration. */
@@ -3557,7 +3580,7 @@ export type PythonEnvironment = 'workspace-dependencies' | 'user'
 
 - `inject`: `settings`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/skill/skill-sources/src/index.ts:37`](../packages/skill/skill-sources/src/index.ts)
+- `source`: [`packages/skill/skill-sources/src/index.ts:34`](../packages/skill/skill-sources/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: the persisted switches and the application list. */
@@ -3568,6 +3591,8 @@ export interface Config {
   sources?: Volatile<Record<string, SkillSourceSwitch>>
   /** Per-skill switches keyed by source id, then skill name; absent means enabled. */
   skills?: Volatile<Record<string, Record<string, boolean>>>
+  /** Folders the reader added from the Skills tab, in the order they were added. */
+  folders?: Volatile<SkillFolder[]>
 }
 
 /** Folders of another application whose skills may be shown. */
@@ -3584,6 +3609,16 @@ export interface SkillApplication {
 export interface SkillSourceSwitch {
   /** Whether the source contributes skills; absent keeps the source's own default. */
   readonly enabled?: boolean
+}
+
+/**
+ * A folder the reader added from the Skills tab. `addFolder` records its source
+ * switched off, so its skills wait for the reader's switch; a folder stored
+ * before that record existed keeps the non-application default and stays on.
+ */
+export interface SkillFolder {
+  /** Absolute folder scanned for skill bundles. */
+  readonly dir: string
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-sources -->
@@ -5125,6 +5160,7 @@ export interface Config {
 | `@deepseek-ai/dsh-browser-use` | — | [`packages/browser-use/browser-use/src/index.ts`](../packages/browser-use/browser-use/src/index.ts) |
 | `@deepseek-ai/dsh-client-file-upload` | `agents` · `attachments` · `commands` · `connection` | [`packages/client/file-upload/src/index.ts`](../packages/client/file-upload/src/index.ts) |
 | `@deepseek-ai/dsh-client-locale` | — | [`packages/client/locale/src/index.ts`](../packages/client/locale/src/index.ts) |
+| `@deepseek-ai/dsh-client-locale-uk` | — | [`packages/client/locale-uk/src/index.ts`](../packages/client/locale-uk/src/index.ts) |
 | `@deepseek-ai/dsh-client-modules` | `loader` | [`packages/client/modules/src/index.ts`](../packages/client/modules/src/index.ts) |
 | `@deepseek-ai/dsh-client-resources` | — | [`packages/client/resources/src/index.ts`](../packages/client/resources/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-action-cards` | — | [`packages/experimental/client-ui-action-cards/src/index.ts`](../packages/experimental/client-ui-action-cards/src/index.ts) |
@@ -5135,6 +5171,7 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-brand-official` | — | [`packages/client/ui-brand-official/src/index.ts`](../packages/client/ui-brand-official/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-chat` | — | [`packages/client/ui-chat/src/index.ts`](../packages/client/ui-chat/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-commands` | — | [`packages/client/ui-commands/src/index.ts`](../packages/client/ui-commands/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-connectors` | — | [`packages/experimental/client-ui-connectors/src/index.ts`](../packages/experimental/client-ui-connectors/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-context-menu` | — | [`packages/client/ui-context-menu/src/index.ts`](../packages/client/ui-context-menu/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-conversation` | — | [`packages/client/ui-conversation/src/index.ts`](../packages/client/ui-conversation/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-cordis` | — | [`packages/extensions/ui-cordis/src/index.ts`](../packages/extensions/ui-cordis/src/index.ts) |
@@ -5284,6 +5321,7 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-slots` | — | [`packages/client/ui-slots/src/index.ts`](../packages/client/ui-slots/src/index.ts) |
 | `@deepseek-ai/dsh-client-web` | — | [`packages/client/web/src/index.ts`](../packages/client/web/src/index.ts) |
 | `@deepseek-ai/dsh-cmdline` | — | [`packages/boot/cmdline/src/index.ts`](../packages/boot/cmdline/src/index.ts) |
+| `@deepseek-ai/dsh-connectors-bundle` | — | [`packages/experimental/connectors-bundle/src/index.ts`](../packages/experimental/connectors-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-cua-bundle` | — | [`packages/experimental/cua-bundle/src/index.ts`](../packages/experimental/cua-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-deque` | — | [`packages/util/deque/src/index.ts`](../packages/util/deque/src/index.ts) |
 | `@deepseek-ai/dsh-error` | — | [`packages/util/error/src/index.ts`](../packages/util/error/src/index.ts) |

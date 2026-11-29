@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OAuth MCP",
+    "description": "Connectez-vous aux connecteurs MCP protégés par OAuth et exposez leurs outils via le gestionnaire."
+  }
+}

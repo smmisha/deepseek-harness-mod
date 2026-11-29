@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Conectores (MCP)",
+    "description": "Servidores MCP, o estado e as ações: adicionar, excluir, reiniciar, verificar e ativar.",
+    "detail": "docs/DETAIL.md"
+  }
+}
