@@ -2,7 +2,7 @@
 /** Ukrainian language pack: language registration and node-half glue. */
 import { describe, expect, it, vi } from 'vitest'
 import { apply, inject } from '../src/client/index.ts'
-import { UK_DICTIONARIES } from '../src/client/dictionaries.ts'
+import { UK_DICTIONARIES } from '../src/client/locales/dictionaries.ts'
 import * as nodeHalf from '../src/index.ts'
 
 /** A client context whose effect runs its registration immediately. */
