@@ -426,7 +426,7 @@ describe('inbound messages', () => {
     })
     await h.settle()
     expect(h.statuses).toEqual([{ state: 'ready' }])
-    expect(socket?.sent.map(frame => JSON.parse(frame) as unknown))
+    expect(socket?.sent.map(frame => JSON.parse(frame) as { envelope_id: string }))
       .toEqual([{ envelope_id: 'e1' }, { envelope_id: 'e2' }])
     expect(h.messages).toEqual([
       { chatId: 'D1', chatKind: 'direct', senderId: 'U1', senderName: 'U1', messageId: '1.1', text: 'hello', mentioned: false },
@@ -504,7 +504,7 @@ describe('inbound messages', () => {
     socket.open()
     socket.receive(frame)
     await h.settle()
-    expect(socket.sent.map(value => JSON.parse(value) as unknown)).toEqual([{ envelope_id: 'e1' }])
+    expect(socket.sent.map(value => JSON.parse(value) as { envelope_id: string })).toEqual([{ envelope_id: 'e1' }])
   })
 
   it('keeps handling frames when delivery fails', async () => {

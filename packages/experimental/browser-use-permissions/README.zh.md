@@ -7,17 +7,17 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `browserPermissions` Remote 最多保存 50 条按站点的浏览器操作授权，覆盖改动页面、上传或下载文件以及运行脚本的操作。每条授权包含 `*`、主机名或 `*.主机名`、一个或多个操作类型以及有效期（1 小时、今天、7 天或永久）。浏览器 runtime 在每次改动性浏览器工具调用前同步读取同一存储；导航与读取永远不需要授权。没有匹配授权时，调用会向批准应答方请求一次性决定，拒绝则调用失败且没有执行任何操作。
 
-## Table of Contents
+## 目录
 
 - [使用此包](#use-this-package)
 - [理解实现](#understand-the-implementation)
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
-- [已知限制与暂缓工作](#known-limitations-and-deferred-work)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
 -----
@@ -46,11 +46,11 @@ kind: "package-reference"
 
 无直接影响；存储只允许或拒绝浏览器工具调用，不贡献提示文本。
 
-#### KV Cache effect
+#### KV Cache 影响
 
 无直接影响；守卫在模型请求之外运行。
 
-## Known Limitations and Deferred Work
+## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
@@ -61,7 +61,7 @@ kind: "package-reference"
 -----
 
 <a id="dev-note"></a>
-### Dev Note
+### 开发备注
 
 <details>
 <summary>维护者细节——点击展开</summary>

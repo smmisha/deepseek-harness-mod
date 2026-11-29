@@ -7,17 +7,17 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 浏览器组合包在「插件」页的卡片。它列出按站点的浏览器操作授权，显示站点、操作与有效期，并提供添加授权的表单与撤销按钮。卡片本身不裁决浏览器调用：Host 权限存储负责校验，runtime 守卫在没有匹配授权时请求一次性批准。
 
-## Table of Contents
+## 目录
 
 - [使用此包](#use-this-package)
 - [理解实现](#understand-the-implementation)
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
-- [已知限制与暂缓工作](#known-limitations-and-deferred-work)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
 -----
@@ -44,11 +44,11 @@ kind: "package-reference"
 
 无直接影响；卡片只读取与编辑授权，不贡献提示文本。
 
-#### KV Cache effect
+#### KV Cache 影响
 
 无直接影响；卡片不发起模型请求。
 
-## Known Limitations and Deferred Work
+## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
@@ -59,7 +59,7 @@ kind: "package-reference"
 -----
 
 <a id="dev-note"></a>
-### Dev Note
+### 开发备注
 
 <details>
 <summary>维护者细节——点击展开</summary>

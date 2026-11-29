@@ -312,6 +312,9 @@ function stubRenderSlot() {
   return vi.fn((..._call: RenderSlotCall) => null)
 }
 
+/** Child-slot dispatch that renders nothing, for mounts that record no seat occurrence. */
+const nullRenderSlot: ModelsSectionProps['renderSlot'] = () => null
+
 /** The provider-card seat dispatches a stub recorded, as (route id, configured, keyConfigured, entryKey). */
 function cardSeatCalls(
   renderSlot: ReturnType<typeof stubRenderSlot>,
@@ -2778,7 +2781,7 @@ describe('Models provider rows', () => {
       operations={operationsWith(scripted.face)}
       schema={settingsSchema}
       t={t}
-      renderSlot={stubRenderSlot() as unknown as ModelsSectionProps['renderSlot']}
+      renderSlot={nullRenderSlot}
     />)
     const status = screen.getByRole('status')
     expect(status.textContent).toBe(en.loadingProviders)
