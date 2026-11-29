@@ -10,11 +10,11 @@ Status: implemented
 
 ## Decision
 
-`@deepseek-ai/dsh-mcp-oauth` 负责发现、客户端选择、PKCE 浏览器登录、GitHub device flow 与令牌刷新。它使用 MCP SDK 的受保护资源与授权服务器发现以及 RFC 7591 动态注册，并且刻意不携带 client-metadata 文档、DS Bot client id 或 `dsbot.app` 关联。
+`@deepseek-ai/dsh-mcp-oauth` 负责发现、客户端选择、PKCE 浏览器登录、GitHub device flow 与令牌刷新。它使用 MCP SDK 的受保护资源与授权服务器发现以及 RFC 7591 动态注册，按授权服务器声明的方式选择 `none`、`client_secret_post` 或 `client_secret_basic`，浏览器 PKCE 要求声明支持 S256，并且刻意不携带 client-metadata 文档、DS Bot client id 或 `dsbot.app` 关联。
 
-一次成功登录成为凭据库中 `mcp-oauth` scope 下的一条 `grant` 记录：令牌，以及后续刷新所需的令牌端点、resource、scope 与客户端身份。登录后的服务器以运行时注册的形式贡献给管理器，指向本地令牌网关。网关校验每进程 nonce、替换当前访问令牌、在上游 401 后刷新一次并流式返回答案。因此插件重启会结束注册，而授权仍保存；下次登录即可从授权恢复，无需浏览器。
+一次成功登录成为凭据库中 `mcp-oauth` scope 下的一条 `grant` 记录：令牌，以及后续刷新所需的令牌端点、resource、scope、客户端身份与选定的令牌端点认证方式。登录后的服务器以运行时注册的形式贡献给管理器，指向本地令牌网关。网关校验每进程 nonce、替换当前访问令牌、在上游 401 后刷新一次并流式返回答案。因此插件重启会结束注册，而授权仍保存；下次登录即可从授权恢复，无需浏览器。
 
-连接器卡片挂载该包生成的 Remote 贡献，在新标签页打开授权页，轮询 `status`，并显示设备码或 client id 提示。卡片从不接收令牌：断开连接会移除管理器注册与授权。
+连接器卡片挂载该包生成的 Remote 贡献，并为每个连接器运行一次由 Host 拥有的尝试：尝试会自动打开浏览器授权页或设备确认页，保留登录链接作为后备，并报告可取消的准备状态。拒绝动态注册的提供方会显示其设置链接、回调 URI 与 Client ID，仅在要求机密客户端时才显示 Client Secret；缺少授权元数据时报告不支持的 OAuth。卡片轮询 `status`，行状态按管理器的连接状态而非 OAuth 结果标记，并且从不接收令牌：断开连接会移除管理器注册与授权。
 
 ## Alternatives considered
 
