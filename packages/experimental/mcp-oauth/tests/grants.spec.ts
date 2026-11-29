@@ -13,6 +13,7 @@ const grant: McpOAuthGrant = {
   scope: 'mcp read',
   clientId: 'client-1',
   clientSecret: 'secret-1',
+  tokenEndpointAuthMethod: 'client_secret_basic',
   redirectUri: 'http://127.0.0.1:1234/callback',
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
@@ -50,7 +51,17 @@ it('reads a foreign record kind as absent and rejects malformed payloads', async
   expect(parseGrant({ serverUrl: 'https://x' })).toBeUndefined()
   expect(parseGrant('not an object')).toBeUndefined()
   expect(parseGrant({ ...grant, connectedAt: 'yesterday' })).toBeUndefined()
+  expect(parseGrant({ ...grant, tokenEndpointAuthMethod: 'private_key_jwt' })).toBeUndefined()
   expect(parseGrant(grant)).toEqual(grant)
+})
+
+it('keeps legacy grants readable when they carry no token authentication method', async () => {
+  const legacy: Partial<McpOAuthGrant> = { ...grant }
+  Reflect.deleteProperty(legacy, 'tokenEndpointAuthMethod')
+  expect(parseGrant(legacy)).toEqual(legacy)
+  const { store } = boot()
+  await store.write('github', legacy as McpOAuthGrant)
+  expect(await store.read('github')).toEqual(legacy)
 })
 
 it('rewrites one grant under the exclusive record write and honors a declined update', async () => {

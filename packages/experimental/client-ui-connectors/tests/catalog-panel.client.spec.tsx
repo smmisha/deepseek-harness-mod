@@ -8,7 +8,13 @@ import {
 import type { CatalogKeyState, CatalogTile, OAuthPrompt } from '../src/client/connectors-card-controller.ts'
 import { en } from '../src/client/locales.ts'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  document.documentElement.removeAttribute('data-platform')
+  document.documentElement.removeAttribute('lang')
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
 
 type Translate = CatalogPanelProps['t']
 
@@ -16,7 +22,7 @@ const t = ((key: keyof typeof en, params?: Readonly<Record<string, string | numb
   .replace(/\{(\w+)\}/gu, (_match, name: string) => String(params?.[name] ?? '')))) as Translate
 
 const tile = (patch: Partial<CatalogTile> & { id: string; name: string }): CatalogTile => ({
-  about: `About ${patch.name}`, category: 'dev', auth: 'none', connected: false, ...patch,
+  about: `About ${patch.name}`, category: 'dev', auth: 'none', configured: false, oauthManaged: false, connected: false, ...patch,
 })
 
 function actions(): CatalogActions {
@@ -31,7 +37,8 @@ function actions(): CatalogActions {
     saveCatalogKey: vi.fn(async () => {}),
     startOAuth: vi.fn(async () => undefined),
     editOAuthClientId: vi.fn(),
-    cancelOAuth: vi.fn(),
+    editOAuthClientSecret: vi.fn(),
+    cancelOAuth: vi.fn(async () => {}),
     disconnectOAuth: vi.fn(async () => {}),
     custom: vi.fn(),
   }
@@ -73,7 +80,7 @@ describe('CatalogPanel', () => {
       sections: [{
         category: 'docs', expanded: false, hidden: 0,
         tiles: [tile({
-          id: 'exa', name: 'Exa', connected: true, status: { state: 'connected', toolCount: 2, connectedAt: 1 },
+          id: 'exa', name: 'Exa', configured: true, connected: true, status: { state: 'connected', toolCount: 2, connectedAt: 1 },
         })],
       }],
     })
@@ -156,7 +163,7 @@ describe('CatalogPanel', () => {
   it('connects an OAuth entry by opening the authorization page it receives', async () => {
     const opened = { location: { href: '' }, close: vi.fn() }
     vi.spyOn(window, 'open').mockImplementation(() => opened as never)
-    const acts: CatalogActions = { ...actions(), startOAuth: vi.fn(async () => 'https://auth.example.test/start') }
+    const acts: CatalogActions = { ...actions(), startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'https://auth.example.test/start' })) }
     renderPanel({
       query: '', filter: 'all', oauthAvailable: true, recommended: [],
       sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
@@ -178,13 +185,13 @@ describe('CatalogPanel', () => {
     await vi.waitFor(() => { expect(opened.close).toHaveBeenCalledOnce() })
   })
 
-  it('offers disconnect for a connected OAuth entry', () => {
+  it('offers disconnect only for an OAuth-managed runtime entry', () => {
     const acts = renderPanel({
       query: '', filter: 'all', oauthAvailable: true, recommended: [],
       sections: [{
         category: 'dev', expanded: false, hidden: 0,
         tiles: [tile({
-          id: 'github', name: 'GitHub', auth: 'oauth', connected: true,
+          id: 'github', name: 'GitHub', auth: 'oauth', configured: true, oauthManaged: true, connected: true,
           status: { state: 'connected', toolCount: 3, connectedAt: 1 },
         })],
       }],
@@ -193,15 +200,42 @@ describe('CatalogPanel', () => {
     expect(acts.disconnectOAuth).toHaveBeenCalledWith('github')
   })
 
+  it('keeps a settings-configured OAuth entry connected without offering Disconnect', () => {
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{
+        category: 'docs', expanded: false, hidden: 0,
+        tiles: [tile({
+          id: 'notion', name: 'Notion', category: 'docs', auth: 'oauth',
+          configured: true, oauthManaged: false, connected: true,
+          status: { state: 'connected', toolCount: 3, connectedAt: 1 },
+        })],
+      }],
+    })
+    expect(screen.getByText(en.connectedLabel)).toBeDefined()
+    expect(screen.getByText(en.statusConnected)).toBeDefined()
+    expect(screen.queryByRole('button', { name: en.oauthDisconnect })).toBeNull()
+    expect(screen.queryByRole('button', { name: `${en.connect} Notion` })).toBeNull()
+  })
+
   const prompt = (patch: Partial<OAuthPrompt> & Pick<OAuthPrompt, 'phase'>): OAuthPrompt => ({
-    id: 'github', name: 'GitHub', clientId: '', saving: false, ...patch,
+    id: 'github', name: 'GitHub', clientId: '', clientSecret: '', saving: false, ...patch,
   }) as OAuthPrompt
 
   it('renders the OAuth progress, device code, and client-id phases', () => {
     const acts = actions()
     renderPanel({ query: '', filter: 'all', recommended: [], sections: [], oauth: prompt({ phase: 'starting', saving: true }) }, acts)
     expect(screen.getByText(en.oauthStarting)).toBeDefined()
-    expect(screen.queryByRole('button', { name: en.cancel })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.cancel }))
+    expect(acts.cancelOAuth).toHaveBeenCalledOnce()
+    vi.mocked(acts.cancelOAuth).mockClear()
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'cancelling' }),
+    }, acts)
+    expect(screen.getByText(en.oauthCancelling)).toBeDefined()
+    expect(screen.getByRole('button', { name: en.cancel })).toHaveProperty('disabled', true)
     cleanup()
     renderPanel({
       query: '', filter: 'all', recommended: [], sections: [],
@@ -210,11 +244,17 @@ describe('CatalogPanel', () => {
     expect(screen.getByText(en.oauthWaiting)).toBeDefined()
     expect(screen.getByRole('link', { name: en.oauthOpenPage })).toHaveProperty('href', 'https://auth.example.test/start')
     cleanup()
+    const expiresAt = new Date('2026-11-25T12:30:00Z').getTime()
+    document.documentElement.lang = 'de-DE'
     renderPanel({
       query: '', filter: 'all', recommended: [], sections: [],
-      oauth: prompt({ phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device' }),
+      oauth: prompt({
+        phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+        interval: 5, expiresAt,
+      }),
     }, acts)
     expect(screen.getByText(en.oauthUserCode.replace('{code}', 'ABCD-1234'))).toBeDefined()
+    expect(screen.getByText(en.oauthDeviceExpires.replace('{time}', new Date(expiresAt).toLocaleString('de-DE')))).toBeDefined()
     expect(screen.getByRole('link', { name: en.oauthOpenPage })).toHaveProperty('href', 'https://example.test/device')
     fireEvent.click(screen.getByRole('button', { name: en.cancel }))
     expect(acts.cancelOAuth).toHaveBeenCalledOnce()
@@ -241,8 +281,148 @@ describe('CatalogPanel', () => {
     cleanup()
     renderPanel({
       query: '', filter: 'all', recommended: [], sections: [],
-      oauth: prompt({ phase: 'error', error: 'The server refused the sign-in.' }),
+      oauth: prompt({ phase: 'error', error: { kind: 'rejected', message: 'The server refused the sign-in.' } }),
     }, acts)
-    expect(screen.getByRole('alert').textContent).toBe('The server refused the sign-in.')
+    expect(screen.getByRole('alert').textContent).toBe(en.oauthRejected)
+    expect(screen.getByText('The server refused the sign-in.')).toBeDefined()
+  })
+
+  it('labels configured but unhealthy tiles truthfully and retains their setup link', () => {
+    renderPanel({
+      query: '', filter: 'all', recommended: [],
+      sections: [{
+        category: 'dev', expanded: false, hidden: 0,
+        tiles: [tile({
+          id: 'github', name: 'GitHub', auth: 'oauth', configured: true, connected: false,
+          setupUrl: 'https://github.com/settings/developers', status: { state: 'disabled' },
+        })],
+      }],
+    })
+    expect(screen.getByText(en.configuredLabel)).toBeDefined()
+    expect(screen.getByText(en.statusDisabled)).toBeDefined()
+    expect(screen.queryByText(en.connectedLabel)).toBeNull()
+    expect(screen.getByRole('link', { name: en.oauthSetupRequired }))
+      .toHaveProperty('href', 'https://github.com/settings/developers')
+    expect(screen.queryByRole('button', { name: `${en.connect} GitHub` })).toBeNull()
+    expect(screen.queryByRole('button', { name: en.oauthDisconnect })).toBeNull()
+  })
+
+  it('opens the device verification URL in the gesture-owned placeholder', async () => {
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation(() => opened as never)
+    const acts: CatalogActions = {
+      ...actions(),
+      startOAuth: vi.fn(async () => ({
+        kind: 'device' as const, userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+        interval: 5, expiresAt: Date.now() + 60_000,
+      })),
+    }
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(opened.location.href).toBe('https://example.test/device') })
+    expect(opened.close).not.toHaveBeenCalled()
+  })
+
+  it('uses a direct Desktop open after a blocked placeholder and keeps Web on its manual link', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const acts: CatalogActions = {
+      ...actions(), startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'https://auth.example.test/start' })),
+    }
+    document.documentElement.dataset.platform = 'win32'
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(open).toHaveBeenCalledWith('https://auth.example.test/start', '_blank') })
+    expect(open.mock.calls.map(call => call[0])).toEqual(['about:blank', 'https://auth.example.test/start'])
+    cleanup()
+    open.mockClear()
+    document.documentElement.removeAttribute('data-platform')
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledTimes(2) })
+    expect(open.mock.calls.map(call => call[0])).toEqual(['about:blank'])
+  })
+
+  it('resumes a confidential client flow through the same opener', async () => {
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation(() => opened as never)
+    const acts: CatalogActions = {
+      ...actions(),
+      startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'https://auth.example.test/resumed' })),
+    }
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({
+        phase: 'needs-client', clientId: 'client-123', clientSecret: 'secret-456',
+        setupUrl: 'https://github.com/settings/developers',
+        redirectUri: 'http://127.0.0.1:4321/callback', tokenEndpointAuthMethod: 'client_secret_basic',
+      }),
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: en.oauthContinue }))
+    await vi.waitFor(() => { expect(opened.location.href).toBe('https://auth.example.test/resumed') })
+    expect(acts.startOAuth).toHaveBeenCalledWith('github', 'client-123', 'secret-456')
+    expect(window.open).toHaveBeenCalledWith('about:blank', '_blank')
+  })
+
+  it('shows manual setup details, copies the callback URI, and hides secrets for public clients', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const acts = actions()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({
+        phase: 'needs-client', setupUrl: 'https://github.com/settings/developers',
+        redirectUri: 'http://127.0.0.1:4321/callback', tokenEndpointAuthMethod: 'none',
+      }),
+    }, acts)
+    expect(screen.getByRole('link', { name: en.oauthSetupLink }))
+      .toHaveProperty('href', 'https://github.com/settings/developers')
+    expect(screen.getByLabelText(en.oauthCallbackLabel)).toHaveProperty('value', 'http://127.0.0.1:4321/callback')
+    expect(screen.queryByLabelText(en.oauthClientSecretLabel)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.oauthCopyCallback }))
+    await vi.waitFor(() => { expect(screen.getByRole('status').textContent).toBe(en.oauthCallbackCopied) })
+    expect(writeText).toHaveBeenCalledWith('http://127.0.0.1:4321/callback')
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'needs-client', tokenEndpointAuthMethod: 'client_secret_post' }),
+    }, acts)
+    expect(screen.getByLabelText(en.oauthClientSecretLabel)).toHaveProperty('type', 'password')
+    fireEvent.change(screen.getByLabelText(en.oauthClientSecretLabel), { target: { value: 'next-secret' } })
+    expect(acts.editOAuthClientSecret).toHaveBeenCalledWith('next-secret')
+  })
+
+  it('shows a visible callback-copy failure and localized OAuth failure categories', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: vi.fn(async () => { throw new Error('denied') }) },
+    })
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'needs-client', redirectUri: 'http://127.0.0.1/callback' }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.oauthCopyCallback }))
+    await vi.waitFor(() => { expect(screen.getByRole('alert').textContent).toBe(en.oauthCopyFailed) })
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'unsupported', message: 'Missing authorization metadata.' }),
+    })
+    expect(screen.getByRole('alert').textContent).toBe(en.oauthUnsupported)
+    expect(screen.getByText('Missing authorization metadata.')).toBeDefined()
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'error', error: { kind: 'cancel-failed', message: 'Host refused.' } }),
+    })
+    expect(screen.getByRole('alert').textContent).toBe(en.oauthCancelFailed)
+    expect(screen.getByText('Host refused.')).toBeDefined()
   })
 })

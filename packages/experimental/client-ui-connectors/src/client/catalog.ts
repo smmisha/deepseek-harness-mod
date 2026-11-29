@@ -32,6 +32,8 @@ export interface CatalogEntry {
   readonly url: string
   /** How the connector signs in. */
   readonly auth: CatalogAuthKind
+  /** Page where the reader registers a private OAuth application, when registration is required. */
+  readonly setupUrl?: string
   /** Sign-in flow the connector needs, when it differs from the default browser redirect. */
   readonly oauthFlow?: 'browser' | 'device'
   /** Scopes the connector's authorization asks for, when the service publishes them. */
@@ -59,7 +61,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     auth: 'oauth',
     oauthFlow: 'device',
     scopes: ['repo', 'read:org'],
-    headers: { 'X-MCP-Toolsets': 'context,repos,issues,pull_requests' },
+    setupUrl: 'https://github.com/settings/developers',
   },
   {
     id: 'notion',
@@ -122,7 +124,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     name: 'Cloudflare',
     category: 'dev',
     about: 'Workers, DNS, and account resources',
-    url: 'https://bindings.mcp.cloudflare.com/mcp',
+    url: 'https://mcp.cloudflare.com/mcp',
     auth: 'oauth',
   },
   {
@@ -156,6 +158,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Design files, components, and comments',
     url: 'https://mcp.figma.com/mcp',
     auth: 'oauth',
+    setupUrl: 'https://www.figma.com/developers/apps',
   },
   {
     id: 'canva',
@@ -226,7 +229,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     name: 'Zapier',
     category: 'work',
     about: 'Zaps and app actions',
-    url: 'https://mcp.zapier.com/api/mcp/mcp',
+    url: 'https://mcp.zapier.com/api/v1/connect',
     auth: 'oauth',
   },
   {
@@ -276,6 +279,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Tasks, projects, and workspaces',
     url: 'https://mcp.asana.com/v2/mcp',
     auth: 'oauth',
+    setupUrl: 'https://app.asana.com/0/my-apps',
   },
   {
     id: 'box',
@@ -284,6 +288,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Files, folders, and metadata',
     url: 'https://mcp.box.com',
     auth: 'oauth',
+    setupUrl: 'https://account.box.com/developers/console',
   },
   {
     id: 'hubspot',
@@ -292,6 +297,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Contacts, deals, and tickets',
     url: 'https://mcp.hubspot.com/',
     auth: 'oauth',
+    setupUrl: 'https://app.hubspot.com/developer/console',
   },
   {
     id: 'slack',
@@ -300,6 +306,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Channels and messages',
     url: 'https://mcp.slack.com/mcp',
     auth: 'oauth',
+    setupUrl: 'https://api.slack.com/apps',
   },
   {
     id: 'huggingface',
@@ -356,7 +363,7 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
     about: 'Maps, places, and routes in China',
     url: 'https://mcp.amap.com/mcp',
     auth: 'key',
-    key: { location: 'query', name: 'key', helpUrl: 'https://lbs.amap.com/api/mcp-server/create' },
+    key: { location: 'query', name: 'key', helpUrl: 'https://lbs.amap.com/api/mcp-server/create-project-and-key' },
   },
 ]
 

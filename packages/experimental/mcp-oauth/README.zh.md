@@ -27,7 +27,7 @@ kind: "package-reference"
 
 与 MCP 管理器和可写凭据提供方一起组合。唯一配置是 `callbackPort`（0 表示自动选择）、`gatewayPort`（0 表示自动选择）、`signInTimeoutMs` 与 `requestTimeoutMs`。
 
-`signIn({ id, name, url, scopes?, clientId?, device? })` 返回 `connected`、附带授权 URL 的 `browser`、附带用户码的 `device`、需要客户端 id 的 `needs-client`，或带原因的 `rejected`。已保存且令牌仍可用的授权会在无需浏览器的情况下恢复管理器条目。`status(id)` 返回 `idle`、`pending`、`connected` 或 `error`；卡片在浏览器或 device 尝试期间轮询它。`cancel(id)` 停止本次尝试且不触碰已保存的授权。`signOut(id)` 撤下管理器条目并删除授权。
+`signIn({ id, name, url, scopes?, clientId?, clientSecret?, device? })` 返回 `connected`、附带授权 URL 的 `browser`、附带用户码与有效期的 `device`、需要手动浏览器注册时附带回调 URI 与令牌认证方式的 `needs-client`、缺少必要 OAuth 元数据时的 `unsupported`，或带原因的 `rejected`。已保存且令牌仍可用的授权会在无需浏览器的情况下恢复管理器条目。`status(id)` 返回 `idle`、`starting`、`pending`、`connected` 或 `error`；卡片在浏览器或 device 尝试期间轮询它。`cancel(id)` 中止准备阶段或待确认尝试，且不触碰已保存的授权。`signOut(id)` 撤下管理器条目并删除授权。
 
 -----
 
@@ -37,7 +37,7 @@ kind: "package-reference"
 <details>
 <summary>维护者细节——点击展开</summary>
 
-发现流程会探测 MCP 端点、读取 `WWW-Authenticate` 挑战，然后读取受保护资源与授权服务器的元数据文档；也接受在 MCP 源上发布授权服务器的旧式服务器。优先使用读者提供或此前保存的 client id，否则使用 RFC 7591 动态注册；注册被拒或没有注册端点时返回 `needs-client`，卡片随后询问读者自行注册的客户端 id。本包从不自称 DS Bot：没有 client-metadata 文档、没有固定的 DS Bot client id，也没有 `dsbot.app` 地址。
+发现流程会探测 MCP 端点、读取 `WWW-Authenticate` 挑战，然后读取受保护资源与授权服务器的元数据文档；也接受在 MCP 源上发布授权服务器的旧式服务器。优先使用读者提供或此前保存的 client id，否则使用 RFC 7591 动态注册。注册根据提供方元数据选择 `none`、`client_secret_post` 或 `client_secret_basic`，授权记录会保留所选方式供刷新使用。明确拒绝注册或缺少注册端点时返回 `needs-client`；限流、服务器错误与缺少授权元数据仍作为错误返回。读者注册手动浏览器客户端期间，回调监听器保持打开，因此返回的回调 URI 在继续登录时仍然有效。本包从不自称 DS Bot：没有 client-metadata 文档、没有固定的 DS Bot client id，也没有 `dsbot.app` 地址。
 
 浏览器流程在 `127.0.0.1` 上绑定本地监听器、生成 S256 PKCE verifier，并用授权码交换令牌。GitHub device flow 向 GitHub 的 device 端点提交并在读者确认代码前轮询。两种流程都映射为凭据库中的一条 `grant` 记录，拥有者 scope 为 `mcp-oauth`，包含后续刷新所需的令牌端点、resource、scope、客户端身份与过期时间。
 

@@ -21,6 +21,7 @@ const grantSchema = z.object({
   scope: z.string().optional(),
   clientId: z.string(),
   clientSecret: z.string().optional(),
+  tokenEndpointAuthMethod: z.enum(['none', 'client_secret_post', 'client_secret_basic']).optional(),
   redirectUri: z.string(),
   accessToken: z.string(),
   refreshToken: z.string().optional(),

@@ -2373,23 +2373,28 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'mcpOAuth',
     summary: 'OAuth sign-in for MCP connectors.',
-    description: 'OAuth sign-in for MCP connectors. One instance owns the loopback callback listener of the running attempt, the local token gateway, the manager registrations of signed-in servers, and their durable grants.',
+    description: 'OAuth sign-in for MCP connectors. One instance owns loopback callback listeners, starting and pending attempts, the local token gateway, manager registrations of signed-in servers, and their durable grants.',
     methods: [
       {
         signature: '@Remote async signIn(request: McpOAuthSignInRequest): Promise<McpOAuthStart>',
-        description: 'Start or resume sign-in for one connector. A stored grant whose token is still usable restores the manager entry without a browser; otherwise the attempt either returns the authorization URL, one device-flow prompt, a request for a client id, or a rejection reason.',
-        parameters: [{ name: 'request', description: 'connector identity and the flow the card selected.' }],
+        description: 'Start or resume sign-in for one connector. A stored grant whose token is still usable restores the manager entry without a browser; otherwise the attempt returns an authorization URL, one device-flow prompt, a request for client credentials, an unsupported-OAuth diagnostic, or a rejection reason. A newer attempt for the same connector cancels the older one; a cancelled caller receives a rejection and cannot publish pending state or a grant.',
+        parameters: [{ name: 'request', description: 'connector identity, optional client credentials, and selected flow.' }],
         returns: 'how this attempt proceeds.',
       },
       {
         signature: '@Remote status(id: string): McpOAuthStatus',
         description: 'Report the attempt that last ran for one connector.',
         parameters: [{ name: 'id', description: 'connector id.' }],
-        returns: 'idle, pending, connected, or the last failure.',
+        returns: 'starting while setup runs, pending during reader approval, connected after publication, the last failure, or idle.',
+      },
+      {
+        signature: '@Remote async cancel(id: string): Promise<void>',
+        description: 'Cancel starting setup or a pending attempt, abort in-flight token refreshes, close retained callback listeners, and clear the last failure without deleting a grant.',
+        parameters: [{ name: 'id', description: 'connector id.' }],
       },
       {
         signature: '@Remote async signOut(id: string): Promise<void>',
-        description: 'Stop a pending attempt and withdraw one signed-in connector: remove its manager entry and delete its stored grant.',
+        description: 'Cancel setup or a pending attempt, abort in-flight token refreshes, and withdraw one signed-in connector: remove its manager entry and delete its stored grant after all refresh work settles.',
         parameters: [{ name: 'id', description: 'connector id.' }],
       },
     ],
@@ -7936,15 +7941,19 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'McpOAuthSignInRequest',
-    declaration: 'export interface McpOAuthSignInRequest {\n    readonly id: string;\n    readonly name: string;\n    readonly url: string;\n    readonly scopes?: readonly string[];\n    readonly clientId?: string;\n    readonly device?: boolean;\n}',
+    declaration: 'export interface McpOAuthSignInRequest {\n    readonly id: string;\n    readonly name: string;\n    readonly url: string;\n    readonly scopes?: readonly string[];\n    readonly clientId?: string;\n    readonly clientSecret?: string;\n    readonly device?: boolean;\n}',
   },
   {
     name: 'McpOAuthStart',
-    declaration: 'export type McpOAuthStart = {\n    readonly kind: \'connected\';\n} | {\n    readonly kind: \'browser\';\n    readonly url: string;\n} | {\n    readonly kind: \'device\';\n    readonly userCode: string;\n    readonly verificationUri: string;\n    readonly interval: number;\n    readonly expiresAt: number;\n} | {\n    readonly kind: \'needs-client\';\n} | {\n    readonly kind: \'rejected\';\n    readonly message: string;\n};',
+    declaration: 'export type McpOAuthStart = {\n    readonly kind: \'connected\';\n} | {\n    readonly kind: \'browser\';\n    readonly url: string;\n} | {\n    readonly kind: \'device\';\n    readonly userCode: string;\n    readonly verificationUri: string;\n    readonly interval: number;\n    readonly expiresAt: number;\n} | {\n    readonly kind: \'needs-client\';\n    readonly redirectUri?: string;\n    readonly tokenEndpointAuthMethod?: McpOAuthTokenEndpointAuthMethod;\n} | {\n    readonly kind: \'unsupported\';\n    readonly message: string;\n} | {\n    readonly kind: \'rejected\';\n    readonly message: string;\n};',
   },
   {
     name: 'McpOAuthStatus',
-    declaration: 'export type McpOAuthStatus = {\n    readonly state: \'idle\';\n} | {\n    readonly state: \'pending\';\n} | {\n    readonly state: \'connected\';\n} | {\n    readonly state: \'error\';\n    readonly message: string;\n};',
+    declaration: 'export type McpOAuthStatus = {\n    readonly state: \'idle\';\n} | {\n    readonly state: \'starting\';\n} | {\n    readonly state: \'pending\';\n} | {\n    readonly state: \'connected\';\n} | {\n    readonly state: \'error\';\n    readonly message: string;\n};',
+  },
+  {
+    name: 'McpOAuthTokenEndpointAuthMethod',
+    declaration: 'export type McpOAuthTokenEndpointAuthMethod = \'none\' | \'client_secret_post\' | \'client_secret_basic\';',
   },
   {
     name: 'McpProbeFailure',

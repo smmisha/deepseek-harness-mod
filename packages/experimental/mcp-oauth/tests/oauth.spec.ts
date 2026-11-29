@@ -37,6 +37,7 @@ const AS_METADATA: AuthorizationServerMetadata = {
   authorization_endpoint: `${AS_ORIGIN}/authorize`,
   token_endpoint: `${AS_ORIGIN}/token`,
   response_types_supported: ['code'],
+  code_challenge_methods_supported: ['S256'],
 }
 
 /** The same metadata advertising RFC 7591 registration. */
@@ -77,6 +78,15 @@ function routedFetch(routes: Readonly<Record<string, (init: RequestInit | undefi
     if (route === undefined) throw new Error(`unexpected request: ${url}`)
     return route(init)
   })
+}
+
+/** A fetch that never answers until its request signal aborts. */
+function abortableFetch() {
+  return vi.fn((_input: string | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => {
+      reject(init.signal?.reason instanceof Error ? init.signal.reason : new Error('aborted'))
+    }, { once: true })
+  }))
 }
 
 /** One discovery result naming the given authorization-server metadata. */
@@ -187,6 +197,24 @@ describe('discoverOAuth', () => {
     expect(discovery.resource).toBe(RESOURCE_URL)
   })
 
+  it('aborts an in-flight discovery through the caller signal', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(true)
+  })
+
+  it('keeps the per-request deadline active when the caller also supplies a signal', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    await expect(discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal, timeoutMs: 5 }))
+      .rejects.toMatchObject({ name: 'TimeoutError' })
+    expect(controller.signal.aborted).toBe(false)
+  })
+
   it('uses the ambient fetch when none is injected', async () => {
     const ambient = vi.fn(async () => new Response('', { status: 404 }))
     vi.stubGlobal('fetch', ambient)
@@ -201,30 +229,30 @@ describe('resolveOAuthClient', () => {
   it('returns a reader-supplied client id without touching the network', async () => {
     const fetcher = routedFetch({})
     const resolution = await resolveOAuthClient({
-      discovery: discoveryOf(undefined),
+      discovery: discoveryOf(AS_METADATA),
       redirectUri: REDIRECT_URI,
       clientName: 'DeepSeek Harness',
       clientId: 'reader-client',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'reader-client' } })
+    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'reader-client', tokenEndpointAuthMethod: 'client_secret_basic' } })
     expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('keeps the secret of a reader-supplied confidential client', async () => {
     const fetcher = routedFetch({})
     const resolution = await resolveOAuthClient({
-      discovery: discoveryOf(undefined),
+      discovery: discoveryOf(AS_METADATA),
       redirectUri: REDIRECT_URI,
       clientName: 'DeepSeek Harness',
       clientId: 'reader-client',
       clientSecret: 'reader-secret',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'reader-client', clientSecret: 'reader-secret' } })
+    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'reader-client', clientSecret: 'reader-secret', tokenEndpointAuthMethod: 'client_secret_basic' } })
   })
 
-  it('registers a client dynamically and keeps the issued secret', async () => {
+  it('registers a confidential client with the RFC 8414 default and keeps the issued secret', async () => {
     const fetcher = routedFetch({
       [`${AS_ORIGIN}/register`]: () => json({ client_id: 'dcr-client', client_secret: 'dcr-secret', redirect_uris: [REDIRECT_URI] }),
     })
@@ -234,7 +262,9 @@ describe('resolveOAuthClient', () => {
       clientName: 'DeepSeek Harness',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'dcr-client', clientSecret: 'dcr-secret' } })
+    expect(resolution).toEqual({
+      kind: 'client', client: { clientId: 'dcr-client', clientSecret: 'dcr-secret', tokenEndpointAuthMethod: 'client_secret_basic' },
+    })
     const registration = fetcher.mock.calls[0]![1]
     expect(urlOf(fetcher.mock.calls[0]![0])).toBe(`${AS_ORIGIN}/register`)
     expect(registration?.method).toBe('POST')
@@ -245,22 +275,22 @@ describe('resolveOAuthClient', () => {
       redirect_uris: [REDIRECT_URI],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      token_endpoint_auth_method: 'none',
+      token_endpoint_auth_method: 'client_secret_basic',
       scope: 'files:read',
     })
   })
 
-  it('registers a public client that receives no secret and names no scope', async () => {
+  it('registers an explicitly public client that receives no secret and names no scope', async () => {
     const fetcher = routedFetch({
       [`${AS_ORIGIN}/register`]: () => json({ client_id: 'dcr-client', redirect_uris: [REDIRECT_URI] }),
     })
     const resolution = await resolveOAuthClient({
-      discovery: { ...discoveryOf(REGISTERING_METADATA), scope: undefined },
+      discovery: { ...discoveryOf({ ...REGISTERING_METADATA, token_endpoint_auth_methods_supported: ['none'] }), scope: undefined },
       redirectUri: REDIRECT_URI,
       clientName: 'DeepSeek Harness',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'dcr-client' } })
+    expect(resolution).toEqual({ kind: 'client', client: { clientId: 'dcr-client', tokenEndpointAuthMethod: 'none' } })
     const body = JSON.parse(fetcher.mock.calls[0]![1]?.body as string) as Record<string, unknown>
     expect(body).not.toHaveProperty('scope')
   })
@@ -275,7 +305,7 @@ describe('resolveOAuthClient', () => {
       clientName: 'DeepSeek Harness',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'needs-client' })
+    expect(resolution).toEqual({ kind: 'needs-client', tokenEndpointAuthMethod: 'client_secret_basic' })
   })
 
   it('asks the reader for a client id when the server advertises no registration endpoint', async () => {
@@ -286,11 +316,11 @@ describe('resolveOAuthClient', () => {
       clientName: 'DeepSeek Harness',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'needs-client' })
+    expect(resolution).toEqual({ kind: 'needs-client', tokenEndpointAuthMethod: 'client_secret_basic' })
     expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('asks the reader for a client id when no authorization-server metadata was found', async () => {
+  it('reports unsupported when no authorization-server metadata was found', async () => {
     const fetcher = routedFetch({})
     const resolution = await resolveOAuthClient({
       discovery: discoveryOf(undefined),
@@ -298,8 +328,140 @@ describe('resolveOAuthClient', () => {
       clientName: 'DeepSeek Harness',
       fetch: fetcher,
     })
-    expect(resolution).toEqual({ kind: 'needs-client' })
+    expect(resolution).toEqual({ kind: 'unsupported', message: 'The authorization server does not publish OAuth metadata.' })
     expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  const withoutAuthorization: Partial<AuthorizationServerMetadata> = { ...AS_METADATA }
+  delete withoutAuthorization.authorization_endpoint
+  const withoutToken: Partial<AuthorizationServerMetadata> = { ...AS_METADATA }
+  delete withoutToken.token_endpoint
+  it.each([
+    { field: 'authorization_endpoint', metadata: withoutAuthorization },
+    { field: 'token_endpoint', metadata: withoutToken },
+  ] as const)('reports unsupported when $field is missing', async ({ field, metadata }) => {
+    const resolution = await resolveOAuthClient({
+      discovery: discoveryOf(metadata as AuthorizationServerMetadata),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: routedFetch({}),
+    })
+    expect(resolution).toMatchObject({ kind: 'unsupported' })
+    if (resolution.kind === 'unsupported') expect(resolution.message).toContain(field === 'authorization_endpoint' ? 'authorization endpoint' : 'token endpoint')
+  })
+
+  it.each([
+    { supported: ['client_secret_basic', 'client_secret_post', 'none'], expected: 'none' },
+    { supported: ['client_secret_basic', 'client_secret_post'], expected: 'client_secret_post' },
+    { supported: ['client_secret_basic'], expected: 'client_secret_basic' },
+  ] as const)('selects $expected from the advertised DCR methods', async ({ supported, expected }) => {
+    const fetcher = routedFetch({
+      [`${AS_ORIGIN}/register`]: () => json({ client_id: 'dcr-client', client_secret: 'dcr-secret', redirect_uris: [REDIRECT_URI] }),
+    })
+    const resolution = await resolveOAuthClient({
+      discovery: discoveryOf({ ...REGISTERING_METADATA, token_endpoint_auth_methods_supported: [...supported] }),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+    })
+    expect(resolution).toEqual({
+      kind: 'client', client: { clientId: 'dcr-client', clientSecret: 'dcr-secret', tokenEndpointAuthMethod: expected },
+    })
+    const body = JSON.parse(fetcher.mock.calls[0]![1]?.body as string) as Record<string, unknown>
+    expect(body.token_endpoint_auth_method).toBe(expected)
+  })
+
+  it.each([
+    { label: 'empty', supported: [] },
+    { label: 'unsupported-only', supported: ['private_key_jwt'] },
+  ] as const)('rejects an explicit $label token authentication list before registration', async ({ supported }) => {
+    const fetcher = routedFetch({})
+    const discovery = discoveryOf({ ...REGISTERING_METADATA, token_endpoint_auth_methods_supported: [...supported] })
+    await expect(resolveOAuthClient({
+      discovery,
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+    })).resolves.toMatchObject({ kind: 'unsupported' })
+    await expect(resolveOAuthClient({
+      discovery,
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      clientId: 'reader-client',
+      clientSecret: 'reader-secret',
+      fetch: fetcher,
+    })).resolves.toMatchObject({ kind: 'unsupported' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('prefers the registered token authentication method over the requested one', async () => {
+    const fetcher = routedFetch({
+      [`${AS_ORIGIN}/register`]: () => json({
+        client_id: 'dcr-client', client_secret: 'dcr-secret', redirect_uris: [REDIRECT_URI], token_endpoint_auth_method: 'client_secret_basic',
+      }),
+    })
+    const resolution = await resolveOAuthClient({
+      discovery: discoveryOf({ ...REGISTERING_METADATA, token_endpoint_auth_methods_supported: ['client_secret_post'] }),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+    })
+    expect(resolution).toEqual({
+      kind: 'client', client: { clientId: 'dcr-client', clientSecret: 'dcr-secret', tokenEndpointAuthMethod: 'client_secret_basic' },
+    })
+  })
+
+  it('tells manual clients which token authentication the provider advertises', async () => {
+    const resolution = await resolveOAuthClient({
+      discovery: discoveryOf({
+        ...AS_METADATA, token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
+      }),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      clientId: 'reader-client',
+      clientSecret: 'reader-secret',
+      fetch: routedFetch({}),
+    })
+    expect(resolution).toEqual({
+      kind: 'client',
+      client: { clientId: 'reader-client', clientSecret: 'reader-secret', tokenEndpointAuthMethod: 'client_secret_post' },
+    })
+  })
+
+  it.each([400, 401, 403, 404, 405, 422])('treats registration status %i as a definitive refusal', async (status) => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/register`]: () => json({ error: 'refused' }, status) })
+    const resolution = await resolveOAuthClient({
+      discovery: discoveryOf(REGISTERING_METADATA),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+    })
+    expect(resolution).toEqual({ kind: 'needs-client', tokenEndpointAuthMethod: 'client_secret_basic' })
+  })
+
+  it.each([409, 429, 500, 503])('keeps registration status %i retryable', async (status) => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/register`]: () => json({ error: 'retry' }, status) })
+    await expect(resolveOAuthClient({
+      discovery: discoveryOf(REGISTERING_METADATA),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+    })).rejects.toMatchObject({ status })
+  })
+
+  it('propagates caller cancellation during registration instead of asking for a client', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = resolveOAuthClient({
+      discovery: discoveryOf(REGISTERING_METADATA),
+      redirectUri: REDIRECT_URI,
+      clientName: 'DeepSeek Harness',
+      fetch: fetcher,
+      signal: controller.signal,
+    })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('rethrows a registration failure that is not an HTTP refusal', async () => {
@@ -328,6 +490,18 @@ describe('resolveOAuthClient', () => {
 })
 
 describe('beginBrowser', () => {
+  it('refuses to build an authorization URL after caller cancellation', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(beginBrowser({
+      discovery: discoveryOf(AS_METADATA),
+      client: { clientId: 'browser-client' },
+      redirectUri: REDIRECT_URI,
+      state: 'state-1',
+      signal: controller.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('refuses to build an authorization URL without authorization-server metadata', async () => {
     await expect(beginBrowser({
       discovery: discoveryOf(undefined),
@@ -335,6 +509,18 @@ describe('beginBrowser', () => {
       redirectUri: REDIRECT_URI,
       state: 'state-1',
     })).rejects.toThrow('does not publish an authorization endpoint')
+  })
+
+  it.each([
+    { label: 'omitted', methods: undefined },
+    { label: 'plain-only', methods: ['plain'] },
+  ] as const)('refuses browser PKCE when S256 support is $label', async ({ methods }) => {
+    await expect(beginBrowser({
+      discovery: discoveryOf({ ...AS_METADATA, code_challenge_methods_supported: methods === undefined ? undefined : [...methods] }),
+      client: { clientId: 'browser-client' },
+      redirectUri: REDIRECT_URI,
+      state: 'state-1',
+    })).rejects.toThrow('does not support S256 PKCE')
   })
 
   it('builds the PKCE authorization URL and returns the matching verifier', async () => {
@@ -393,6 +579,70 @@ describe('exchangeCode', () => {
       resource: RESOURCE_URL,
       client_secret: 'browser-secret',
     })
+  })
+
+  it('sends percent-encoded HTTP Basic credentials without body client credentials', async () => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/token`]: () => json({ access_token: 'access-basic' }) })
+    await exchangeCode({
+      discovery: discoveryOf(AS_METADATA),
+      client: {
+        clientId: 'client id+&', clientSecret: 's:e/cret?', tokenEndpointAuthMethod: 'client_secret_basic',
+      },
+      code: 'auth-code',
+      codeVerifier: 'verifier-1',
+      redirectUri: REDIRECT_URI,
+      fetch: fetcher,
+    })
+    const request = fetcher.mock.calls[0]![1]
+    const encoded = new URLSearchParams({ id: 'client id+&', secret: 's:e/cret?' })
+    const id = encoded.toString().slice('id='.length).split('&')[0]
+    const secret = encoded.toString().slice(`id=${id}&secret=`.length)
+    expect(headersOf(request).get('authorization')).toBe(`Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`)
+    expect(formOf(request).has('client_id')).toBe(false)
+    expect(formOf(request).has('client_secret')).toBe(false)
+  })
+
+  it('does not send a secret for a public client even when one is present', async () => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/token`]: () => json({ access_token: 'access-public' }) })
+    await exchangeCode({
+      discovery: discoveryOf(AS_METADATA),
+      client: { clientId: 'public-client', clientSecret: 'unused', tokenEndpointAuthMethod: 'none' },
+      code: 'auth-code',
+      codeVerifier: 'verifier-1',
+      redirectUri: REDIRECT_URI,
+      fetch: fetcher,
+    })
+    expect(formOf(fetcher.mock.calls[0]![1]).has('client_secret')).toBe(false)
+  })
+
+  it.each(['client_secret_post', 'client_secret_basic'] as const)('refuses %s without a client secret', async (method) => {
+    const fetcher = routedFetch({})
+    await expect(exchangeCode({
+      discovery: discoveryOf(AS_METADATA),
+      client: { clientId: 'confidential-client', tokenEndpointAuthMethod: method },
+      code: 'auth-code',
+      codeVerifier: 'verifier-1',
+      redirectUri: REDIRECT_URI,
+      fetch: fetcher,
+    })).rejects.toThrow('requires a client secret')
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('propagates caller cancellation during code exchange', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = exchangeCode({
+      discovery: discoveryOf(AS_METADATA),
+      client: { clientId: 'browser-client' },
+      code: 'auth-code',
+      codeVerifier: 'verifier-1',
+      redirectUri: REDIRECT_URI,
+      fetch: fetcher,
+      signal: controller.signal,
+    })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('omits optional credentials and token fields that are absent', async () => {
@@ -498,6 +748,48 @@ describe('refreshAccessToken', () => {
     })
   })
 
+  it('refreshes a confidential client with HTTP Basic authentication', async () => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/token`]: () => json({ access_token: 'access-basic' }) })
+    await refreshAccessToken({
+      tokenEndpoint: `${AS_ORIGIN}/token`,
+      client: { clientId: 'basic-client', clientSecret: 'basic-secret', tokenEndpointAuthMethod: 'client_secret_basic' },
+      refreshToken: 'refresh-1',
+      fetch: fetcher,
+    })
+    const request = fetcher.mock.calls[0]![1]
+    expect(headersOf(request).get('authorization')).toBe(`Basic ${Buffer.from('basic-client:basic-secret').toString('base64')}`)
+    expect(formOf(request).has('client_id')).toBe(false)
+    expect(formOf(request).has('client_secret')).toBe(false)
+  })
+
+  it('keeps legacy confidential clients on post authentication', async () => {
+    const fetcher = routedFetch({ [`${AS_ORIGIN}/token`]: () => json({ access_token: 'access-legacy' }) })
+    await refreshAccessToken({
+      tokenEndpoint: `${AS_ORIGIN}/token`,
+      client: { clientId: 'legacy-client', clientSecret: 'legacy-secret' },
+      refreshToken: 'refresh-1',
+      fetch: fetcher,
+    })
+    expect(Object.fromEntries(formOf(fetcher.mock.calls[0]![1]))).toEqual({
+      grant_type: 'refresh_token', refresh_token: 'refresh-1', client_id: 'legacy-client', client_secret: 'legacy-secret',
+    })
+  })
+
+  it('propagates caller cancellation during refresh', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = refreshAccessToken({
+      tokenEndpoint: `${AS_ORIGIN}/token`,
+      client: { clientId: 'browser-client' },
+      refreshToken: 'refresh-1',
+      fetch: fetcher,
+      signal: controller.signal,
+    })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('surfaces an invalid_grant refusal so the caller can drop the grant', async () => {
     const fetcher = routedFetch({ [`${AS_ORIGIN}/token`]: () => json({ error: 'invalid_grant' }, 400) })
     const failure: unknown = await refreshAccessToken({
@@ -527,6 +819,15 @@ describe('isInvalidGrant', () => {
 })
 
 describe('beginDevice', () => {
+  it('propagates caller cancellation while requesting a device code', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = beginDevice({ clientId: 'gh-client', fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('begins the device flow against the configured endpoints', async () => {
     const fetcher = routedFetch({
       [GITHUB_CODE_URL]: () => json({
@@ -588,6 +889,15 @@ describe('beginDevice', () => {
 })
 
 describe('pollDevice', () => {
+  it('propagates caller cancellation while polling', async () => {
+    const controller = new AbortController()
+    const fetcher = abortableFetch()
+    const pending = pollDevice({ clientId: 'gh-client', deviceCode: 'device-1', fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('reports a pending authorization and posts the RFC 8628 grant', async () => {
     const fetcher = routedFetch({ [GITHUB_TOKEN_URL]: () => json({ error: 'authorization_pending' }) })
     const result = await pollDevice({ clientId: 'gh-client', deviceCode: 'device-1', fetch: fetcher })

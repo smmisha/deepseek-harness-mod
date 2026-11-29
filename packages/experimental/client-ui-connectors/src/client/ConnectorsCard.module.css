@@ -37,6 +37,13 @@
 .tileActions { display: inline-flex; align-items: center; gap: 6px; }
 .userCode { font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 16px; letter-spacing: 0.08em; color: var(--dsw-alias-label-primary); }
 .keyPrompt { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
+.copyField { display: flex; align-items: center; gap: 8px; }
+.copyField input { flex: 1; min-width: 0; }
+.link { color: var(--dsw-alias-link); font-weight: 500; text-decoration: none; }
+.link:focus-visible { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .link:hover { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+}
 
 .formTitle { margin: 0; font-size: 14px; color: var(--dsw-alias-label-primary); }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dsw-alias-label-primary); }

@@ -1,9 +1,11 @@
 /** Connector catalog panel: search, category chips, recommendations, and connect actions. */
+import { useState } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { McpOAuthStart } from '@deepseek-ai/dsh-mcp-oauth/types'
 import { CATALOG_CATEGORIES, type CatalogCategoryId } from './catalog.ts'
 import type {
-  CatalogKeyState, CatalogState, CatalogTile, ConnectorsCardInjected, OAuthPrompt,
+  CatalogKeyState, CatalogState, CatalogTile, ConnectorsCardInjected, OAuthErrorState, OAuthPrompt,
 } from './connectors-card-controller.ts'
 import { NS } from './locales.ts'
 import { statusLabel } from './status.ts'
@@ -14,7 +16,7 @@ export type CatalogActions = Pick<
   ConnectorsCardInjected,
   | 'setCatalogQuery' | 'setCatalogFilter' | 'expandCatalog' | 'connect' | 'requestKey'
   | 'editCatalogKey' | 'cancelCatalogKey' | 'saveCatalogKey' | 'custom'
-  | 'startOAuth' | 'editOAuthClientId' | 'cancelOAuth' | 'disconnectOAuth'
+  | 'startOAuth' | 'editOAuthClientId' | 'editOAuthClientSecret' | 'cancelOAuth' | 'disconnectOAuth'
 >
 
 /** Props of the catalog panel. */
@@ -38,24 +40,49 @@ function categoryKey(category: CatalogCategoryId): 'categoryDev' | 'categoryDocs
   }
 }
 
-/** One catalog tile: neutral initial, name, description, and its connect state. */
+/** Whether a token endpoint method requires a reader-supplied client secret. */
+function confidentialAuth(method: string | undefined): boolean {
+  return method === 'client_secret_post' || method === 'client_secret_basic'
+}
+
+/** Format a device-code expiry in the active document locale, or the runtime locale when unset. */
+function deviceExpiry(expiresAt: number): string {
+  return new Date(expiresAt).toLocaleString(document.documentElement.lang || undefined)
+}
+
+/** Localized explanation for one failed OAuth attempt. */
+function oauthErrorMessage(error: OAuthErrorState, t: CatalogPanelProps['t']): string {
+  switch (error.kind) {
+    case 'rejected': return t('oauthRejected')
+    case 'temporary': return t('oauthTemporaryFailed')
+    case 'expired': return t('oauthExpired')
+    case 'cancel-failed': return t('oauthCancelFailed')
+  }
+}
+
+/** One catalog tile: neutral initial, name, description, and its configured or healthy state. */
 function CatalogTileView({ tile, catalog, t, actions }: {
   tile: CatalogTile
   catalog: CatalogState
   t: CatalogPanelProps['t']
   actions: CatalogActions
 }) {
+  const setupRequired = !tile.connected && tile.setupUrl !== undefined
   return <li className={css.tile} data-catalog-tile={tile.id}>
     <span className={css.avatar} aria-hidden="true">{tile.name.slice(0, 1).toUpperCase()}</span>
     <div className={css.tileBody}>
       <span className={css.tileName}>{tile.name}</span>
       <span className={css.tileAbout}>{tile.about}</span>
-      {tile.connected && <span className={css.tileState}>{t('connectedLabel')} {statusLabel(tile.status, t)}</span>}
+      {tile.configured && !tile.connected && <span className={css.tileState}>{statusLabel(tile.status, t)}</span>}
+      {setupRequired && <a className={`${css.tileHint} ${css.link}`}
+        href={tile.setupUrl} target="_blank" rel="noreferrer">{t('oauthSetupRequired')}</a>}
     </div>
-    {tile.connected
+    {tile.configured
       ? <span className={css.tileActions}>
-        <Tag tone="neutral">{t('connectedLabel')}</Tag>
-        {tile.auth === 'oauth' && <Button size="sm" onClick={() => { void actions.disconnectOAuth(tile.id) }}>
+        <Tag tone={tile.connected ? 'success' : 'neutral'}>
+          {tile.connected ? t('connectedLabel') : t('configuredLabel')}
+        </Tag>
+        {tile.auth === 'oauth' && tile.oauthManaged && <Button size="sm" onClick={() => { void actions.disconnectOAuth(tile.id) }}>
           {t('oauthDisconnect')}
         </Button>}
       </span>
@@ -72,50 +99,159 @@ function CatalogTileView({ tile, catalog, t, actions }: {
   </li>
 }
 
-/** Open the authorization page in the tab the click's gesture allowed; a blocked popup falls back to the inline link. */
-async function beginOAuth(id: string, actions: CatalogActions): Promise<void> {
-  /* v8 ignore next -- jsdom always has a window; the fallback keeps SSR imports safe. */
-  const popup = typeof window === 'undefined' ? null : window.open('about:blank', '_blank')
-  const url = await actions.startOAuth(id)
-  if (url === undefined || popup === null) {
-    popup?.close()
-    return
-  }
-  popup.location.href = url
+/** Whether the Desktop shell marks the current document. */
+function desktopCarrier(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
 }
 
-/** One OAuth attempt's prompt: progress, device code, a client-id request, or a failure. */
+/** Whether one URL is safe to hand to the Desktop external-link policy. */
+function httpUrl(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+/** Open the gesture-owned placeholder tab, retaining null when the browser blocks it. */
+function placeholderWindow(): Window | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.open('about:blank', '_blank')
+  } catch {
+    return null
+  }
+}
+
+/** Navigate the placeholder, or ask the Desktop carrier to open the result directly. */
+function openOAuthUrl(popup: Window | null, url: string): void {
+  if (popup !== null) {
+    try {
+      popup.location.href = url
+      return
+    } catch {
+      // A closed or cross-origin placeholder falls through to the carrier fallback.
+    }
+  }
+  if (!desktopCarrier() || !httpUrl(url) || typeof window === 'undefined') return
+  try {
+    window.open(url, '_blank')
+  } catch {
+    // The prompt keeps a manual link when the carrier also refuses the URL.
+  }
+}
+
+/** Start one attempt in its gesture-owned tab and open browser or device results automatically. */
+async function beginOAuth(
+  id: string,
+  actions: CatalogActions,
+  clientId?: string,
+  clientSecret?: string,
+): Promise<void> {
+  const popup = placeholderWindow()
+  try {
+    const start: McpOAuthStart | undefined = clientId === undefined
+      ? clientSecret === undefined
+        ? await actions.startOAuth(id)
+        : await actions.startOAuth(id, undefined, clientSecret)
+      : clientSecret === undefined
+        ? await actions.startOAuth(id, clientId)
+        : await actions.startOAuth(id, clientId, clientSecret)
+    if (start?.kind === 'browser') openOAuthUrl(popup, start.url)
+    else if (start?.kind === 'device') openOAuthUrl(popup, start.verificationUri)
+    else popup?.close()
+  } catch {
+    popup?.close()
+  }
+}
+
+/** Callback URI field with a localized copy outcome. */
+function CallbackUri({ uri, t }: { uri: string; t: CatalogPanelProps['t'] }) {
+  const [copied, setCopied] = useState<'copied' | 'failed'>()
+  const copy = async (): Promise<void> => {
+    if (typeof navigator === 'undefined') {
+      setCopied('failed')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(uri)
+      setCopied('copied')
+    } catch {
+      setCopied('failed')
+    }
+  }
+  return <div className={css.field}>
+    <label htmlFor="connectors-oauth-callback">{t('oauthCallbackLabel')}</label>
+    <div className={css.copyField}>
+      <input id="connectors-oauth-callback" value={uri} readOnly />
+      <Button size="sm" onClick={() => { void copy() }}>{t('oauthCopyCallback')}</Button>
+    </div>
+    {copied === 'copied' && <span className={css.hint} role="status">{t('oauthCallbackCopied')}</span>}
+    {copied === 'failed' && <span className={css.error} role="alert">{t('oauthCopyFailed')}</span>}
+  </div>
+}
+
+/** One OAuth attempt's prompt: progress, device code, manual setup, cancellation, or a failure. */
 function OAuthPromptView({ prompt, t, actions }: {
   prompt: OAuthPrompt
   t: CatalogPanelProps['t']
   actions: CatalogActions
 }) {
+  const confidential = confidentialAuth(prompt.tokenEndpointAuthMethod)
   return <div className={css.keyPrompt} data-catalog-oauth={prompt.id} data-oauth-phase={prompt.phase}>
     <span className={css.tileName}>{t('oauthTitle', { name: prompt.name })}</span>
     {prompt.phase === 'starting' && <span className={css.hint}>{t('oauthStarting')}</span>}
+    {prompt.phase === 'cancelling' && <span className={css.hint} role="status">{t('oauthCancelling')}</span>}
     {prompt.phase === 'browser' && <>
       <span className={css.hint}>{t('oauthWaiting')}</span>
-      <a className={css.hint} href={prompt.url} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
+      <a className={`${css.hint} ${css.link}`} href={prompt.url} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
     </>}
     {prompt.phase === 'device' && <>
       <span className={css.hint}>{t('oauthDeviceTitle')}</span>
       <span className={css.userCode}>{t('oauthUserCode', { code: prompt.userCode })}</span>
-      <a className={css.hint} href={prompt.verificationUri} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
+      <span className={css.hint}>{t('oauthDeviceExpires', { time: deviceExpiry(prompt.expiresAt) })}</span>
+      <a className={`${css.hint} ${css.link}`} href={prompt.verificationUri} target="_blank" rel="noreferrer">{t('oauthOpenPage')}</a>
     </>}
     {prompt.phase === 'needs-client' && <>
       <span className={css.hint}>{t('oauthClientHint')}</span>
+      {prompt.setupUrl !== undefined && <a className={`${css.hint} ${css.link}`} href={prompt.setupUrl}
+        target="_blank" rel="noreferrer">{t('oauthSetupLink')}</a>}
+      {prompt.redirectUri !== undefined && <CallbackUri uri={prompt.redirectUri} t={t} />}
       <div className={css.field}>
         <label htmlFor="connectors-oauth-client">{t('oauthClientLabel')}</label>
-        <input id="connectors-oauth-client" value={prompt.clientId}
+        <input id="connectors-oauth-client" value={prompt.clientId} disabled={prompt.saving}
           onChange={(event) => { actions.editOAuthClientId(event.target.value) }} />
       </div>
-      <Button size="sm" disabled={prompt.clientId.trim() === '' || prompt.saving}
-        onClick={() => { void actions.startOAuth(prompt.id, prompt.clientId.trim()) }}>{t('oauthContinue')}</Button>
+      {confidential && <div className={css.field}>
+        <label htmlFor="connectors-oauth-secret">{t('oauthClientSecretLabel')}</label>
+        <input id="connectors-oauth-secret" type="password" value={prompt.clientSecret} disabled={prompt.saving}
+          autoComplete="new-password" onChange={(event) => { actions.editOAuthClientSecret(event.target.value) }} />
+        <span className={css.hint}>{t('oauthClientSecretHint')}</span>
+      </div>}
+      <Button size="sm"
+        disabled={prompt.saving || prompt.clientId.trim() === '' || (confidential && prompt.clientSecret.trim() === '')}
+        onClick={() => {
+          void beginOAuth(
+            prompt.id, actions, prompt.clientId.trim(),
+            confidential ? prompt.clientSecret.trim() : undefined,
+          )
+        }}>{t('oauthContinue')}</Button>
     </>}
-    {prompt.phase === 'error' && <p className={css.error} role="alert">{prompt.error}</p>}
-    {prompt.phase !== 'starting' && <div className={css.actions}>
-      <Button size="sm" onClick={() => { actions.cancelOAuth() }}>{t('cancel')}</Button>
-    </div>}
+    {prompt.phase === 'unsupported' && <>
+      <p className={css.error} role="alert">{t('oauthUnsupported')}</p>
+      <p className={css.hint}>{prompt.message}</p>
+    </>}
+    {prompt.phase === 'error' && <>
+      <p className={css.error} role="alert">{oauthErrorMessage(prompt.error, t)}</p>
+      {prompt.error.message !== undefined && prompt.error.message !== '' && <p className={css.hint}>{prompt.error.message}</p>}
+    </>}
+    <div className={css.actions}>
+      {prompt.phase !== 'cancelling' && <Button size="sm" onClick={() => { void actions.cancelOAuth() }}>
+        {t('cancel')}
+      </Button>}
+      {prompt.phase === 'cancelling' && <Button size="sm" disabled>{t('cancel')}</Button>}
+    </div>
   </div>
 }
 
@@ -133,7 +269,7 @@ function KeyPrompt({ prompt, t, actions }: {
         aria-invalid={prompt.invalid || prompt.failed || undefined}
         onChange={(event) => { actions.editCatalogKey(event.target.value) }} />
       <span className={css.hint}>{t('keyHint')}</span>
-      {prompt.helpUrl !== undefined && <a className={css.hint} href={prompt.helpUrl} target="_blank" rel="noreferrer">{t('keyHelp')}</a>}
+      {prompt.helpUrl !== undefined && <a className={`${css.hint} ${css.link}`} href={prompt.helpUrl} target="_blank" rel="noreferrer">{t('keyHelp')}</a>}
     </div>
     {prompt.invalid && <p className={css.error} role="alert">{t('keyInvalid')}</p>}
     {prompt.failed && <p className={css.error} role="alert">{t('keyFailed')}</p>}
