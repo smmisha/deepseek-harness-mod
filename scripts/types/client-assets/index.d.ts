@@ -1,6 +1,7 @@
 /**
- * Package images under `src/client/assets/`: the client build preset replaces
- * each import with the asset's document-relative, content-revisioned URL.
+ * Package images under `src/client/assets/` or `src/client/contract/assets/`:
+ * the client build preset replaces each import with the asset's
+ * document-relative, content-revisioned URL.
  * The module names mirror the supported extensions of the client-modules
  * asset format.
  */
