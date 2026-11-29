@@ -90,7 +90,7 @@ export interface PreviewSkill {
   readonly name: string
   /** Parsed description, when the `SKILL.md` declares one. */
   readonly description?: string
-  /** The `SKILL.md` text exactly as it would be written, provenance included. */
+  /** The `SKILL.md` text exactly as it would be written, install record included. */
   readonly document: string
   /** Files the install would write, the `SKILL.md` included. */
   readonly files: readonly InstallFileView[]

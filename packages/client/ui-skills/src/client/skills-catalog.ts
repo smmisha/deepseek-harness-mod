@@ -42,7 +42,12 @@ export type SkillState = 'enabled' | 'disabled' | 'overridden' | 'error'
 /** State filter value: one row state, or every state. */
 export type SkillStateFilter = SkillState | 'any'
 
-/** State of one skill, given whether its source is switched on. */
+/**
+ * State of one skill, given whether its source is switched on.
+ * @param skill - one discovered skill row.
+ * @param sourceEnabled - whether the source that discovered the skill is switched on.
+ * @returns the row state the list and the detail panel show.
+ */
 export function skillState(skill: LocalSkillView, sourceEnabled: boolean): SkillState {
   if (skill.status === 'invalid') return 'error'
   // A switched-off source hides every skill in it, so the row reports the reason it cannot apply.
@@ -58,7 +63,11 @@ export const SKILL_STATE_KEYS: Readonly<Record<SkillState, SkillsLocaleKey>> = {
   error: 'stateError',
 }
 
-/** State dot one row state draws. */
+/**
+ * State dot one row state draws.
+ * @param state - the row state.
+ * @returns the dot state the row renders beside its label.
+ */
 export function skillStateDot(state: SkillState): 'done' | 'idle' | 'warning' | 'error' {
   switch (state) {
     case 'enabled': return 'done'
@@ -68,12 +77,22 @@ export function skillStateDot(state: SkillState): 'done' | 'idle' | 'warning' | 
   }
 }
 
-/** Identity of one skill inside its source, from the name or path that addresses it. */
+/**
+ * Identity of one skill inside its source, from the name or path that addresses it.
+ * @param sourceId - source the skill belongs to.
+ * @param address - skill name, or the path of a row without a parsed name.
+ * @returns the identity string the tab keys a skill by.
+ */
 export function skillIdentity(sourceId: string, address: string): string {
   return `${sourceId}\u0000${address}`
 }
 
-/** Identity of one skill inside its source: the selection and busy key. */
+/**
+ * Identity of one skill inside its source: the selection and busy key.
+ * @param sourceId - source the skill belongs to.
+ * @param skill - one discovered skill row.
+ * @returns the identity of that row inside its source.
+ */
 export function skillKey(sourceId: string, skill: LocalSkillView): string {
   return skillIdentity(sourceId, skill.name ?? skill.path)
 }

@@ -102,7 +102,7 @@ Folders the reader adds from the Skills tab are `folder:<dir>` sources that rank
 | `description` | The parsed description with every whitespace run collapsed to one space, so a YAML block scalar renders as one paragraph. Catalog entries keep the author's original whitespace. |
 | `language` | `metadata.language` when it is a language tag; the tab sets `lang` from it and `dir="auto"` on author text always. |
 | `files` | Up to 100 files, three folder levels deep: the path relative to the skill folder, its byte size, and whether it is a script (a `scripts` or `bin` folder, or an interpreter or executable extension). Listing reads metadata only; nothing is opened or run. |
-| `provenance` | `metadata.repository` and, when present, `metadata.commit` and an ISO-8601 `metadata.installedAt`. Absent for a skill no installer recorded. |
+| `installRecord` | `metadata.repository` and, when present, `metadata.commit` and an ISO-8601 `metadata.installedAt`. Absent for a skill no installer recorded. |
 | `category` | Category identity the configured rules give the skill; absent when no rule claims it. A declared word no rule claims becomes `declared:<word>`, so two distinct words stay two categories. |
 | `categoryTitle` | Reader-facing name of `category`: the claiming rule's `title`, or the declared word. The Skills tab translates the built-in ids and shows this otherwise. |
 
@@ -182,7 +182,7 @@ These limits define when the provider is a poor fit or needs special operational
 - **I/O failures omit the whole root** — one unreadable skill also hides its readable siblings for that observation. Other roots remain available, so a lower-priority same-name skill can supply the description and loaded body. Discovery retries on each lookup and restores normal priority when the root recovers.
 - **Missing-root observation polls one path segment** — roots absent at startup use `fs.watchFile` at `watchPollIntervalMs` until Chokidar can attach, trading bounded detection latency for reliable creation detection across IDE, Git, and shell workflows.
 - **No body revision protocol** — a loaded body is ordinary retained tool history; later file edits affect later calls but neither rewrite old results nor announce that the body changed.
-- **Provenance is installer-written** — a row reports `repository`, `commit`, and `installedAt` only when an installer wrote them into the skill's frontmatter `metadata`; this package installs nothing, so a skill copied by hand carries no provenance.
+- **The install record is installer-written** — a row reports `repository`, `commit`, and `installedAt` only when an installer wrote them into the skill's frontmatter `metadata`; this package installs nothing, so a skill copied by hand carries no install record.
 - **The file list is a bounded snapshot** — a bundle deeper than three folders or larger than 100 files is truncated, and the row does not say so.
 - **A category is derived, never stored** — the row reports what the configured rules and the current frontmatter say at describe time. A rule change regroups the Skills tab without touching any skill file, and a declared word no rule claims stays its own category for as long as the author keeps it.
 

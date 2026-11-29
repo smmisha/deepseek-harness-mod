@@ -102,7 +102,7 @@ skill 可以是被扫描根目录顶层的目录 bundle `<name>/SKILL.md`，也�
 | `description` | 解析后的描述，所有连续空白折叠为一个空格，因此 YAML 块标量会渲染为一段文字。目录条目保留作者原始空白。 |
 | `language` | 当 `metadata.language` 是语言标签时取其值；技能页据此设置 `lang`，并始终对作者文本设置 `dir="auto"`。 |
 | `files` | 最多 100 个文件、三层目录：相对技能文件夹的路径、字节大小，以及是否为脚本（`scripts` 或 `bin` 目录，或解释器/可执行文件扩展名）。列出时只读取元数据，不打开、不运行任何文件。 |
-| `provenance` | `metadata.repository`，以及存在时的 `metadata.commit` 与 ISO-8601 的 `metadata.installedAt`。没有安装记录时为缺失。 |
+| `installRecord` | `metadata.repository`，以及存在时的 `metadata.commit` 与 ISO-8601 的 `metadata.installedAt`。没有安装记录时为缺失。 |
 | `category` | 已配置规则赋予该 skill 的分类标识；没有规则认领时为缺失。没有规则认领的声明词会成为 `declared:<词>`，因此两个不同的词仍是两个分类。 |
 | `categoryTitle` | `category` 的展示名：认领规则的 `title`，或作者声明的词。技能页会翻译内置 id，其他情况显示该值。 |
 
@@ -182,7 +182,7 @@ watcher 触发的失效可促使上述消费方在现有请求历史中追加替
 - **I/O 失败会省略整个根目录**——一个不可读 skill 会使该次观测同时隐藏同根下的可读 skill。其他根仍可用，因此较低优先级的同名 skill 可能提供描述与加载的正文。每次查询都会重试发现，根目录恢复后重新按正常优先级选择。
 - **缺失根观察每次轮询一个路径段**——启动时不存在的根会使用 `fs.watchFile` 按 `watchPollIntervalMs` 轮询，直至 Chokidar 可以附加；这以有界检测延迟换取跨 IDE、Git 与 shell 工作流的可靠创建检测。
 - **无正文修订协议**——已加载正文是普通的已保留工具历史；后续文件编辑会影响后续调用，但既不会改写旧结果，也不会通知正文已变化。
-- **来源信息由安装器写入**——只有在安装器把 `repository`、`commit` 与 `installedAt` 写入技能 frontmatter 的 `metadata` 时才会报告；本包不安装任何内容，因此手工复制的技能没有来源信息。
+- **安装记录由安装器写入**——只有在安装器把 `repository`、`commit` 与 `installedAt` 写入技能 frontmatter 的 `metadata` 时才会报告；本包不安装任何内容，因此手工复制的技能没有安装记录。
 - **文件列表是有界快照**——超过三层目录或 100 个文件的 bundle 会被截断，且该行不会说明。
 - **分类是推导出来的，从不存储**——该行报告的是描述时已配置规则与当前 frontmatter 的结果。规则变化会在不触碰任何 skill 文件的情况下重新分组技能页；没有规则认领的声明词在作者保留它期间始终是独立分类。
 

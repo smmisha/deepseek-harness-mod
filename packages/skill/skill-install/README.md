@@ -18,6 +18,7 @@ The Skills tab's installer. A reader pastes `owner/repo`, a GitHub URL, or an `n
 - [Further Exploration](#further-exploration)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
 
 -----
 
@@ -54,9 +55,9 @@ Every deployment-varying choice is configuration:
 
 A catalog whose `kind` is `github` accepts the reader's repository text; `recommended` lists a fixed repository; `link` is opened in the browser and never fetched. This release holds no client for the skills.sh, SkillsMP, or skills-hub.ai APIs, so those rows ship as link-only entries and are listed under Known Limitations.
 
-### Licences and provenance
+### Licences and install records
 
-A skill keeps the licence its own repository or archive carries. Installing copies every file of the skill folder, including a `LICENSE.txt` beside the `SKILL.md` when the source has one, and writes the origin into the installed frontmatter:
+A skill keeps the licence its own repository or archive carries. Installing copies every file of the skill folder, including a `LICENSE.txt` beside the `SKILL.md` when the source has one, and writes the install record into the installed frontmatter:
 
 ```yaml
 metadata:
@@ -108,8 +109,18 @@ None for preview, install, and removal. A catalog that gains or loses an install
 <a id="known-limitations-and-deferred-work"></a>
 
 - **No API client for skills.sh, SkillsMP, or skills-hub.ai.** The audit allows them (skills.sh only as a link plus repository paste), but this release ships them as `kind: 'link'` catalog rows: the tab opens the site in the browser and the Host never fetches it. A future release adds search clients behind the same typed Config row.
-- **Unlicensed folders are copied as they are.** The installer records provenance and copies a folder's `LICENSE.txt` when one exists; it cannot add a licence a repository does not carry.
+- **Unlicensed folders are copied as they are.** The installer writes the install record and copies a folder's `LICENSE.txt` when one exists; it cannot add a licence a repository does not carry.
 - **Unauthenticated GitHub only.** The installer resolves a repository's default-branch head and a tree, and reads files from `raw.githubusercontent.com`; it sends no token, so GitHub's 60-requests-per-hour limit applies per address and a rate-limited answer is reported with a "wait an hour" action.
 - **Preview resolution is repeated.** Confirming a repository preview re-resolves the folder list, because the preview cache holds the planned files rather than a second listing.
 - **A replacement does not preserve a previous skill's switches beyond its name.** Replacing `pdf` keeps the `pdf` switch entry, so a skill that was on stays on after a replacement.
 - **One name, one folder.** A skill whose frontmatter name is not kebab-case is installed under the slug derived from it, so the installed name can differ from the declared one.
+
+### Dev Note
+
+<a id="dev-note"></a>
+
+<details>
+<summary>Maintainer details — click to expand</summary>
+
+The write methods are `installSkill` and `removeSkill` because the Client gateway refuses the bare `install` and `remove` wire names: both collide with members every namespace service already owns. `remove()` deletes only a folder whose frontmatter carries an install record; any other skill under the skills folder stays untouched. Previews live only in the Host process, bounded by `maxPreviews` and `previewTtlMs`, so a restart discards unconfirmed work.
+</details>

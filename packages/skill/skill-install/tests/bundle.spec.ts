@@ -1,7 +1,7 @@
-/** Bundle selection, skill names, and the provenance the installer writes. */
+/** Bundle selection, skill names, and the install record the installer writes. */
 import { describe, expect, it } from 'vitest'
 import {
-  declaredDescription, installName, isScriptFile, selectBundles, withProvenance, type BundleFile,
+  declaredDescription, installName, isScriptFile, selectBundles, withInstallRecord, type BundleFile,
 } from '../src/bundle.ts'
 
 /** Encode one bundle file. */
@@ -111,9 +111,9 @@ describe('declaredDescription', () => {
   })
 })
 
-describe('withProvenance', () => {
+describe('withInstallRecord', () => {
   it('records the origin, commit, and install instant', () => {
-    const written = withProvenance(document('pdf'), {
+    const written = withInstallRecord(document('pdf'), {
       origin: 'https://github.com/anthropics/skills',
       commit: 'abc123',
       installedAt: '2026-11-17T10:00:00.000Z',
@@ -126,7 +126,7 @@ describe('withProvenance', () => {
   })
 
   it('keeps other frontmatter keys and existing metadata', () => {
-    const written = withProvenance(document('pdf', 'license: Apache-2.0\nmetadata:\n  language: de\n'), {
+    const written = withInstallRecord(document('pdf', 'license: Apache-2.0\nmetadata:\n  language: de\n'), {
       origin: 'some.zip',
       installedAt: '2026-11-17T10:00:00.000Z',
     })
@@ -137,7 +137,7 @@ describe('withProvenance', () => {
   })
 
   it('replaces metadata that is not an object', () => {
-    const written = withProvenance('---\nname: a\nmetadata: text\n---\nbody\n', {
+    const written = withInstallRecord('---\nname: a\nmetadata: text\n---\nbody\n', {
       origin: 'some.zip',
       installedAt: '2026-11-17T10:00:00.000Z',
     })
@@ -145,7 +145,7 @@ describe('withProvenance', () => {
   })
 
   it('refuses a document with no frontmatter', () => {
-    expect(() => withProvenance('# no frontmatter\n', { origin: 'x', installedAt: 'now' }))
+    expect(() => withInstallRecord('# no frontmatter\n', { origin: 'x', installedAt: 'now' }))
       .toThrow(expect.objectContaining({ code: 'SKILL_INSTALL_INVALID_SKILL' }))
   })
 })

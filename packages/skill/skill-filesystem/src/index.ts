@@ -18,11 +18,11 @@ import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type { SkillCategory, SkillVisibility } from '@deepseek-ai/dsh-skill-sources'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  AddSkillFolderResult, LocalSkillFileView, LocalSkillProvenance, LocalSkillView, LocalSourceOptions, LocalSourceView,
+  AddSkillFolderResult, LocalSkillFileView, LocalSkillInstallRecord, LocalSkillView, LocalSourceOptions, LocalSourceView,
 } from './types.ts'
 import { folderPathProblem } from './folder-path.ts'
 export type {
-  AddSkillFolderResult, LocalSkillFileView, LocalSkillProvenance, LocalSkillView, LocalSourceOptions, LocalSourceView,
+  AddSkillFolderResult, LocalSkillFileView, LocalSkillInstallRecord, LocalSkillView, LocalSourceOptions, LocalSourceView,
 } from './types.ts'
 import chokidar from 'chokidar'
 import z from '@deepseek-ai/schemastery'
@@ -406,7 +406,7 @@ interface DiscoveredCandidate {
   /** Category the author declared in the frontmatter, when any field declares one. */
   readonly declaredCategory?: string
   /** Install record the installer wrote into the skill's frontmatter metadata. */
-  readonly provenance?: LocalSkillProvenance
+  readonly installRecord?: LocalSkillInstallRecord
   /** Files in the skill's folder; absent when the folder could not be listed. */
   readonly files?: readonly LocalSkillFileView[]
 }
@@ -519,9 +519,9 @@ function languageOf(metadata: Readonly<Record<string, unknown>> | undefined): st
  * `repository`, and optionally `commit` and `installedAt`. Installation is not
  * implemented here, so a skill installed any other way carries none.
  * @param metadata - parsed `metadata` object, when the skill declares one.
- * @returns the provenance, or undefined for a skill with no record.
+ * @returns the install record, or undefined for a skill with no record.
  */
-function provenanceOf(metadata: Readonly<Record<string, unknown>> | undefined): LocalSkillProvenance | undefined {
+function installRecordOf(metadata: Readonly<Record<string, unknown>> | undefined): LocalSkillInstallRecord | undefined {
   const url = metadataValue(metadata, 'repository')
   if (url === undefined) return undefined
   const commit = metadataValue(metadata, 'commit')
@@ -868,7 +868,7 @@ export class FileSystemSkillProvider implements SkillProvider {
         const rows = await Promise.all(discovered.map(async (candidate): Promise<DiscoveredCandidate> => {
           const path = candidatePath(candidate)
           const language = languageOf(candidate.metadata)
-          const provenance = provenanceOf(candidate.metadata)
+          const installRecord = installRecordOf(candidate.metadata)
           const files = await listSkillFiles(candidate.listing, path, this.ctx, root.trustedHost === true)
           return {
             name: candidate.name,
@@ -877,7 +877,7 @@ export class FileSystemSkillProvider implements SkillProvider {
             description: candidate.description,
             ...(language === undefined ? {} : { language }),
             ...(candidate.declaredCategory === undefined ? {} : { declaredCategory: candidate.declaredCategory }),
-            ...(provenance === undefined ? {} : { provenance }),
+            ...(installRecord === undefined ? {} : { installRecord }),
             ...(files === undefined ? {} : { files }),
           }
         }))
@@ -950,7 +950,7 @@ export class FileSystemSkillProvider implements SkillProvider {
           description: normalizeDescription(candidate.description),
           ...(candidate.language === undefined ? {} : { language: candidate.language }),
           ...(candidate.files === undefined ? {} : { files: candidate.files }),
-          ...(candidate.provenance === undefined ? {} : { provenance: candidate.provenance }),
+          ...(candidate.installRecord === undefined ? {} : { installRecord: candidate.installRecord }),
           ...(category === undefined ? {} : { category: category.id, categoryTitle: category.title }),
           status: gate.skillEnabled(root.source, candidate.name) ? 'available' as const : 'disabled' as const,
           ...(winner === undefined ? {} : { shadowedBy: winner }),

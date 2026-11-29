@@ -249,7 +249,8 @@ function record(value: unknown): JsonRecord | undefined {
  */
 function jsonValue(response: { readonly bytes: Uint8Array }, target: string): unknown {
   try {
-    return JSON.parse(new TextDecoder().decode(response.bytes)) as unknown
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(response.bytes))
+    return parsed
   } catch (error) {
     throw new SkillInstallError(`GitHub returned a body that is not JSON for ${target}`, 'SKILL_INSTALL_NETWORK', target, { cause: error })
   }

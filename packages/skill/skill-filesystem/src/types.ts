@@ -54,8 +54,8 @@ export interface LocalSkillFileView {
   readonly isScript: boolean
 }
 
-/** Where an installed skill came from, as recorded by the installer that copied it. */
-export interface LocalSkillProvenance {
+/** The install record an installer wrote into the skill's frontmatter `metadata`. */
+export interface LocalSkillInstallRecord {
   /** Repository the skill was copied from, rendered verbatim. */
   readonly url: string
   /** Commit the copy was taken from, when the installation pinned one. */
@@ -78,8 +78,8 @@ export interface LocalSkillView {
   readonly language?: string
   /** Files in the skill's folder; absent when the folder could not be listed. */
   readonly files?: readonly LocalSkillFileView[]
-  /** Install provenance; absent unless an installer recorded where the skill came from. */
-  readonly provenance?: LocalSkillProvenance
+  /** Install record; absent unless an installer recorded where the skill came from. */
+  readonly installRecord?: LocalSkillInstallRecord
   /**
    * Category identity the skill belongs to: the configured rule the author's
    * declared category or the skill name matches. Absent when no rule matches.

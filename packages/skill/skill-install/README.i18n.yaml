@@ -10,16 +10,16 @@
   zh: e6c2c84fdce7cdc6
 /deepseek-ai-dsh-skill-install/summary:
   en: e44bddd65c09448f
-  zh: a4a06bc149fb9b81
+  zh: 06e94f5279dbfe6c
 /deepseek-ai-dsh-skill-install/table-of-contents:
-  en: 2820c9a805d92a8e
-  zh: 272fd8bcf162809f
+  en: 4d5ec89f7a524c33
+  zh: 4570413394541e32
 /deepseek-ai-dsh-skill-install/use-this-package:
   en: 4b9f85ebeaaebcf6
   zh: da39fa88aa2b426d
-/deepseek-ai-dsh-skill-install/use-this-package/licences-and-provenance:
-  en: 6faa4253abcbcaf7
-  zh: 8479895ddb9531a5
+/deepseek-ai-dsh-skill-install/use-this-package/licences-and-install-records:
+  en: d9693bbbfc8b8e93
+  zh: abcf29f1fb88a9c9
 /deepseek-ai-dsh-skill-install/understand-the-implementation:
   en: 42562074e0376f0a
   zh: 83dd193cabe6ddd1
@@ -42,5 +42,8 @@
   en: d7e98beb9fcc6bce
   zh: e574053f167f2d32
 /deepseek-ai-dsh-skill-install/known-limitations-and-deferred-work:
-  en: d8b6b3bad7d06e98
-  zh: b2641be25d1bf4f9
+  en: 0c6c12ae1bf89903
+  zh: 33d6b545a957a7ad
+/deepseek-ai-dsh-skill-install/known-limitations-and-deferred-work/dev-note:
+  en: 4e830cc66abf0daf
+  zh: 8be21ca06808a80d

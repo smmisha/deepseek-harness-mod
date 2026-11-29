@@ -96,7 +96,7 @@ Appending the replacement catalog keeps the earlier prefix; the changed entries 
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Three catalogs are link-only.** skills.sh, SkillsMP, and skills-hub.ai open in the browser because this release ships no client for their APIs; only a pasted `owner/repo` and the recommended repository are read by the Host.
-- **Provenance comes from the installer.** The repository, commit, and install date render only when a skill was installed through this tab or another installer that records them in the skill's frontmatter metadata.
+- **The install record is installer-written.** The repository, commit, and install date render only when a skill was installed through this tab or another installer that wrote them into the skill's frontmatter metadata.
 - **The description toggle has a fixed budget.** Rows expand from two lines to three; a longer description is read in the detail panel. The control is offered whenever a description exists rather than measured per row.
 - **A skill body is never read by this tab.** Descriptions come from frontmatter, and a body-only edit does not change the row.
 - **The write is unconditional (no revision fence).** Two simultaneous toggles overwrite each other; a source write disables the switches below it while it is in flight.

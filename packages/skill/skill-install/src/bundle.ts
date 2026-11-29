@@ -1,5 +1,5 @@
 /**
- * Turn imported files into skill bundles, and write the install provenance into
+ * Turn imported files into skill bundles, and write the install record into
  * the `SKILL.md` the skill will be read from.
  *
  * Frontmatter is parsed as YAML because a skill declares its name and
@@ -36,7 +36,7 @@ export interface SkillBundle {
 }
 
 /** What the installer records about one skill it writes. */
-export interface InstallProvenance {
+export interface InstallRecord {
   /** Repository or archive the skill came from, rendered verbatim in the detail panel. */
   readonly origin: string
   /** Commit the files were read from, when the source pins one. */
@@ -146,13 +146,13 @@ export function declaredDescription(document: string): string | undefined {
 /**
  * Write the install record into one instruction file.
  * @param document - instruction file text as imported.
- * @param provenance - origin, commit, and install instant.
+ * @param record - origin, commit, and install instant.
  * @returns the text to write, with `metadata.repository`, `metadata.commit`, and
  *   `metadata.installedAt` set and every other frontmatter entry preserved.
  * @throws {SkillInstallError} `SKILL_INSTALL_INVALID_SKILL` when the file carries
  *   no readable YAML frontmatter, so an unreadable skill is never installed.
  */
-export function withProvenance(document: string, provenance: InstallProvenance): string {
+export function withInstallRecord(document: string, record: InstallRecord): string {
   const parsed = parseDocument(document)
   const metadata = typeof parsed.data.metadata === 'object' && parsed.data.metadata !== null
     ? { ...parsed.data.metadata as Readonly<Record<string, unknown>> }
@@ -161,9 +161,9 @@ export function withProvenance(document: string, provenance: InstallProvenance):
     ...parsed.data,
     metadata: {
       ...metadata,
-      repository: provenance.origin,
-      ...provenance.commit === undefined ? {} : { commit: provenance.commit },
-      installedAt: provenance.installedAt,
+      repository: record.origin,
+      ...record.commit === undefined ? {} : { commit: record.commit },
+      installedAt: record.installedAt,
     },
   }
   const text = stringifyYaml(merged).trimEnd()
@@ -194,7 +194,7 @@ function parseDocument(text: string): SkillDocument {
   const frontmatter = group(match, 1)
   let data: unknown
   try {
-    data = parseYaml(frontmatter) as unknown
+    data = parseYaml(frontmatter)
   } catch (error) {
     throw new SkillInstallError('the SKILL.md frontmatter is not valid YAML', 'SKILL_INSTALL_INVALID_SKILL', undefined, { cause: error })
   }
