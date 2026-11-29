@@ -577,31 +577,8 @@ export class ReactLoopAgent implements Agent {
       } catch (error: unknown) {
         if (!started) throw error
         try {
-          if (signal.aborted) {
-            const content = live.interruptedBlocks()
-            if (content.length > 0) {
-              live.settle('assistant/message', () => this.session.append('assistant/message', {
-                turn,
-                step,
-                message: createAssistantMessage({
-                  content,
-                  source: {
-                    provider: request.provider,
-                    model: request.model,
-                    ...live.replayState === undefined ? {} : { replayState: live.replayState },
-                  },
-                }),
-                interrupted: true,
-                ...live.usage === undefined ? {} : { usage: live.usage },
-                stream: live.stream,
-              }, { surfaceOp: 'append' }).seq)
-            } else {
-              live.settle(
-                'assistant/attempt',
-                () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-              )
-            }
-          } else {
+          if (signal.aborted) this.settleUnfinishedAssistant(turn, step, live, request)
+          else {
             live.settle(
               'assistant/attempt',
               () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
@@ -620,29 +597,7 @@ export class ReactLoopAgent implements Agent {
         if (reasoningLimit !== undefined) {
           // The ceiling ended the call: keep the safe visible prefix as an
           // interrupted message and let the turn report the ceiling it hit.
-          const content = live.interruptedBlocks()
-          if (content.length > 0) {
-            live.settle('assistant/message', () => this.session.append('assistant/message', {
-              turn,
-              step,
-              message: createAssistantMessage({
-                content,
-                source: {
-                  provider: request.provider,
-                  model: request.model,
-                  ...live.replayState === undefined ? {} : { replayState: live.replayState },
-                },
-              }),
-              interrupted: true,
-              ...live.usage === undefined ? {} : { usage: live.usage },
-              stream: live.stream,
-            }, { surfaceOp: 'append' }).seq)
-          } else {
-            live.settle(
-              'assistant/attempt',
-              () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-            )
-          }
+          this.settleUnfinishedAssistant(turn, step, live, request)
           return { kind: 'reasoning-limit', limit: reasoningLimit.limit, value: reasoningLimit.value }
         }
         const finish = live.finish
@@ -712,6 +667,42 @@ export class ReactLoopAgent implements Agent {
         if (!live.ended) live.abandon()
         throw error
       }
+    }
+  }
+
+  /**
+   * Persist the visible prefix of a stream attempt that ended without a completed
+   * message, or its bare attempt record when no content was produced.
+   * @param turn - turn the attempt belongs to.
+   * @param step - step inside that turn.
+   * @param live - live stream state holding the settled blocks, usage, and stream id.
+   * @param request - provider and model identity the attempt ran under.
+   */
+  private settleUnfinishedAssistant(
+    turn: number, step: number, live: AssistantStreamAttempt, request: GenerateOptions,
+  ): void {
+    const content = live.interruptedBlocks()
+    if (content.length > 0) {
+      live.settle('assistant/message', () => this.session.append('assistant/message', {
+        turn,
+        step,
+        message: createAssistantMessage({
+          content,
+          source: {
+            provider: request.provider,
+            model: request.model,
+            ...live.replayState === undefined ? {} : { replayState: live.replayState },
+          },
+        }),
+        interrupted: true,
+        ...live.usage === undefined ? {} : { usage: live.usage },
+        stream: live.stream,
+      }, { surfaceOp: 'append' }).seq)
+    } else {
+      live.settle(
+        'assistant/attempt',
+        () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
+      )
     }
   }
 

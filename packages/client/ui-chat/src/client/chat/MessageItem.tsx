@@ -158,18 +158,30 @@ function TurnErrorItem({ node, t }: {
   )
 }
 
-/** Persistent, turn-positioned notice for a turn ended at the output-token cap. */
-function TurnMaxTokensItem({ t }: {
-  t: ChatViewSlotProps['t']
+/** Persistent, turn-positioned notice shell shared by the cap and ceiling notices. */
+function TurnNoticeItem({ title, children }: {
+  title: string
+  children: ReactNode
 }) {
   return (
     <div className={css.turnErrorRow} role="status">
       <StateDot state="warning" className={css.turnErrorDot} />
       <div className={css.turnErrorCopy}>
-        <span className={css.turnNoticeTitle}>{t('message.maxTokens')}</span>
-        <span className={css.turnErrorMessage}>{t('message.maxTokens.hint')}</span>
+        <span className={css.turnNoticeTitle}>{title}</span>
+        {children}
       </div>
     </div>
+  )
+}
+
+/** Persistent, turn-positioned notice for a turn ended at the output-token cap. */
+function TurnMaxTokensItem({ t }: {
+  t: ChatViewSlotProps['t']
+}) {
+  return (
+    <TurnNoticeItem title={t('message.maxTokens')}>
+      <span className={css.turnErrorMessage}>{t('message.maxTokens.hint')}</span>
+    </TurnNoticeItem>
   )
 }
 
@@ -179,18 +191,14 @@ function TurnReasoningLimitItem({ node, t }: {
   t: ChatViewSlotProps['t']
 }) {
   return (
-    <div className={css.turnErrorRow} role="status">
-      <StateDot state="warning" className={css.turnErrorDot} />
-      <div className={css.turnErrorCopy}>
-        <span className={css.turnNoticeTitle}>{t('message.reasoningLimit')}</span>
-        <span className={css.turnErrorMessage}>
-          {node.limit === 'seconds'
-            ? t('message.reasoningLimit.seconds', { value: node.value })
-            : t('message.reasoningLimit.tokens', { value: node.value })}
-        </span>
-        <span className={css.turnErrorMessage}>{t('message.reasoningLimit.advice')}</span>
-      </div>
-    </div>
+    <TurnNoticeItem title={t('message.reasoningLimit')}>
+      <span className={css.turnErrorMessage}>
+        {node.limit === 'seconds'
+          ? t('message.reasoningLimit.seconds', { value: node.value })
+          : t('message.reasoningLimit.tokens', { value: node.value })}
+      </span>
+      <span className={css.turnErrorMessage}>{t('message.reasoningLimit.advice')}</span>
+    </TurnNoticeItem>
   )
 }
 

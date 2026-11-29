@@ -43,6 +43,26 @@ export function isSkillName(name: string): boolean {
   return SKILL_NAME.test(name)
 }
 
+/** Extensions whose files an agent may run instead of reading them as reference material. */
+const SCRIPT_EXTENSIONS = new Set([
+  'sh', 'bash', 'zsh', 'fish', 'ps1', 'psm1', 'bat', 'cmd', 'py', 'rb', 'pl', 'php', 'js', 'mjs', 'cjs', 'ts', 'lua', 'exe',
+  'com', 'jar',
+])
+
+/**
+ * Whether one repository- or bundle-relative path names a script. Both skill
+ * discovery and install previews classify the same paths, so the rule lives with
+ * the skill contract instead of once per provider.
+ * @param path - path relative to the skill's folder, with `/` separators.
+ * @returns true for a `scripts` or `bin` file, or an interpreter/executable extension.
+ */
+export function isScriptPath(path: string): boolean {
+  const segments = path.split('/')
+  if (segments.slice(0, -1).some(segment => segment === 'scripts' || segment === 'bin')) return true
+  const dot = path.lastIndexOf('.')
+  return dot >= 0 && SCRIPT_EXTENSIONS.has(path.slice(dot + 1).toLowerCase())
+}
+
 /** Origin bucket for a skill contribution. The value is prompt-visible metadata, not precedence by itself. */
 export type SkillSource = 'project-dsh' | 'project-agents' | 'runtime' | 'user-dsh' | 'user-agents' | 'custom' | 'bundled' | (string & {})
 

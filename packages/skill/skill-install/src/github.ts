@@ -61,26 +61,11 @@ export interface TreeListing extends ResolvedRepository {
   readonly skills: readonly SkillFolder[]
 }
 
-/** Extensions whose files an agent may run instead of reading them. */
-const SCRIPT_EXTENSIONS = new Set([
-  'sh', 'bash', 'zsh', 'fish', 'ps1', 'psm1', 'bat', 'cmd', 'py', 'rb', 'pl', 'php', 'js', 'mjs', 'cjs', 'ts', 'lua', 'exe',
-  'com', 'jar',
-])
-
 /** GitHub's REST media type for the JSON representation. */
 const GITHUB_ACCEPT = 'application/vnd.github+json'
 
-/**
- * Whether one repository-relative path is a script an agent could run.
- * @param path - path with `/` separators.
- * @returns true for a `scripts` or `bin` file, or an interpreter/executable extension.
- */
-export function isScriptPath(path: string): boolean {
-  const segments = path.split('/')
-  if (segments.slice(0, -1).some(segment => segment === 'scripts' || segment === 'bin')) return true
-  const dot = path.lastIndexOf('.')
-  return dot >= 0 && SCRIPT_EXTENSIONS.has(path.slice(dot + 1).toLowerCase())
-}
+export { isScriptPath } from '@deepseek-ai/dsh-skill'
+import { isScriptPath } from '@deepseek-ai/dsh-skill'
 
 /**
  * Group one repository tree into the folders that hold a `SKILL.md`.
