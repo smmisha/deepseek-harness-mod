@@ -682,6 +682,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Merges provider skill catalogs; tool-skill renders the session-prefix catalog and loads complete skill bodies.',
   },
   {
+    key: 'skillSources',
+    pkg: 'skill-sources',
+    title: 'Skill source switches',
+    mode: 'service',
+    consumers: ['skill-filesystem', 'client-ui-skills'],
+    note: 'Persists the source and per-skill switches plus the reader-added folders, answers one visibility read, and invalidates every mounted provider after a write.',
+  },
+  {
     key: 'agents',
     pkg: 'agent',
     title: 'Agent service',
