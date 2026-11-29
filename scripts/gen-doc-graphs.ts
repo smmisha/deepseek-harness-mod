@@ -1013,6 +1013,29 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'service',
     note: 'Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used.',
   },
+  {
+    key: 'freechatAdmin',
+    pkg: 'freechat',
+    title: 'Free web chat administration Remote',
+    mode: 'service',
+    note: 'Serves the Plugins page card over the authenticated Host connection: the playable routes, one row per thread with generation, turns, update time and live state, and the reset that drops one thread\'s live web conversation; the proxy bearer token never leaves the Host.',
+  },
+  {
+    key: 'freeChatGuestPort',
+    pkg: 'freechat',
+    title: 'Signed-in guest page port',
+    mode: 'seam',
+    implementations: [],
+    consumers: ['freechat'],
+    note: 'The electron-guest transport evaluates every page script through this port; a shell supplies it over its own signed-in chat page, and the Desktop Host IPC channel answers when no shell service is present.',
+  },
+  {
+    key: 'usage',
+    pkg: 'usage',
+    title: 'Usage totals and account balance Remote',
+    mode: 'service',
+    note: 'Serves the Usage page from already-logged Session events: quarter-hour rows with rolling five-hour, weekly and monthly totals, and the DeepSeek account balance; the browser half owns the Settings budgets and the threshold notices.',
+  },
 ]
 
 function generatedHeader(title: string): string[] {
