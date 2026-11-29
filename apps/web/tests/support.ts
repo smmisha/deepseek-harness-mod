@@ -467,9 +467,14 @@ export function conversationContextKey(kind: string, id: string): string {
  * @param locale - current UI language.
  */
 export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<void> {
-  const labels = { en: ['Account menu', 'Settings'], zh: ['账号菜单', '设置'], ja: ['アカウントメニュー', '設定'] } as const
+  const menu = {
+    en: /account menu|more account options/iu,
+    zh: /账号菜单|更多账号选项/u,
+    ja: /アカウントメニュー|その他のアカウント操作/u,
+  } as const
+  const labels = { en: 'Settings', zh: '设置', ja: '設定' } as const
   const trigger = page.getByRole('button', {
-    name: labels[locale][0], exact: true, includeHidden: true,
+    name: menu[locale], includeHidden: true,
   })
   await trigger.waitFor({ state: 'attached' })
   await revealNavigationDrawer(page, locale)
@@ -477,5 +482,5 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
     await page.getByRole('button', { name: { en: 'Open sidebar', zh: '打开侧边栏', ja: 'サイドバーを開く' }[locale], exact: true }).click()
   }
   await trigger.click()
-  await page.getByRole('menuitem', { name: labels[locale][1], exact: true }).click()
+  await page.getByRole('menuitem', { name: labels[locale], exact: true }).click()
 }
