@@ -2776,7 +2776,7 @@ export interface McpManagedServerEntry {
 ## `@deepseek-ai/dsh-mcp-oauth`
 
 - `inject`: `mcpManager` · `credentials`
-- `source`: [`packages/experimental/mcp-oauth/src/index.ts:48`](../packages/experimental/mcp-oauth/src/index.ts)
+- `source`: [`packages/experimental/mcp-oauth/src/index.ts:57`](../packages/experimental/mcp-oauth/src/index.ts)
 
 ```ts config-catalog
 /** Live plugin configuration. */
