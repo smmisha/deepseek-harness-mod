@@ -9,22 +9,15 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The harness already records every billed model call in the Session logs, but nothing sums them. This package does, and adds a Usage section to Settings.
-
-It shows three things:
-
-1. **Balance.** The DeepSeek account balance from the official `GET /user/balance` endpoint, read with the same credential the DeepSeek route uses. Other providers publish no balance API, so they show usage only.
-2. **Budgets.** An optional token budget per provider for the last five hours, seven days, and thirty days. Budgets only warn: a bar turns yellow at 80% and red at 100%, and a notice appears once per crossed threshold. Requests are never blocked.
-3. **Statistics.** Tokens per local day and model for the last 7 or 30 days, split into uncached input, cache hits, cache writes, and output, with call counts and totals.
-
-Every number is an estimate taken from the logs, not the provider bill.
+The Session logs record every billed model call, but nothing sums them. This package adds a Usage section to Settings. **Balance** reads the DeepSeek account balance from the official `GET /user/balance` endpoint with the route's own credential; other providers show usage only. **Budget** caps are optional per-provider limits for the last five hours, seven days, and thirty days; bars warn at 80% and 100%, and requests are never blocked. **Statistics** show tokens per local day and model for 7 or 30 days, with call counts and totals. Every number is an estimate from the logs, not the bill.
 
 ## Table of Contents
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
-- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
 
 ## Use this package
@@ -56,17 +49,33 @@ The Host half has three parts:
 
 The browser half in `src/client/` registers a `settings.section` and a `shell.overlay` notice. `UsageController` sums quarter-hour rows into local days in the viewer's time zone, writes budgets through the settings form, and re-reads usage every five minutes while the app is open, so a crossed threshold is noticed without the section open.
 
+## Further Exploration
+
+- [`@deepseek-ai/dsh-session-query`](../../session-query/session-query/README.md) — the Session log reads the ledger is built on.
+- [`@deepseek-ai/dsh-llm-deepseek`](../../llm/llm-deepseek/README.md) — the credential the balance read shares.
+
+## Model Experience
+
+### Usage totals and budget warnings
+
+#### What the model sees
+
+Nothing directly: the package folds already-logged Session events for the Usage page and reads `GET /user/balance` for the account card, and it registers no prompt section, tool schema, or tool result.
+
+#### Token effect
+
+No direct token contribution. `view(since)` and `balance()` serve browser callers only, and a crossed budget produces a `shell.overlay` notice that never enters a request.
+
+#### KV Cache effect
+
+No change: the package never rewrites messages or the system contract, so a request prefix stays reusable.
+
 ## Known Limitations and Deferred Work
 
 - **Estimates, not bills.** Tokens come from the usage the provider streamed back; an attempt that reported no usage is not counted. Budgets count all four buckets, cache hits included, although providers price them differently.
 - **Balance is DeepSeek-only.** Other providers have no public balance endpoint.
 - **Budgets warn only.** Blocking requests over a budget would need a hook in the request pipeline; it is out of scope.
 - **Not in the shipped composition.** Default-product isolation keeps experimental packages out of `packages/bundle/web-app`; a profile adds the row itself.
-
-## Further Exploration
-
-- [`@deepseek-ai/dsh-session-query`](../../session-query/session-query/README.md) — the Session log reads the ledger is built on.
-- [`@deepseek-ai/dsh-llm-deepseek`](../../llm/llm-deepseek/README.md) — the credential the balance read shares.
 
 <a id="dev-note"></a>
 ### Dev Note

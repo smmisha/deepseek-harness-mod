@@ -23,13 +23,13 @@ export interface GuestSelectors {
   readonly newChatButton: string
 }
 
+/** Default budget for one web-chat answer; long enough for reasoning, short enough to fail visibly. */
+export const DEFAULT_ANSWER_TIMEOUT_MS = 180_000
+
 /**
  * Defaults for the chat site. They are configuration, not compile-time
  * knowledge: a renamed control is fixed by changing the mounted config.
  */
-/** Default budget for one web-chat answer; long enough for reasoning, short enough to fail visibly. */
-export const DEFAULT_ANSWER_TIMEOUT_MS = 180_000
-
 export const DEFAULT_GUEST_SELECTORS: GuestSelectors = {
   composer: 'textarea[name="search"], textarea, [contenteditable="true"]',
   sendButton: '[role="button"][class*="ds-button--primary"], button[type="submit"], button[aria-label*="Send"]',

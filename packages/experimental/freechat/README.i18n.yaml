@@ -9,11 +9,11 @@
   en: 7fa0f46b98696d30
   zh: 67ffe5b86a5e7304
 /deepseek-ai-dsh-freechat/summary:
-  en: c5fe23f6d9c15f5a
-  zh: 02ca959d3873a6c2
+  en: 8faca2e3a00c0e87
+  zh: 1626930cea20f685
 /deepseek-ai-dsh-freechat/table-of-contents:
-  en: 1134b915224d75b4
-  zh: 5ff5b6014756df39
+  en: 65663b0d5dfa1600
+  zh: dc8dd4f5941b9f74
 /deepseek-ai-dsh-freechat/use-this-package:
   en: 46b6a459820d3df2
   zh: a05bdff0fc0ee9d9
@@ -25,19 +25,40 @@
   zh: 3a4000f2b93a7556
 /deepseek-ai-dsh-freechat/understand-the-implementation:
   en: 9bf63c9291e94536
-  zh: 2a462afa1a0c21e6
-/deepseek-ai-dsh-freechat/model-experience:
-  en: 82f66583c7a28391
-  zh: 808fe4dd8c5fa2ac
-/deepseek-ai-dsh-freechat/model-experience/kv-cache-effect:
-  en: bb787097df38c173
-  zh: 23150357425e9279
-/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work:
-  en: 1dff61f4ef50afa8
-  zh: fb2fd06897dde311
+  zh: 631f22ada3cc8ec1
 /deepseek-ai-dsh-freechat/further-exploration:
-  en: 4253b181ab17e7a5
-  zh: 7a0305623baaaf33
-/deepseek-ai-dsh-freechat/further-exploration/dev-note:
+  en: b5a78d1ca8bc0c0c
+  zh: 5e0ce94b02ed740d
+/deepseek-ai-dsh-freechat/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-freechat/model-experience/tool-protocol-and-catalog:
+  en: c0ac775a81f77fa6
+  zh: c08995d1161e6a34
+/deepseek-ai-dsh-freechat/model-experience/tool-protocol-and-catalog/what-the-model-sees:
+  en: 2fd6cfbbe4762a22
+  zh: db0ec378fe920e86
+/deepseek-ai-dsh-freechat/model-experience/tool-protocol-and-catalog/token-effect:
+  en: 3ad4e7e5baed40cf
+  zh: 67531befafb7e45d
+/deepseek-ai-dsh-freechat/model-experience/tool-protocol-and-catalog/kv-cache-effect:
+  en: 97b462f80959bd4a
+  zh: ed41aa50b0c85bb1
+/deepseek-ai-dsh-freechat/model-experience/rotation-preamble-and-replayed-history:
+  en: f4637ed022ec8e8b
+  zh: 856bfcaa91807196
+/deepseek-ai-dsh-freechat/model-experience/rotation-preamble-and-replayed-history/what-the-model-sees:
+  en: 90d79698d62270c4
+  zh: ba0c36f0982592a7
+/deepseek-ai-dsh-freechat/model-experience/rotation-preamble-and-replayed-history/token-effect:
+  en: dd8a79a9fcca91f9
+  zh: 7871c5665747c3f6
+/deepseek-ai-dsh-freechat/model-experience/rotation-preamble-and-replayed-history/kv-cache-effect:
+  en: 5871349b40b5bf32
+  zh: 0770e4b0feae9c64
+/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work:
+  en: 05dae1c9f109268b
+  zh: 0790c4a52c103ebb
+/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

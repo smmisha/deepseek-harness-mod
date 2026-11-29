@@ -9,22 +9,15 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The free DeepSeek web chat gives a signed-in account one conversation at a time, no API, and no memory the harness can rely on. This package turns that page into a local, OpenAI-compatible model route.
-
-It does four things:
-
-1. **Proxy.** `POST /v1/chat/completions` accepts the OpenAI protocol, including server-sent events, on `127.0.0.1`. Any OpenAI client can target it; the harness reaches it through its own `openai-completions` provider route, so the agent loop, the session log, and the tool pipeline are untouched.
-2. **Memory.** Every committed turn is appended to a JSONL file per thread under the configured storage directory. The web chat holds no history the harness trusts; this package does.
-3. **Rotation.** Before each turn the planner diffs the caller history against what the live web session already received. It sends only the delta; a divergence, a message cap, or a token cap opens a new web conversation and replays a compacted preamble into it.
-4. **Tool bridge.** The free page cannot emit `tool_calls`. The offered OpenAI tool schemas are rendered into the system contract instead, and the model answers with `<tool_call name="…">{…}</tool_call>` blocks, which the stream parser converts back into native `tool_calls` deltas. The harness then executes them through `ctx.tools` — including every tool an MCP server registered.
+Point an OpenAI client, or the harness itself, at a signed-in DeepSeek web account. This package turns one `chat.deepseek.com` page into a local OpenAI-compatible route: `POST /v1/chat/completions` over loopback, thread memory persisted as JSONL, automatic rotation when the caller history diverges or exceeds a message or token budget, and a prompt-level bridge that turns `<tool_call name="…">{…}</tool_call>` text back into native tool calls the harness executes. The harness reaches the route through its own `openai-completions` provider row, so the agent loop, session log, and tool pipeline stay untouched. Automating the web chat can restrict the account.
 
 ## Table of Contents
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
-- [Further Exploration](#further-exploration)
 - [Dev Note](#dev-note)
 
 ## Use this package
@@ -105,15 +98,41 @@ One request travels through five stages:
 
 `connectors/registry.ts` parses the `mcpServers` document, validates every entry, and normalizes both forms into the flat entry the harness MCP manager consumes: `command` selects the stdio transport, `url` selects streamable HTTP.
 
+## Further Exploration
+
+- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.md) — the `openai-completions` provider route that points at this proxy.
+- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.md) — the fleet that consumes the normalized connector entries.
+- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.md) — the desktop guest that already embeds the signed-in chat page.
+
 ## Model Experience
 
-The model sees, in this order: the caller's system contract, the tool protocol and catalog, the rotated-context preamble when a session was replaced, the recent conversation, and `<tool_result>` blocks for calls it made. No UI, transport, or bridge vocabulary reaches a prompt.
+### Tool protocol and catalog
 
-The tool catalog is the only prompt section this package authors unconditionally, and it is empty when the caller offers no tools — a plain chat request stays byte-identical to a request without the bridge.
+#### What the model sees
+
+When the caller offers tools, the composed system contract appends a `<tool_protocol>` block with the exact call form and an `<available_tools>` list that carries each tool's name, a description clamped to 400 characters, and its JSON parameter document clamped to 2,000 characters. A request without tools keeps the contract untouched, so a plain chat request is byte-identical to one sent without the bridge.
+
+#### Token effect
+
+One fixed protocol block plus one declaration per offered tool; the additions grow with the offered catalog and are absent when the caller offers no tools.
 
 #### KV Cache effect
 
-A rotation discards the upstream prefix cache: the replacement conversation starts with a fresh preamble. A reused session sends only the delta, which keeps the upstream cache intact. The package performs no prompt reordering inside a live session, so a cache hit is exactly "the caller history extended the delivered history".
+The catalog is the stable tail of the composed system contract while the offered tool set is unchanged. Adding or removing a tool changes that contract, so the planner treats the caller history as divergent and opens a new web conversation, which discards the upstream prefix cache.
+
+### Rotation preamble and replayed history
+
+#### What the model sees
+
+Replacing a live conversation sends one rebuilt prompt: the reset notice, the system contract inside `<instructions>`, one `- <role>: <first line>` digest line per older message, and the newest `context.replayTail` messages verbatim inside `<recent_conversation>`. A first turn with no committed thread state sends the caller messages unchanged instead. Tool results appear as `<tool_result call_id="…" name="…">` blocks and replayed assistant calls as `<tool_call id="…" name="…">` blocks, and a caller that repeats delivered history receives `Continue from your last message.`
+
+#### Token effect
+
+Replacing a live conversation rebuilds the context as that single message: each digest line keeps the first line of one older message, truncated at 160 characters, and the verbatim tail is bounded by `context.replayTail`. A reused session adds only the new messages and drops assistant echoes the web chat already holds; crossing `context.maxMessages` or `context.maxTokens` replaces the conversation instead, and each message is clamped to `context.maxCharsPerMessage` before accounting.
+
+#### KV Cache effect
+
+A rotation discards the upstream prefix cache because the replacement conversation starts with a fresh preamble. A reused session sends only the delta, so the prefix stays reusable, and the package never reorders a live session's prompt, so a cache hit means the caller history extended the delivered history.
 
 ## Known Limitations and Deferred Work
 
@@ -125,12 +144,6 @@ A rotation discards the upstream prefix cache: the replacement conversation star
 - **Tool arguments are forwarded verbatim.** A malformed JSON body reaches the harness parser as-is instead of being repaired, because repair would change what the model said.
 - **No real-composition test.** Coverage is unit tests plus an in-process proxy test; the Loader-driven `cordis.yml` composition test required for a product-visible plugin is not written.
 - **Connector wiring stops at the document.** Entries are validated and normalized, but writing them into the running MCP manager's settings is deferred to the connector management surface.
-
-## Further Exploration
-
-- [`@deepseek-ai/dsh-llm-pi-ai`](../../llm/llm-pi-ai/README.md) — the `openai-completions` provider route that points at this proxy.
-- [`@deepseek-ai/dsh-mcp-manager`](../../mcp/mcp-manager/README.md) — the fleet that consumes the normalized connector entries.
-- [`@deepseek-ai/dsh-client-ui-work-mode`](../../client/ui-work-mode/README.md) — the desktop guest that already embeds the signed-in chat page.
 
 <a id="dev-note"></a>
 ### Dev Note

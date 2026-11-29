@@ -9,22 +9,15 @@ kind: "package-reference"
 
 ## 概述
 
-Harness 已经在会话日志里记录了每一次计费的模型调用，但没有任何地方汇总它们。本包负责汇总，并在设置中新增“用量”分区。
-
-分区展示三部分内容：
-
-1. **余额。** 通过官方 `GET /user/balance` 接口读取 DeepSeek 账户余额，使用与 DeepSeek 路由相同的凭据。其他服务商没有公开余额接口，因此只显示用量。
-2. **预算。** 可为每个服务商分别设置最近 5 小时、7 天和 30 天的 Token 预算（可选）。预算只做提醒：达到 80% 时进度条变黄，达到 100% 时变红，每越过一个阈值弹出一次提示。请求不会被拦截。
-3. **统计。** 最近 7 天或 30 天内按本地日期和模型统计的 Token，拆分为未缓存输入、缓存命中、缓存写入和输出，并附调用次数与合计。
-
-所有数字都是根据日志估算的，并非服务商账单。
+会话日志已经记录了每一次计费的模型调用，但没有任何地方汇总它们。本包在设置中新增“用量”分区。**余额** 通过官方 `GET /user/balance` 接口读取 DeepSeek 账户余额，使用该路由自身的凭据；其他服务商只显示用量。**预算** 上限是按服务商可选的最近 5 小时、7 天和 30 天额度；达到 80% 和 100% 时进度条提醒，请求从不被拦截。**统计** 显示最近 7 天或 30 天按本地日期和模型统计的 Token，并附调用次数与合计。所有数字都是根据日志估算的，并非账单。
 
 ## 目录
 
 - [使用本包](#use-this-package)
 - [实现说明](#understand-the-implementation)
-- [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [延伸阅读](#further-exploration)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
 <a id="use-this-package"></a>
@@ -58,6 +51,29 @@ Host 部分由三块组成：
 
 `src/client/` 中的浏览器部分注册一个 `settings.section` 和一个 `shell.overlay` 提示。`UsageController` 按查看者所在时区把 15 分钟数据行汇总为本地日期，通过设置表单写入预算，并在应用打开期间每 5 分钟重新读取一次用量，因此即使没有打开该分区，也能发现越过的阈值。
 
+<a id="further-exploration"></a>
+## 延伸阅读
+
+- [`@deepseek-ai/dsh-session-query`](../../session-query/session-query/README.zh.md) — 账本所依赖的会话日志读取。
+- [`@deepseek-ai/dsh-llm-deepseek`](../../llm/llm-deepseek/README.zh.md) — 余额读取共用的凭据。
+
+<a id="model-experience"></a>
+## 模型体验
+
+### 用量统计与预算提醒
+
+#### 模型看到什么
+
+没有直接影响：本包为“用量”页面折叠已记录的会话事件，并为账户卡片读取 `GET /user/balance`；它不注册任何提示部分、工具 schema 或工具结果。
+
+#### Token 影响
+
+没有直接的 token 贡献。`view(since)` 与 `balance()` 只服务浏览器调用方，越过预算只会产生 `shell.overlay` 提示，从不进入请求。
+
+#### KV Cache 影响
+
+无变化：本包从不改写消息或系统约定，因此请求前缀保持可复用。
+
 <a id="known-limitations-and-deferred-work"></a>
 ## 已知限制与后续工作
 
@@ -65,12 +81,6 @@ Host 部分由三块组成：
 - **只有 DeepSeek 有余额。** 其他服务商没有公开的余额接口。
 - **预算只做提醒。** 拦截超出预算的请求需要在请求管线中加钩子，不在本包范围内。
 - **不在默认发行组合中。** 默认产品隔离规则禁止实验包进入 `packages/bundle/web-app`；需要的 profile 自行添加该行。
-
-<a id="further-exploration"></a>
-## 延伸阅读
-
-- [`@deepseek-ai/dsh-session-query`](../../session-query/session-query/README.zh.md) — 账本所依赖的会话日志读取。
-- [`@deepseek-ai/dsh-llm-deepseek`](../../llm/llm-deepseek/README.zh.md) — 余额读取共用的凭据。
 
 <a id="dev-note"></a>
 ### 开发备注

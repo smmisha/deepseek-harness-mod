@@ -80,7 +80,10 @@ export class ModelRegistry {
     this.models = mergeModels(BUILTIN_MODELS, options.overrides ?? [])
   }
 
-  /** Every playable model, overrides applied. */
+  /**
+   * Every playable model, overrides applied.
+   * @returns the playable descriptors in catalog order.
+   */
   list(): readonly ModelDescriptor[] {
     return this.models
   }
