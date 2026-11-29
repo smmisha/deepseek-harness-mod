@@ -19,6 +19,15 @@ const RETURN_HEADERS = ['content-type', 'mcp-session-id', 'mcp-protocol-version'
 /** Methods the gateway accepts. */
 const ACCEPTED_METHODS = new Set(['GET', 'POST', 'DELETE', 'HEAD'])
 
+/** Maximum time listener teardown waits before abandoning its close callback. */
+const LISTENER_CLOSE_TIMEOUT_MS = 1_000
+
+/** One server bind that concurrent listeners share. */
+interface GatewayBinding {
+  readonly server: Server
+  readonly task: Promise<void>
+}
+
 /** Path of one connector's gateway route. */
 const ROUTE_PATTERN = /^\/c\/([A-Za-z0-9_-]{1,32})(\/.*)?$/u
 
@@ -58,12 +67,30 @@ function fail(res: ServerResponse, status: number, error: string): void {
   res.end(JSON.stringify({ error }))
 }
 
+/** Close one server and its active connections within a fixed budget. */
+async function closeServer(server: Server): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      server.closeAllConnections()
+      resolve()
+    }, LISTENER_CLOSE_TIMEOUT_MS)
+    timer.unref()
+    server.close(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+    server.closeAllConnections()
+  })
+}
+
 /** One local gateway serving every signed-in OAuth connector. */
 export class OAuthGateway {
   /** Per-process Bearer value each manager entry sends to the gateway. */
   readonly nonce = randomBytes(24).toString('base64url')
 
   private server: Server | undefined
+  private binding: GatewayBinding | undefined
+  private closing: Promise<void> | undefined
   private boundPort = 0
 
   /**
@@ -100,31 +127,62 @@ export class OAuthGateway {
    */
   forget(_id: string): void {}
 
-  /** Start listening on 127.0.0.1; idempotent. */
-  async listen(): Promise<void> {
-    if (this.server !== undefined) return
+  /**
+   * Start listening on 127.0.0.1. Concurrent calls share one bind, and a failed
+   * bind leaves the gateway unbound so a later call can retry.
+   * @returns the shared bind task, or a settled task when already listening or closing.
+   */
+  listen(): Promise<void> {
+    if (this.closing !== undefined) return this.closing.then(() => this.listen())
+    if (this.server !== undefined) return Promise.resolve()
+    if (this.binding !== undefined) return this.binding.task
     const server = createServer((req, res) => { void this.handle(req, res) })
     server.on('error', (error) => { this.options.log?.(`mcp-oauth gateway listener failed: ${error.name}`) })
-    this.server = server
-    await new Promise<void>((resolve, reject) => {
+    const task = this.bind(server).then(() => {
+      if (this.closing !== undefined) return
+      const address = server.address()
+      /* v8 ignore next -- a TCP listen settles with an AddressInfo object. */
+      if (typeof address !== 'object' || address === null) throw new Error('The gateway listener did not report its bound port')
+      this.boundPort = address.port
+      this.server = server
+    }).finally(() => {
+      if (this.binding?.task === task) this.binding = undefined
+    })
+    this.binding = { server, task }
+    return task
+  }
+
+  /** Bind one new server and remove the one-shot listeners after either outcome. */
+  private bind(server: Server): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
       const onError = (error: Error): void => { server.off('listening', onListening); reject(error) }
       const onListening = (): void => { server.off('error', onError); resolve() }
       server.once('error', onError)
       server.once('listening', onListening)
       server.listen(this.options.port, '127.0.0.1')
     })
-    const address = server.address()
-    /* v8 ignore next -- a TCP listen settles with an AddressInfo object. */
-    this.boundPort = typeof address === 'object' && address !== null ? address.port : this.options.port
   }
 
-  /** Stop the server and wait for open connections to close; idempotent. */
-  async close(): Promise<void> {
-    const server = this.server
+  /**
+   * Stop the server and wait within a fixed budget for active connections to
+   * close. Concurrent calls share one close, and a later `listen()` may rebind.
+   * @returns the shared close task, or a settled task when already closed.
+   */
+  close(): Promise<void> {
+    if (this.closing !== undefined) return this.closing
+    const server = this.server ?? this.binding?.server
+    if (server === undefined) return Promise.resolve()
     this.server = undefined
     this.boundPort = 0
-    if (server === undefined) return
-    await new Promise<void>((resolve) => { server.close(() => { resolve() }) })
+    const closing = (async (): Promise<void> => {
+      if (this.binding !== undefined) await this.binding.task.catch(() => undefined)
+      await closeServer(server)
+    })()
+    this.closing = closing
+    void closing.then(() => {
+      if (this.closing === closing) this.closing = undefined
+    })
+    return closing
   }
 
   /** Authenticate one request and dispatch it to its connector. */

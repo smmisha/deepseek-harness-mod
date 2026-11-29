@@ -6,11 +6,12 @@ import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
-import type { TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
+import type { TypertRemoteContribution, TypertRemoteNamespaceMap } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-mcp-oauth/remote'
 import { ConnectorsCard } from './ConnectorsCard.tsx'
+import { oauthController } from './oauth-controller.ts'
 import {
-  ConnectorsCardController, type ConnectorsHost, type ConnectorsOAuth, type ConnectorsSettings,
+  ConnectorsCardController, type ConnectorsHost, type ConnectorsSettings,
 } from './connectors-card-controller.ts'
 import { de, en, es, fr, ja, NS, pt, ru, zh } from './locales.ts'
 
@@ -42,15 +43,15 @@ export async function mountConnectors(ctx: Context, oauthRemote: TypertRemoteCon
       restart: name => manager.restart(name),
       probe: (name, signal) => manager.probe(name, signal),
     }
-    const oauth = child.get('remote.mcpOAuth') as ConnectorsOAuth | undefined
+    const oauth = child.get('remote.mcpOAuth') as TypertRemoteNamespaceMap['mcpOAuth'] | undefined
     const controller = new ConnectorsCardController({
       scope: child.configForms.get<ConnectorsSettings>(MCP_MANAGER_ROW),
       host,
       credentials: { set: (ref, value) => credentials.set(ref, value) },
-      ...oauth === undefined ? {} : { oauth },
+      ...oauth === undefined ? {} : { oauth: oauthController(oauth) },
       logger: child.logger,
     })
-    child.effect(() => () => { controller.dispose() }, 'connectors: card state')
+    child.effect(() => async () => { await controller.dispose() }, 'connectors: card state')
     child.slots.inject('plugins.bundle.config', () => child.slots.register({
       name: 'plugins.bundle.config', key: BUNDLE, locale: NS, inject: () => controller.inject(),
     }, ConnectorsCard))

@@ -21,8 +21,29 @@ it('ports every connector except the mailbox with its sign-in kind', () => {
   }
   expect(CONNECTOR_CATALOG_BY_ID.get('amap')).toMatchObject({
     auth: 'key',
-    key: { location: 'query', name: 'key', helpUrl: 'https://lbs.amap.com/api/mcp-server/create' },
+    key: { location: 'query', name: 'key', helpUrl: 'https://lbs.amap.com/api/mcp-server/create-project-and-key' },
   })
+})
+
+it('pins canonical endpoints, manual setup pages, and retained catalog entries', () => {
+  expect(CONNECTOR_CATALOG_BY_ID.get('zapier')?.url).toBe('https://mcp.zapier.com/api/v1/connect')
+  expect(CONNECTOR_CATALOG_BY_ID.get('cloudflare')?.url).toBe('https://mcp.cloudflare.com/mcp')
+  expect(CONNECTOR_CATALOG_BY_ID.get('github')).toMatchObject({
+    auth: 'oauth', oauthFlow: 'device', setupUrl: 'https://github.com/settings/developers',
+  })
+  expect(CONNECTOR_CATALOG_BY_ID.get('github')?.headers).toBeUndefined()
+  expect(Object.fromEntries(CONNECTOR_CATALOG.filter(entry => entry.setupUrl !== undefined)
+    .map(entry => [entry.id, entry.setupUrl]))).toEqual({
+    github: 'https://github.com/settings/developers',
+    figma: 'https://www.figma.com/developers/apps',
+    asana: 'https://app.asana.com/0/my-apps',
+    box: 'https://account.box.com/developers/console',
+    hubspot: 'https://app.hubspot.com/developer/console',
+    slack: 'https://api.slack.com/apps',
+  })
+  expect(CONNECTOR_CATALOG_BY_ID.get('context7')).toMatchObject({ auth: 'none' })
+  expect(CONNECTOR_CATALOG_BY_ID.get('huggingface')).toMatchObject({ auth: 'none' })
+  expect(CONNECTOR_CATALOG_BY_ID.get('square')).toMatchObject({ auth: 'oauth', url: 'https://mcp.squareup.com/mcp' })
 })
 
 it('recommends entries that exist and carry the OAuth hint', () => {

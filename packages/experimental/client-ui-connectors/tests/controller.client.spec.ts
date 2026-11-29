@@ -106,7 +106,7 @@ describe('ConnectorsCardController', () => {
       expect(gamma?.status).toMatchObject({ state: 'failed', reason: 'gave-up' })
       expect(JSON.stringify(b.snapshot())).not.toContain('secret-value')
       expect(JSON.stringify(b.snapshot())).not.toContain('secret-header')
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('publishes unavailability and read-only state, then marks a failed stream', async () => {
@@ -119,7 +119,7 @@ describe('ConnectorsCardController', () => {
       b.source.fail(new Error('socket lost'))
       await vi.waitFor(() => { expect(b.snapshot().streamFailed).toBe(true) })
       expect(b.logger.warn).toHaveBeenCalledWith('connectors: server state stream failed: socket lost')
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('marks a stream that ends without an abort as failed and ignores one that ends after disposal', async () => {
@@ -127,34 +127,34 @@ describe('ConnectorsCardController', () => {
     try {
       ended.source.end()
       await vi.waitFor(() => { expect(ended.snapshot().streamFailed).toBe(true) })
-    } finally { ended.controller.dispose() }
+    } finally { await ended.controller.dispose() }
 
     const disposed = fixture()
     try {
-      disposed.controller.dispose()
+      await disposed.controller.dispose()
       disposed.source.end()
       await Promise.resolve()
       expect(disposed.snapshot().streamFailed).toBe(false)
-    } finally { disposed.controller.dispose() }
+    } finally { await disposed.controller.dispose() }
   })
 
   it('ignores a frame and an error that arrive after disposal', async () => {
     const framed = fixture()
     try {
-      framed.controller.dispose()
+      await framed.controller.dispose()
       framed.source.push([view('alpha', connected)])
       await Promise.resolve()
       expect(framed.snapshot().rows).toEqual([])
-    } finally { framed.controller.dispose() }
+    } finally { await framed.controller.dispose() }
 
     const failed = fixture()
     try {
-      failed.controller.dispose()
+      await failed.controller.dispose()
       failed.source.fail(new Error('late'))
       await Promise.resolve()
       expect(failed.snapshot().streamFailed).toBe(false)
       expect(failed.logger.warn).not.toHaveBeenCalled()
-    } finally { failed.controller.dispose() }
+    } finally { await failed.controller.dispose() }
   })
 
   it('records an action failure without a message and leaves the previous stream state alone', async () => {
@@ -163,7 +163,7 @@ describe('ConnectorsCardController', () => {
       b.restart.mockRejectedValueOnce('')
       await b.controller.inject().restart('alpha')
       expect(b.snapshot().error).toEqual({ kind: 'action' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('writes the enabled flag with the read revision and clears a previous error', async () => {
@@ -175,7 +175,7 @@ describe('ConnectorsCardController', () => {
       await b.controller.inject().toggle('alpha', false)
       expect(b.form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['servers', 'alpha', 'enabled'], value: false }], 4)
       expect(b.snapshot().error).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('reports a refused write and a throwing write', async () => {
@@ -187,7 +187,7 @@ describe('ConnectorsCardController', () => {
       b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
       await b.controller.inject().toggle('alpha', true)
       expect(b.snapshot().error).toEqual({ kind: 'write' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('ignores a toggle while the form is unavailable, read-only, or the server is plugin-provided', async () => {
@@ -202,7 +202,7 @@ describe('ConnectorsCardController', () => {
       b.form.publish({ status: 'ready', writable: true, value: undefined, revision: 3 })
       await b.controller.inject().toggle('alpha', true)
       expect(b.form.mutate).not.toHaveBeenCalled()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('shows a restart while it runs, refuses a second one, and reports Host refusals and throws', async () => {
@@ -221,7 +221,7 @@ describe('ConnectorsCardController', () => {
       b.restart.mockRejectedValueOnce(new Error('crashed'))
       await b.controller.inject().restart('alpha')
       expect(b.snapshot().error).toEqual({ kind: 'action', message: 'crashed' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('records probe outcomes, refuses overlapping probes, and reports failures', async () => {
@@ -243,7 +243,7 @@ describe('ConnectorsCardController', () => {
       b.probeCall.mockResolvedValueOnce({ ok: true, value: { ...failure, ok: false } })
       await b.controller.inject().probe('alpha')
       expect(b.snapshot().rows[0]?.probe).toMatchObject({ ok: false, stage: 'connect' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('cancels an in-flight probe on disposal and drops its outcome', async () => {
@@ -251,12 +251,12 @@ describe('ConnectorsCardController', () => {
     const pending = Promise.withResolvers<RemoteResult<McpProbeResult>>()
     b.probeCall.mockImplementationOnce(async () => pending.promise)
     const running = b.controller.inject().probe('alpha')
-    b.controller.dispose()
+    await b.controller.dispose()
     pending.resolve({ ok: true, value: success })
     await running
     expect(b.snapshot().rows[0]?.probe).toBeUndefined()
     expect(b.snapshot().rows[0]?.busy).toBe('probe')
-    b.controller.dispose()
+    await b.controller.dispose()
     expect(b.form.listenerCount()).toBe(0)
   })
 
@@ -264,7 +264,7 @@ describe('ConnectorsCardController', () => {
     const b = fixture({ servers: { alpha: { transport: 'stdio', command: 'npx' } } })
     const pending = Promise.withResolvers<RemoteResult<McpProbeResult>>()
     b.probeCall.mockImplementationOnce(async (_name, signal) => {
-      b.controller.dispose()
+      await b.controller.dispose()
       expect(signal.aborted).toBe(true)
       return pending.promise
     })
@@ -280,12 +280,12 @@ describe('ConnectorsCardController', () => {
       await b.controller.inject().probe('alpha')
       expect(b.snapshot().error).toEqual({ kind: 'action', message: 'down' })
       b.probeCall.mockImplementationOnce(async () => {
-        b.controller.dispose()
+        await b.controller.dispose()
         throw new Error('late')
       })
       await b.controller.inject().probe('alpha')
       expect(b.snapshot().error).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('has a host half that contributes nothing', () => {
@@ -295,7 +295,7 @@ describe('ConnectorsCardController', () => {
 })
 
 describe('ConnectorsCardController add and remove', () => {
-  it('opens an empty draft, edits it, and discards it, but never on a read-only or unloaded form', () => {
+  it('opens an empty draft, edits it, and discards it, but never on a read-only or unloaded form', async () => {
     const b = fixture()
     try {
       const face = b.controller.inject()
@@ -313,7 +313,7 @@ describe('ConnectorsCardController add and remove', () => {
       b.form.publish({ status: 'ready', writable: false, value: {}, revision: 1 })
       face.openAdd()
       expect(b.snapshot().add.open).toBe(false)
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('adds a stdio server with its arguments, environment pairs, and working directory', async () => {
@@ -340,7 +340,7 @@ describe('ConnectorsCardController add and remove', () => {
         },
       }], 4)
       expect(b.snapshot().add).toMatchObject({ open: false, draft: { name: '' } })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('adds a streamable-http server and omits an empty header map', async () => {
@@ -370,7 +370,7 @@ describe('ConnectorsCardController add and remove', () => {
           headers: { Authorization: 'Bearer ${credential:MCP_TOKEN}', 'X-Trace': 'abc:def' },
         },
       }], 4)
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('refuses invalid names, duplicate names, and missing transport fields without writing', async () => {
@@ -405,7 +405,7 @@ describe('ConnectorsCardController add and remove', () => {
       expect(b.form.mutate).not.toHaveBeenCalled()
       face.editDraft('headers', 'X-A: 1')
       expect(b.snapshot().add.invalid).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('reports a refused or throwing write and keeps the draft open', async () => {
@@ -423,7 +423,7 @@ describe('ConnectorsCardController add and remove', () => {
       expect(b.snapshot().error).toEqual({ kind: 'write' })
       expect(b.snapshot().add.open).toBe(true)
       expect(b.snapshot().add.saving).toBe(false)
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('ignores saves while closed, unloaded, read-only, or already saving', async () => {
@@ -454,20 +454,20 @@ describe('ConnectorsCardController add and remove', () => {
       pending.resolve(true)
       await first
       expect(b.snapshot().add.open).toBe(false)
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('marks base entries as inherited and only user-layer entries as deletable', () => {
+  it('marks base entries as inherited and only user-layer entries as deletable', async () => {
     const b = fixture({ servers: { base: { transport: 'stdio', command: 'npx' }, own: { transport: 'stdio', command: 'npx' } } },
       { base: { servers: { base: { transport: 'stdio', command: 'npx' } } }, user: { servers: { own: { transport: 'stdio', command: 'npx' } } } })
     try {
       const rows = b.snapshot().rows
       expect(rows.find(row => row.name === 'base')).toMatchObject({ inherited: true, deletable: false })
       expect(rows.find(row => row.name === 'own')).toMatchObject({ inherited: false, deletable: true })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('treats malformed layer snapshots as empty and skips primitive entries', () => {
+  it('treats malformed layer snapshots as empty and skips primitive entries', async () => {
     const b = fixture({ servers: {} }, { base: null, user: { servers: { own: 42, good: { transport: 'stdio' } } } })
     try {
       expect(b.snapshot().rows).toEqual([])
@@ -483,7 +483,7 @@ describe('ConnectorsCardController add and remove', () => {
         status: 'ready', writable: true, value: { servers: { taken: { transport: 'stdio' } } }, revision: 6,
         base: { servers: null }, user: { servers: { taken: { transport: 'stdio' } } },
       })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('deletes a user-layer server and refuses inherited, registered, and absent entries', async () => {
@@ -501,7 +501,7 @@ describe('ConnectorsCardController add and remove', () => {
       expect(b.form.mutate).not.toHaveBeenCalled()
       await face.remove('own')
       expect(b.form.mutate).toHaveBeenCalledWith([{ op: 'unset', path: ['servers', 'own'] }], 4)
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('reports a refused or throwing delete and ignores a read-only document', async () => {
@@ -524,27 +524,27 @@ describe('ConnectorsCardController add and remove', () => {
       b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
       await face.remove('own')
       expect(b.snapshot().error).toEqual({ kind: 'write' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 })
 
 describe('ConnectorsCardController catalog', () => {
-  it('ranks the recommended entries and previews each category', () => {
+  it('ranks the recommended entries and previews each category', async () => {
     const b = fixture()
     try {
       const catalog = b.snapshot().catalog
       expect(catalog.recommended.map(tile => tile.id)).toEqual(['github', 'notion', 'linear', 'figma', 'slack'])
-      expect(catalog.recommended[0]).toMatchObject({ name: 'GitHub', auth: 'oauth', connected: false })
+      expect(catalog.recommended[0]).toMatchObject({ name: 'GitHub', auth: 'oauth', configured: false, connected: false })
       const dev = catalog.sections.find(section => section.category === 'dev')!
       expect(dev).toMatchObject({ expanded: false, hidden: 3 })
       expect(dev.tiles).toHaveLength(3)
       expect(catalog.sections.map(section => section.category)).toEqual([
         'dev', 'docs', 'work', 'design', 'data', 'commerce', 'search',
       ])
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('filters by search text and by one category', () => {
+  it('filters by search text and by one category', async () => {
     const b = fixture()
     try {
       b.controller.inject().setCatalogQuery('exa')
@@ -561,10 +561,10 @@ describe('ConnectorsCardController catalog', () => {
       b.controller.inject().setCatalogQuery('zzz')
       expect(b.snapshot().catalog).toMatchObject({ recommended: [], sections: [] })
       expect(b.snapshot().catalog.query).toBe('zzz')
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('expands and collapses one category preview', () => {
+  it('expands and collapses one category preview', async () => {
     const b = fixture()
     try {
       b.controller.inject().expandCatalog('data')
@@ -574,7 +574,7 @@ describe('ConnectorsCardController catalog', () => {
       b.controller.inject().expandCatalog('data')
       data = b.snapshot().catalog.sections.find(section => section.category === 'data')!
       expect(data).toMatchObject({ expanded: false, hidden: 1 })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('connects a no-sign-in entry through the settings form and marks it connected', async () => {
@@ -585,12 +585,15 @@ describe('ConnectorsCardController catalog', () => {
         op: 'set', path: ['servers', 'exa'], value: { transport: 'streamable-http', url: 'https://mcp.exa.ai/mcp' },
       }], 4)
       b.form.publish({ status: 'ready', writable: true, revision: 5, value: { servers: { exa: { transport: 'streamable-http', url: 'https://mcp.exa.ai/mcp' } } } })
-      const tile = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(candidate => candidate.id === 'exa')!
-      expect(tile).toMatchObject({ connected: true, auth: 'none' })
+      b.source.push([view('exa', connected)])
+      await vi.waitFor(() => {
+        const tile = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(candidate => candidate.id === 'exa')!
+        expect(tile).toMatchObject({ configured: true, connected: true, auth: 'none' })
+      })
       b.form.mutate.mockClear()
       await b.controller.inject().connect('exa')
       expect(b.form.mutate).not.toHaveBeenCalled()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('refuses unknown, signed-in, and unwritable connections', async () => {
@@ -611,10 +614,10 @@ describe('ConnectorsCardController catalog', () => {
       b.form.mutate.mockRejectedValueOnce(new Error('conflict'))
       await face.connect('exa')
       expect(b.snapshot().error).toEqual({ kind: 'write' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('opens the key prompt only for a writable, unconnected key entry', () => {
+  it('opens the key prompt only for a writable, unconnected key entry', async () => {
     const b = fixture()
     try {
       const face = b.controller.inject()
@@ -630,7 +633,7 @@ describe('ConnectorsCardController catalog', () => {
       b.form.publish({ status: 'ready', writable: true, value: {}, revision: 2 })
       face.requestKey('amap')
       expect(b.snapshot().catalog.key).toMatchObject({
-        id: 'amap', name: 'Amap', value: '', helpUrl: 'https://lbs.amap.com/api/mcp-server/create',
+        id: 'amap', name: 'Amap', value: '', helpUrl: 'https://lbs.amap.com/api/mcp-server/create-project-and-key',
       })
       face.editCatalogKey('abc')
       expect(b.snapshot().catalog.key).toMatchObject({ value: 'abc' })
@@ -640,7 +643,7 @@ describe('ConnectorsCardController catalog', () => {
       b.form.publish({ status: 'ready', writable: true, revision: 3, value: { servers: { amap: { transport: 'streamable-http', url: 'x' } } } })
       face.requestKey('amap')
       expect(b.snapshot().catalog.key).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('refuses an empty key without writing', async () => {
@@ -658,7 +661,7 @@ describe('ConnectorsCardController catalog', () => {
       b.form.publish({ status: 'ready', writable: false, revision: 1 })
       await b.controller.inject().saveCatalogKey()
       expect(b.setCredential).not.toHaveBeenCalled()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('stores the key, then writes the connector with its credential template', async () => {
@@ -675,7 +678,7 @@ describe('ConnectorsCardController catalog', () => {
         value: { transport: 'streamable-http', url: 'https://mcp.amap.com/mcp?key=${credential:CONNECTOR_AMAP_KEY}' },
       }], 4)
       expect(b.snapshot().catalog.key).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('reports a refused or throwing key store without writing a server', async () => {
@@ -693,7 +696,7 @@ describe('ConnectorsCardController catalog', () => {
       face.editCatalogKey('key')
       await face.saveCatalogKey()
       expect(b.snapshot().catalog.key).toMatchObject({ failed: true })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('reports a connector write refusal after the key was stored', async () => {
@@ -711,7 +714,7 @@ describe('ConnectorsCardController catalog', () => {
       face.editCatalogKey('key')
       await face.saveCatalogKey()
       expect(b.snapshot().catalog.key).toMatchObject({ failed: true })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('starts only one key save at a time', async () => {
@@ -728,34 +731,78 @@ describe('ConnectorsCardController catalog', () => {
       expect(b.setCredential).toHaveBeenCalledOnce()
       pending.resolve({ ok: true, value: undefined })
       await first
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('opens the custom form from the catalog and labels a connected stream tile', () => {
+  it('opens the custom form from the catalog and labels a connected stream tile', async () => {
     const b = fixture()
     try {
       b.controller.inject().custom()
       expect(b.snapshot().add.open).toBe(true)
       b.controller.cancelAdd()
       b.source.push([{ name: 'exa', configured: true, status: connected }])
-      return vi.waitFor(() => {
+      await vi.waitFor(() => {
         const tile = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(candidate => candidate.id === 'exa')!
-        expect(tile).toMatchObject({ connected: true, status: connected })
-      }).finally(() => { b.controller.dispose() })
-    } catch (error) {
-      b.controller.dispose()
-      throw error
-    }
+        expect(tile).toMatchObject({ configured: true, connected: true, status: connected })
+      })
+    } finally { await b.controller.dispose() }
+  })
+  it('keeps configured failed and disabled catalog tiles distinct from healthy connections', async () => {
+    const b = fixture({ servers: {
+      github: { transport: 'streamable-http', url: 'https://example.test/mcp', enabled: false },
+      square: { transport: 'streamable-http', url: 'https://example.test/square' },
+    } })
+    try {
+      b.source.push([
+        view('github', { state: 'disabled' }),
+        view('square', { state: 'failed', reason: 'load', lastError: 'refused' }),
+      ])
+      await vi.waitFor(() => { expect(b.snapshot().catalog.recommended[0]?.status?.state).toBe('disabled') })
+      const github = b.snapshot().catalog.recommended.find(tile => tile.id === 'github')!
+      const square = b.snapshot().catalog.sections.flatMap(section => section.tiles).find(tile => tile.id === 'square')!
+      expect(github).toMatchObject({ configured: true, connected: false, status: { state: 'disabled' } })
+      expect(square).toMatchObject({ configured: true, connected: false, status: { state: 'failed' } })
+    } finally { await b.controller.dispose() }
+  })
+
+  it('marks only runtime OAuth registrations as OAuth-managed and retains configured manager state', async () => {
+    const unavailable: McpManagedServerStatus = { state: 'failed', reason: 'load', lastError: 'refused' }
+    const b = fixture({ servers: {
+      github: { transport: 'streamable-http', url: 'https://example.test/github' },
+      notion: { transport: 'streamable-http', url: 'https://example.test/notion' },
+    } })
+    try {
+      b.source.push([
+        view('github', connected),
+        view('notion', unavailable),
+        view('figma', connected),
+        view('exa', connected),
+      ])
+      await vi.waitFor(() => { expect(b.snapshot().catalog.recommended[0]?.connected).toBe(true) })
+      const tiles = b.snapshot().catalog.recommended.concat(b.snapshot().catalog.sections.flatMap(section => section.tiles))
+      const tileOf = (id: string) => tiles.find(tile => tile.id === id)!
+      expect(tileOf('github')).toMatchObject({
+        configured: true, oauthManaged: false, connected: true, status: connected,
+      })
+      expect(tileOf('notion')).toMatchObject({
+        configured: true, oauthManaged: false, connected: false, status: unavailable,
+      })
+      expect(tileOf('figma')).toMatchObject({
+        configured: true, oauthManaged: true, connected: true, status: connected,
+      })
+      expect(tileOf('exa')).toMatchObject({ configured: true, oauthManaged: false, connected: true })
+      expect(tileOf('slack')).toMatchObject({ configured: false, oauthManaged: false, connected: false })
+    } finally { await b.controller.dispose() }
   })
 })
 
 describe('ConnectorsCardController OAuth', () => {
-  it('opens a browser attempt and clears the prompt when the Host reports the connection', async () => {
+  it('preserves the full browser start result and clears the prompt when the Host connects', async () => {
     vi.useFakeTimers()
     const b = fixture()
     try {
       const face = b.controller.inject()
-      await expect(face.startOAuth('github')).resolves.toBe('https://auth.example.test/start')
+      await expect(face.startOAuth('github')).resolves.toEqual({ kind: 'browser', url: 'https://auth.example.test/start' })
       expect(b.oauthSignIn).toHaveBeenCalledWith({
         id: 'github', name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/',
         scopes: ['repo', 'read:org'], device: true,
@@ -769,38 +816,71 @@ describe('ConnectorsCardController OAuth', () => {
       await vi.advanceTimersByTimeAsync(1_000)
       expect(b.snapshot().catalog.oauth).toBeUndefined()
     } finally {
-      b.controller.dispose()
+      await b.controller.dispose()
       vi.useRealTimers()
     }
   })
 
-  it('starts a device attempt, a client-id request, and reports a rejection', async () => {
+  it('preserves device details and manual client metadata through continuation', async () => {
+    vi.useFakeTimers()
     const b = fixture()
     try {
       const face = b.controller.inject()
-      b.oauthSignIn.mockResolvedValueOnce({
+      const device: McpOAuthStart = {
         kind: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
         interval: 5, expiresAt: Date.now() + 60_000,
-      })
-      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      }
+      b.oauthSignIn.mockResolvedValueOnce(device)
+      await expect(face.startOAuth('github')).resolves.toEqual(device)
       expect(b.snapshot().catalog.oauth).toMatchObject({
         id: 'github', phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+        interval: 5, expiresAt: device.kind === 'device' ? device.expiresAt : 0,
+        setupUrl: 'https://github.com/settings/developers',
       })
-      b.oauthSignIn.mockResolvedValueOnce({ kind: 'needs-client' })
-      await face.startOAuth('github')
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'needs-client', clientId: '' })
+      b.oauthSignIn.mockResolvedValueOnce({
+        kind: 'needs-client', redirectUri: 'http://127.0.0.1:1234/callback',
+        tokenEndpointAuthMethod: 'client_secret_post',
+      })
+      await face.startOAuth('notion')
+      expect(b.snapshot().catalog.oauth).toMatchObject({
+        phase: 'needs-client', clientId: '', clientSecret: '',
+        redirectUri: 'http://127.0.0.1:1234/callback', tokenEndpointAuthMethod: 'client_secret_post',
+      })
       face.editOAuthClientId('the-client')
-      expect(b.snapshot().catalog.oauth).toMatchObject({ clientId: 'the-client' })
-      b.oauthSignIn.mockResolvedValueOnce({ kind: 'rejected', message: 'The server said no.' })
-      await face.startOAuth('github', 'the-client')
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'The server said no.' })
+      face.editOAuthClientSecret('the-secret')
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'browser', url: 'https://auth.example.test/resumed' })
+      await expect(face.startOAuth('notion', 'the-client', 'the-secret'))
+        .resolves.toEqual({ kind: 'browser', url: 'https://auth.example.test/resumed' })
+      expect(b.oauthSignIn).toHaveBeenLastCalledWith({
+        id: 'notion', name: 'Notion', url: 'https://mcp.notion.com/mcp',
+        clientId: 'the-client', clientSecret: 'the-secret',
+      })
+      expect(b.snapshot().catalog.oauth).toMatchObject({ clientId: 'the-client', clientSecret: 'the-secret' })
+    } finally {
+      await b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports unsupported, rejected, temporary, and connected Host results without flattening them', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      const unsupported: McpOAuthStart = { kind: 'unsupported', message: 'Authorization metadata is missing.' }
+      b.oauthSignIn.mockResolvedValueOnce(unsupported)
+      await expect(face.startOAuth('github')).resolves.toEqual(unsupported)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'unsupported', message: unsupported.message })
+      const rejected: McpOAuthStart = { kind: 'rejected', message: 'The server said no.' }
+      b.oauthSignIn.mockResolvedValueOnce(rejected)
+      await expect(face.startOAuth('github')).resolves.toEqual(rejected)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'rejected', message: rejected.message } })
       b.oauthSignIn.mockRejectedValueOnce(new Error('carrier lost'))
-      await face.startOAuth('github')
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'carrier lost' })
+      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'temporary', message: 'carrier lost' } })
       b.oauthSignIn.mockResolvedValueOnce({ kind: 'connected' })
-      await face.startOAuth('github')
+      await expect(face.startOAuth('github')).resolves.toEqual({ kind: 'connected' })
       expect(b.snapshot().catalog.oauth).toBeUndefined()
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
   it('starts a browser entry that declares neither scopes nor a device flow', async () => {
@@ -814,31 +894,141 @@ describe('ConnectorsCardController OAuth', () => {
         id: 'notion', name: 'Notion', url: 'https://mcp.notion.com/mcp',
       })
       expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion', phase: 'browser' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
   })
 
-  it('ignores a poll that resolves after its prompt was replaced or closed', async () => {
+  it.each(['browser', 'device', 'needs-client'] as const)(
+    'cancels and awaits a previous %s attempt before starting another connector',
+    async (phase) => {
+      vi.useFakeTimers()
+      const b = fixture()
+      try {
+        const face = b.controller.inject()
+        const first: McpOAuthStart = phase === 'browser'
+          ? { kind: 'browser', url: 'https://auth.example.test/github' }
+          : phase === 'device'
+            ? {
+              kind: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device',
+              interval: 5, expiresAt: Date.now() + 60_000,
+            }
+            : { kind: 'needs-client' }
+        b.oauthSignIn.mockResolvedValueOnce(first)
+        await face.startOAuth('github')
+        expect(vi.getTimerCount()).toBe(phase === 'needs-client' ? 0 : 1)
+
+        const cancellation = Promise.withResolvers<undefined>()
+        const order: string[] = []
+        b.oauthCancel.mockImplementationOnce(async (id) => {
+          order.push(`cancel:${id}`)
+          await cancellation.promise
+        })
+        b.oauthSignIn.mockImplementationOnce(async (request) => {
+          order.push(`signIn:${request.id}`)
+          return { kind: 'browser', url: 'https://auth.example.test/notion' }
+        })
+        const switching = face.startOAuth('notion')
+        expect(order).toEqual(['cancel:github'])
+        expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'github', phase: 'cancelling' })
+        expect(vi.getTimerCount()).toBe(0)
+
+        cancellation.resolve(undefined)
+        await expect(switching).resolves.toEqual({ kind: 'browser', url: 'https://auth.example.test/notion' })
+        expect(order).toEqual(['cancel:github', 'signIn:notion'])
+        expect(b.oauthCancel.mock.invocationCallOrder[0]).toBeLessThan(b.oauthSignIn.mock.invocationCallOrder[1]!)
+        expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion', phase: 'browser' })
+        expect(vi.getTimerCount()).toBe(1)
+      } finally {
+        await b.controller.dispose()
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('keeps a failed switch cancellation visible and does not start the next connector', async () => {
     vi.useFakeTimers()
     const b = fixture()
-    const firstPoll = Promise.withResolvers<McpOAuthStatus>()
     try {
       const face = b.controller.inject()
-      b.oauthStatus.mockImplementationOnce(async () => firstPoll.promise)
       await face.startOAuth('github')
-      await vi.advanceTimersByTimeAsync(1_000)
+      b.oauthCancel.mockRejectedValueOnce(new Error('cancel refused'))
+      b.oauthSignIn.mockClear()
+      await expect(face.startOAuth('notion')).resolves.toBeUndefined()
+      expect(b.oauthCancel).toHaveBeenCalledWith('github')
+      expect(b.oauthSignIn).not.toHaveBeenCalled()
+      expect(b.snapshot().catalog.oauth).toMatchObject({
+        id: 'github', phase: 'error', error: { kind: 'cancel-failed', message: 'cancel refused' },
+      })
+      expect(vi.getTimerCount()).toBe(0)
+
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'browser', url: 'https://auth.example.test/notion' })
+      await expect(face.startOAuth('notion')).resolves.toEqual({ kind: 'browser', url: 'https://auth.example.test/notion' })
+      expect(b.oauthCancel).toHaveBeenLastCalledWith('github')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion', phase: 'browser' })
+    } finally {
+      await b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('rejects late start and status results after cancellation, replacement, or disposal', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      const firstStart = Promise.withResolvers<McpOAuthStart>()
+      b.oauthSignIn.mockImplementationOnce(async () => firstStart.promise)
+      const first = face.startOAuth('github')
+      await face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthSignIn.mockResolvedValueOnce({ kind: 'browser', url: 'https://auth.example.test/notion' })
       await face.startOAuth('notion')
-      firstPoll.resolve({ state: 'pending' })
-      await vi.advanceTimersByTimeAsync(0)
-      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion' })
-      const secondPoll = Promise.withResolvers<McpOAuthStatus>()
-      b.oauthStatus.mockImplementationOnce(async () => secondPoll.promise)
+      firstStart.resolve({ kind: 'browser', url: 'https://auth.example.test/late' })
+      await expect(first).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ id: 'notion', phase: 'browser' })
+
+      const stalePoll = Promise.withResolvers<McpOAuthStatus>()
+      b.oauthStatus.mockImplementationOnce(async () => stalePoll.promise)
       await vi.advanceTimersByTimeAsync(1_000)
-      face.cancelOAuth()
-      secondPoll.resolve({ state: 'connected' })
+      await face.cancelOAuth()
+      stalePoll.resolve({ state: 'connected' })
       await vi.advanceTimersByTimeAsync(0)
       expect(b.snapshot().catalog.oauth).toBeUndefined()
+
+      const disposedStart = Promise.withResolvers<McpOAuthStart>()
+      b.oauthSignIn.mockImplementationOnce(async () => disposedStart.promise)
+      const pending = face.startOAuth('github')
+      await b.controller.dispose()
+      expect(b.oauthCancel).toHaveBeenLastCalledWith('github')
+      disposedStart.resolve({ kind: 'browser', url: 'https://auth.example.test/disposed' })
+      await expect(pending).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
     } finally {
-      b.controller.dispose()
+      await b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('never overlaps status polls and retains the waiting prompt after a temporary failure', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('notion')
+      const firstPoll = Promise.withResolvers<McpOAuthStatus>()
+      b.oauthStatus.mockImplementationOnce(async () => firstPoll.promise)
+      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(b.oauthStatus).toHaveBeenCalledOnce()
+      firstPoll.resolve({ state: 'pending' })
+      await vi.advanceTimersByTimeAsync(0)
+      b.oauthStatus.mockRejectedValueOnce(new Error('carrier lost'))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser', url: 'https://auth.example.test/start' })
+      b.oauthStatus.mockResolvedValueOnce({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally {
+      await b.controller.dispose()
       vi.useRealTimers()
     }
   })
@@ -856,54 +1046,75 @@ describe('ConnectorsCardController OAuth', () => {
       expect(b.oauthSignIn).toHaveBeenCalledOnce()
       pending.resolve({ kind: 'connected' })
       await first
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
     const noOauth = fixture(undefined, {}, false)
     try {
       await expect(noOauth.controller.inject().startOAuth('github')).resolves.toBeUndefined()
       expect(noOauth.snapshot().catalog.oauthAvailable).toBe(false)
-    } finally { noOauth.controller.dispose() }
+    } finally { await noOauth.controller.dispose() }
   })
 
-  it('cancels an attempt and clears its prompt', async () => {
+  it('cancels while starting, awaits the Host, and ignores the late start result', async () => {
+    const b = fixture()
+    const pending = Promise.withResolvers<McpOAuthStart>()
+    b.oauthSignIn.mockImplementationOnce(async () => pending.promise)
+    try {
+      const face = b.controller.inject()
+      const starting = face.startOAuth('github')
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'starting', saving: true })
+      const cancellation = Promise.withResolvers<undefined>()
+      b.oauthCancel.mockImplementationOnce(async () => cancellation.promise)
+      const cancelling = face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'cancelling', saving: false })
+      cancellation.resolve(undefined)
+      await cancelling
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      pending.resolve({ kind: 'browser', url: 'https://auth.example.test/late' })
+      await expect(starting).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally { await b.controller.dispose() }
+  })
+
+  it('keeps a failed cancellation visible and allows retry', async () => {
     const b = fixture()
     try {
       const face = b.controller.inject()
-      face.cancelOAuth()
-      expect(b.oauthCancel).not.toHaveBeenCalled()
       await face.startOAuth('github')
-      face.cancelOAuth()
-      expect(b.oauthCancel).toHaveBeenCalledWith('github')
-      expect(b.snapshot().catalog.oauth).toBeUndefined()
-      b.oauthCancel.mockRejectedValueOnce(new Error('already gone'))
-      await face.startOAuth('github')
-      face.cancelOAuth()
-      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthCancel.mockRejectedValueOnce(new Error('cancel refused'))
+      await face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toMatchObject({
+        phase: 'error', error: { kind: 'cancel-failed', message: 'cancel refused' },
+      })
       expect(b.snapshot().error).toBeUndefined()
-    } finally { b.controller.dispose() }
+      await face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally { await b.controller.dispose() }
   })
 
-  it('reports a polling failure and stops on a prompt change or a failed status read', async () => {
+  it('reports a terminal status error and a local device-code expiry', async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-25T12:00:00Z'))
     const b = fixture()
     try {
       const face = b.controller.inject()
+      await face.startOAuth('notion')
+      b.oauthStatus.mockResolvedValueOnce({ state: 'error', message: 'The browser flow failed.' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({
+        phase: 'error', error: { kind: 'temporary', message: 'The browser flow failed.' },
+      })
+      b.oauthStatus.mockClear()
+      b.oauthSignIn.mockResolvedValueOnce({
+        kind: 'device', userCode: 'EXPIRED', verificationUri: 'https://example.test/device',
+        interval: 1, expiresAt: Date.now() + 2_000,
+      })
       await face.startOAuth('github')
-      b.oauthStatus.mockResolvedValueOnce({ state: 'error', message: 'The browser flow expired.' })
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: 'The browser flow expired.' })
-      await face.startOAuth('github')
-      b.oauthStatus.mockRejectedValueOnce(new Error('carrier lost'))
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
-      b.oauthStatus.mockResolvedValueOnce({ state: 'idle' })
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
-      face.cancelOAuth()
-      b.oauthStatus.mockResolvedValueOnce({ state: 'connected' })
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthStatus.mockResolvedValue({ state: 'pending' })
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'expired' } })
+      expect(b.oauthStatus).toHaveBeenCalledOnce()
     } finally {
-      b.controller.dispose()
+      await b.controller.dispose()
       vi.useRealTimers()
     }
   })
@@ -919,15 +1130,28 @@ describe('ConnectorsCardController OAuth', () => {
       b.oauthSignOut.mockRejectedValueOnce(new Error('the Host refused'))
       await face.disconnectOAuth('github')
       expect(b.snapshot().error).toEqual({ kind: 'action', message: 'the Host refused' })
-    } finally { b.controller.dispose() }
+    } finally { await b.controller.dispose() }
     const noOauth = fixture(undefined, {}, false)
     try {
       await noOauth.controller.inject().disconnectOAuth('github')
-    } finally { noOauth.controller.dispose() }
+    } finally { await noOauth.controller.dispose() }
   })
 
-  it('disposes without an OAuth timer when no attempt is open', () => {
+  it('does not treat a settings-configured OAuth entry as grant-owned', async () => {
+    const b = fixture({ servers: { github: { transport: 'streamable-http', url: 'https://example.test/github' } } })
+    try {
+      b.source.push([view('github', connected)])
+      await vi.waitFor(() => { expect(b.snapshot().catalog.recommended[0]?.connected).toBe(true) })
+      await b.controller.inject().disconnectOAuth('github')
+      expect(b.oauthSignOut).not.toHaveBeenCalled()
+      expect(b.snapshot().catalog.recommended[0]).toMatchObject({
+        configured: true, oauthManaged: false, connected: true, status: connected,
+      })
+    } finally { await b.controller.dispose() }
+  })
+
+  it('disposes without an OAuth timer when no attempt is open', async () => {
     const b = fixture()
-    b.controller.dispose()
+    await b.controller.dispose()
   })
 })

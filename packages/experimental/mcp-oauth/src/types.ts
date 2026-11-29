@@ -15,9 +15,14 @@ export interface McpOAuthSignInRequest {
   readonly scopes?: readonly string[]
   /** Client id the reader supplied for a server that refuses dynamic registration. */
   readonly clientId?: string
+  /** Secret for a confidential reader-supplied client; unused by the device flow. */
+  readonly clientSecret?: string
   /** Whether the server uses the device flow instead of a browser redirect. */
   readonly device?: boolean
 }
+
+/** Token endpoint authentication methods this package can send. */
+export type McpOAuthTokenEndpointAuthMethod = 'none' | 'client_secret_post' | 'client_secret_basic'
 
 /** How one sign-in attempt proceeds. */
 export type McpOAuthStart =
@@ -32,12 +37,20 @@ export type McpOAuthStart =
     /** Epoch milliseconds after which the device code stops being accepted. */
     readonly expiresAt: number
   }
-  | { readonly kind: 'needs-client' }
+  | {
+    readonly kind: 'needs-client'
+    /** Loopback callback URI to register, when the browser flow needs one. */
+    readonly redirectUri?: string
+    /** Authentication the provider requires at its token endpoint, when known. */
+    readonly tokenEndpointAuthMethod?: McpOAuthTokenEndpointAuthMethod
+  }
+  | { readonly kind: 'unsupported'; readonly message: string }
   | { readonly kind: 'rejected'; readonly message: string }
 
 /** Progress of the attempt that last started for one connector. */
 export type McpOAuthStatus =
   | { readonly state: 'idle' }
+  | { readonly state: 'starting' }
   | { readonly state: 'pending' }
   | { readonly state: 'connected' }
   | { readonly state: 'error'; readonly message: string }
@@ -56,8 +69,10 @@ export interface McpOAuthGrant {
   readonly scope?: string | undefined
   /** Client id this grant authenticated with. */
   readonly clientId: string
-  /** Client secret of a confidential dynamic client. */
+  /** Client secret of a confidential dynamic or reader-supplied client. */
   readonly clientSecret?: string | undefined
+  /** Token endpoint authentication; absent grants retain legacy post authentication. */
+  readonly tokenEndpointAuthMethod?: McpOAuthTokenEndpointAuthMethod | undefined
   /** Redirect URI the authorization code was issued to. */
   readonly redirectUri: string
   /** Current access token. */

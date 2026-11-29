@@ -125,6 +125,7 @@ export function ConnectorsCard(props: ConnectorsCardProps) {
     saveCatalogKey: props.saveCatalogKey,
     startOAuth: props.startOAuth,
     editOAuthClientId: props.editOAuthClientId,
+    editOAuthClientSecret: props.editOAuthClientSecret,
     cancelOAuth: props.cancelOAuth,
     disconnectOAuth: props.disconnectOAuth,
     custom: props.custom,

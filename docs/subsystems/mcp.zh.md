@@ -193,15 +193,17 @@ Source: [`packages/mcp/mcp-manager/src/index.ts`](../../packages/mcp/mcp-manager
 
 ### `ctx.mcpOAuth` — `McpOAuthService`
 
-OAuth sign-in for MCP connectors. One instance owns the loopback callback listener of the running attempt, the local token gateway, the manager registrations of signed-in servers, and their durable grants.
+OAuth sign-in for MCP connectors. One instance owns loopback callback listeners, starting and pending attempts, the local token gateway, manager registrations of signed-in servers, and their durable grants.
 
 ```ts cordis-catalog
 /**
  * Start or resume sign-in for one connector. A stored grant whose token is
  * still usable restores the manager entry without a browser; otherwise the
- * attempt either returns the authorization URL, one device-flow prompt, a
- * request for a client id, or a rejection reason.
- * @param request - connector identity and the flow the card selected.
+ * attempt returns an authorization URL, one device-flow prompt, a request for
+ * client credentials, an unsupported-OAuth diagnostic, or a rejection reason.
+ * A newer attempt for the same connector cancels the older one; a cancelled
+ * caller receives a rejection and cannot publish pending state or a grant.
+ * @param request - connector identity, optional client credentials, and selected flow.
  * @returns how this attempt proceeds.
  */
 @Remote async signIn(request: McpOAuthSignInRequest): Promise<McpOAuthStart>
@@ -209,13 +211,22 @@ OAuth sign-in for MCP connectors. One instance owns the loopback callback listen
 /**
  * Report the attempt that last ran for one connector.
  * @param id - connector id.
- * @returns idle, pending, connected, or the last failure.
+ * @returns starting while setup runs, pending during reader approval,
+ *   connected after publication, the last failure, or idle.
  */
 @Remote status(id: string): McpOAuthStatus
 
 /**
- * Stop a pending attempt and withdraw one signed-in connector: remove its
- * manager entry and delete its stored grant.
+ * Cancel starting setup or a pending attempt, abort in-flight token refreshes,
+ * close retained callback listeners, and clear the last failure without deleting a grant.
+ * @param id - connector id.
+ */
+@Remote async cancel(id: string): Promise<void>
+
+/**
+ * Cancel setup or a pending attempt, abort in-flight token refreshes, and
+ * withdraw one signed-in connector: remove its manager entry and delete its
+ * stored grant after all refresh work settles.
  * @param id - connector id.
  */
 @Remote async signOut(id: string): Promise<void>

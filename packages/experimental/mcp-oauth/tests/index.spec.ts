@@ -1,9 +1,11 @@
 /** Host OAuth service: discovery, browser and device sign-in, grants, gateway wiring, and refusal paths. */
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
+import { connect } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
 import type { McpServerRegistration } from '@deepseek-ai/dsh-mcp-manager'
 import { expect, it, vi } from 'vitest'
 import McpOAuthService, { type Config } from '../src/index.ts'
+import { parseGrant } from '../src/grants.ts'
 import type { McpOAuthGrant } from '../src/types.ts'
 import { FakeCredentials } from './fake-credentials.ts'
 
@@ -45,7 +47,7 @@ const MCP_ORIGIN = 'https://mcp.example.test'
 /** The standard discovery, registration, and token answers of one browser flow. */
 function oauthRoutes(overrides: {
   metadata?: Record<string, unknown>
-  token?: () => Promise<Response>
+  token?: (url: string, init?: RequestInit) => Promise<Response>
   prm?: Record<string, unknown>
   register?: () => Promise<Response>
 } = {}): Route[] {
@@ -126,6 +128,11 @@ async function boot(options: { readonly config?: Partial<Config>; readonly route
   }
 }
 
+/** One controlled promise for lifecycle races. */
+function deferred<T>(): PromiseWithResolvers<T> {
+  return Promise.withResolvers<T>()
+}
+
 /** Wait until the status reports one exact state. */
 async function expectState(service: McpOAuthService, id: string, state: string): Promise<void> {
   await vi.waitFor(async () => { expect((service.status(id)).state).toBe(state) })
@@ -182,8 +189,10 @@ it('signs in through the browser flow, stores the grant, and proxies the real to
     expect(url.searchParams.get('state')).not.toBeNull()
     expect(b.service.status('github')).toEqual({ state: 'pending' })
     const redirect = url.searchParams.get('redirect_uri')
+    if (redirect === null) throw new Error('expected a redirect uri')
     await b.realFetch(`${redirect}?code=CODE&state=${url.searchParams.get('state')}`)
     await expectState(b.service, 'github', 'connected')
+    await expect(b.realFetch(redirect)).rejects.toThrow()
     const stored = b.credentials.records.get('mcp-oauth/github')
     expect(stored).toMatchObject({ kind: 'grant', payload: { accessToken: 'access-1', refreshToken: 'refresh-1' } })
     const entry = b.manager.registrations.get('github')!
@@ -196,12 +205,61 @@ it('signs in through the browser flow, stores the grant, and proxies the real to
   } finally { await b.stop() }
 })
 
+it('shares one nonzero gateway bind across concurrent browser completions', async () => {
+  const b = await boot()
+  try {
+    const starts = await Promise.all([
+      b.service.signIn({ id: 'github', name: 'GitHub', url: MCP }),
+      b.service.signIn({ id: 'notion', name: 'Notion', url: MCP }),
+    ])
+    await Promise.all(starts.map(async (start) => {
+      if (start.kind !== 'browser') throw new Error('expected a browser start')
+      const url = new URL(start.url)
+      await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    }))
+    await Promise.all([expectState(b.service, 'github', 'connected'), expectState(b.service, 'notion', 'connected')])
+    const urls = [b.manager.registrations.get('github')!.url, b.manager.registrations.get('notion')!.url]
+    const ports = urls.map(url => new URL(url!).port)
+    expect(ports[0]).not.toBe('0')
+    expect(ports[1]).toBe(ports[0])
+  } finally { await b.stop() }
+})
+
+it('does not register a port-zero gateway after a failed bind and retries later', async () => {
+  const occupied = await upstream()
+  const address = occupied.server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
+  const b = await boot({ config: { gatewayPort: port } })
+  try {
+    const complete = async (): Promise<void> => {
+      const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+      if (start.kind !== 'browser') throw new Error('expected a browser start')
+      const url = new URL(start.url)
+      await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    }
+    await complete()
+    await expectError(b.service, 'github', 'EADDRINUSE')
+    expect(b.manager.registrations.has('github')).toBe(false)
+    expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
+    await new Promise<void>((resolve) => { occupied.server.close(() => { resolve() }) })
+    await complete()
+    await expectState(b.service, 'github', 'connected')
+    expect(new URL(b.manager.registrations.get('github')!.url!).port).not.toBe('0')
+  } finally {
+    await b.stop()
+    await new Promise<void>((resolve) => { occupied.server.close(() => { resolve() }) })
+  }
+})
+
 it('returns needs-client without registration, invalidates a mismatched state, and reports exchange refusals', async () => {
   const withoutRegistration = await boot({
     routes: oauthRoutes({ metadata: { registration_endpoint: undefined } }),
   })
   try {
-    expect(await withoutRegistration.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'needs-client' })
+    const needed = await withoutRegistration.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    expect(needed).toMatchObject({ kind: 'needs-client', tokenEndpointAuthMethod: 'none' })
+    expect(needed.kind).toBe('needs-client')
+    if (needed.kind === 'needs-client') expect(needed.redirectUri).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback$/u)
     expect(withoutRegistration.service.status('github')).toEqual({ state: 'idle' })
   } finally { await withoutRegistration.stop() }
   const mismatched = await boot()
@@ -285,6 +343,63 @@ it('drops an invalidated grant when a refresh is refused', async () => {
   }
 })
 
+it.each(['cancel', 'signOut', 'dispose'] as const)('%s aborts and awaits an in-flight gateway refresh', async (operation) => {
+  const target = await upstream(401)
+  const refreshGate = deferred<Response>()
+  let refreshSignal: AbortSignal | null | undefined
+  const b = await boot({ routes: [route(`${AS}/token`, async (_url, init) => {
+    refreshSignal = init?.signal
+    return await refreshGate.promise
+  })] })
+  let stopped = false
+  try {
+    const stored = { kind: 'grant' as const, payload: grant({ serverUrl: target.url }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    const request = gatewayCall(b.manager.registrations.get('github')!, b.realFetch).catch(() => undefined)
+    await vi.waitFor(() => { expect(refreshSignal).toBeDefined() })
+    const retiring = operation === 'dispose'
+      ? b.stop().then(() => { stopped = true })
+      : b.service[operation]('github')
+    await vi.waitFor(() => { expect(refreshSignal?.aborted).toBe(true) })
+    refreshGate.resolve(json({ access_token: 'late-access', refresh_token: 'late-refresh' }))
+    await retiring
+    await request
+    if (operation === 'cancel') {
+      expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+      expect(b.manager.registrations.has('github')).toBe(true)
+    } else if (operation === 'signOut') {
+      expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
+      expect(b.manager.registrations.has('github')).toBe(false)
+    } else {
+      expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+      expect(b.manager.registrations.has('github')).toBe(false)
+    }
+  } finally {
+    if (!stopped) await b.stop()
+    await new Promise<void>((resolve) => { target.server.close(() => { resolve() }) })
+  }
+})
+
+it('shares one in-flight refresh between concurrent gateway requests', async () => {
+  const refreshGate = deferred<Response>()
+  const target = await upstream(401)
+  const b = await boot({ routes: [route(`${AS}/token`, () => refreshGate.promise)] })
+  try {
+    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: grant({ serverUrl: target.url }) })
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    const entry = b.manager.registrations.get('github')!
+    const requests = [gatewayCall(entry, b.realFetch), gatewayCall(entry, b.realFetch)]
+    await vi.waitFor(() => { expect(b.fetchStub.mock.calls.filter(([input]) => String(input) === `${AS}/token`)).toHaveLength(1) })
+    refreshGate.resolve(json({ access_token: 'access-2' }))
+    expect((await Promise.all(requests)).map(answer => answer.status)).toEqual([401, 401])
+    expect(b.fetchStub.mock.calls.filter(([input]) => String(input) === `${AS}/token`)).toHaveLength(1)
+  } finally {
+    await b.stop()
+    await new Promise<void>((resolve) => { target.server.close(() => { resolve() }) })
+  }
+})
+
 it('reports a manager registration conflict after a usable stored grant', async () => {
   const b = await boot()
   try {
@@ -313,6 +428,57 @@ it('cancels a pending browser attempt on sign-out and on service disposal', asyn
     await b.service.signOut('github')
     expect(b.service.status('github')).toEqual({ state: 'idle' })
     await b.service.signIn({ id: 'notion', name: 'Notion', url: MCP })
+  } finally { await b.stop() }
+})
+
+it('cancels a pending attempt without deleting a stored grant and clears its last error', async () => {
+  const b = await boot({ config: { signInTimeoutMs: 5 } })
+  try {
+    const stored = { kind: 'grant' as const, payload: grant({ expiresAt: Date.now() - 1, refreshToken: undefined }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    expect(b.service.status('github')).toEqual({ state: 'pending' })
+    await b.service.cancel('github')
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+
+    await b.service.signIn({ id: 'notion', name: 'Notion', url: MCP })
+    await expectState(b.service, 'notion', 'error')
+    await b.service.cancel('notion')
+    expect(b.service.status('notion')).toEqual({ state: 'idle' })
+  } finally { await b.stop() }
+})
+
+it('restores the pre-existing grant when cancellation wins after finish writes', async () => {
+  const b = await boot()
+  try {
+    const stored = { kind: 'grant' as const, payload: grant({ expiresAt: Date.now() - 1, refreshToken: undefined }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    const modify = b.credentials.modifyRecord.bind(b.credentials)
+    const written = deferred<undefined>()
+    const release = deferred<undefined>()
+    let held = false
+    vi.spyOn(b.credentials, 'modifyRecord').mockImplementation(async (key, mutate) => {
+      const record = await modify(key, mutate)
+      if (String(key) === 'mcp-oauth/github' && !held) {
+        held = true
+        written.resolve(undefined)
+        await release.promise
+      }
+      return record
+    })
+    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (start.kind !== 'browser') throw new Error('expected a browser start')
+    const url = new URL(start.url)
+    await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    await written.promise
+    expect(b.credentials.records.get('mcp-oauth/github')).toMatchObject({ payload: { accessToken: 'access-1' } })
+    const cancelling = b.service.cancel('github')
+    release.resolve(undefined)
+    await cancelling
+    expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+    expect(b.manager.registrations.has('github')).toBe(false)
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
   } finally { await b.stop() }
 })
 
@@ -478,6 +644,48 @@ it('answers 404 outside the callback path and falls back from a busy callback po
   }
 })
 
+it('closes an active partial callback connection on cancel', async () => {
+  const b = await boot()
+  try {
+    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (start.kind !== 'browser') throw new Error('expected a browser start')
+    const redirect = new URL(new URL(start.url).searchParams.get('redirect_uri')!)
+    const socket = connect(Number(redirect.port), '127.0.0.1')
+    const closed = deferred<undefined>()
+    socket.once('close', () => { closed.resolve(undefined) })
+    socket.on('error', () => { closed.resolve(undefined) })
+    await new Promise<void>((resolve) => { socket.once('connect', () => { resolve() }) })
+    socket.write('GET /callback HTTP/1.1\r\nHost: 127.0.0.1\r\n')
+    await b.service.cancel('github')
+    await closed.promise
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally { await b.stop() }
+})
+
+it('bounds callback listener teardown when its close callback never settles', async () => {
+  const b = await boot()
+  const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+  if (start.kind !== 'browser') throw new Error('expected a browser start')
+  const attempts = Reflect.get(b.service, 'attempts') as Map<string, unknown>
+  const listenerOf = Reflect.get(b.service, 'listenerOf') as (attempt: unknown) => Server
+  const listener = listenerOf.call(b.service, attempts.get('github'))
+  const close = listener.close.bind(listener)
+  listener.close = () => listener
+  vi.useFakeTimers()
+  try {
+    let settled = false
+    const cancelling = b.service.cancel('github').then(() => { settled = true })
+    await vi.advanceTimersByTimeAsync(1_000)
+    await cancelling
+    expect(settled).toBe(true)
+  } finally {
+    listener.close = close
+    vi.useRealTimers()
+    await new Promise<void>((resolve) => { listener.close(() => { resolve() }) })
+    await b.stop()
+  }
+})
+
 it('reports a manager conflict discovered while settling the browser flow', async () => {
   const b = await boot()
   try {
@@ -531,7 +739,10 @@ it('closes the callback listener when client resolution fails', async () => {
 it('retries a needed client with the cached discovery', async () => {
   const b = await boot({ routes: oauthRoutes({ metadata: { registration_endpoint: undefined } }) })
   try {
-    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'needs-client' })
+    const needed = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    expect(needed).toMatchObject({ kind: 'needs-client', tokenEndpointAuthMethod: 'none' })
+    expect(needed.kind).toBe('needs-client')
+    if (needed.kind === 'needs-client') expect(needed.redirectUri).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback$/u)
     expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, clientId: 'typed-client' })).toMatchObject({ kind: 'browser' })
   } finally { await b.stop() }
 })
@@ -625,4 +836,352 @@ it('slows down a device poll and then reports a poll failure', async () => {
     vi.useRealTimers()
     await b.stop()
   }
+})
+
+it.each([
+  { label: 'authorization endpoint', metadata: { authorization_endpoint: undefined } },
+  { label: 'token endpoint', metadata: { token_endpoint: undefined } },
+  { label: 'S256 PKCE support', metadata: { code_challenge_methods_supported: undefined } },
+  { label: 'a supported PKCE method', metadata: { code_challenge_methods_supported: ['plain'] } },
+])('returns unsupported when the $label is missing', async ({ metadata }) => {
+  const b = await boot({ routes: oauthRoutes({ metadata }) })
+  try {
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toMatchObject({ kind: 'unsupported' })
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally { await b.stop() }
+})
+
+it('returns unsupported when no authorization-server metadata resolves', async () => {
+  const b = await boot({ routes: [
+    route(MCP, async () => new Response('', { status: 401 })),
+    route(`${MCP_ORIGIN}/.well-known/oauth-protected-resource`, async () => json({ resource: MCP, authorization_servers: [AS] })),
+    route(`${AS}/.well-known/`, async () => new Response('', { status: 404 })),
+  ] })
+  try {
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toMatchObject({ kind: 'unsupported' })
+  } finally { await b.stop() }
+})
+
+it.each([400, 429, 500])('classifies dynamic registration status %i at the Host boundary', async (status) => {
+  const b = await boot({ routes: oauthRoutes({ register: async () => json({ error: 'registration refused' }, status) }) })
+  try {
+    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (status === 400) {
+      expect(start).toMatchObject({ kind: 'needs-client', tokenEndpointAuthMethod: 'none' })
+    } else {
+      expect(start.kind).toBe('rejected')
+      expect(b.service.status('github')).toEqual({ state: 'idle' })
+    }
+  } finally { await b.stop() }
+})
+
+it('reuses the callback listener and discovery when a needed client is continued', async () => {
+  const b = await boot({ routes: oauthRoutes({ metadata: { registration_endpoint: undefined } }) })
+  try {
+    const needed = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (needed.kind !== 'needs-client' || needed.redirectUri === undefined) throw new Error('expected manual client setup')
+    const discoveryCalls = b.fetchStub.mock.calls.filter(([input]) => String(input).includes('/.well-known/')).length
+    const registrationCalls = b.fetchStub.mock.calls.filter(([input]) => String(input) === `${AS}/register`).length
+    const started = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, clientId: 'typed-client' })
+    if (started.kind !== 'browser') throw new Error('expected a browser start')
+    expect(new URL(started.url).searchParams.get('redirect_uri')).toBe(needed.redirectUri)
+    expect(b.fetchStub.mock.calls.filter(([input]) => String(input).includes('/.well-known/'))).toHaveLength(discoveryCalls)
+    expect(b.fetchStub.mock.calls.filter(([input]) => String(input) === `${AS}/register`)).toHaveLength(registrationCalls)
+  } finally { await b.stop() }
+})
+
+it.each(['cancel', 'signOut', 'dispose'] as const)('closes a retained callback listener on %s', async (operation) => {
+  const b = await boot({ routes: oauthRoutes({ metadata: { registration_endpoint: undefined } }) })
+  let stopped = false
+  try {
+    const needed = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (needed.kind !== 'needs-client' || needed.redirectUri === undefined) throw new Error('expected manual client setup')
+    if (operation === 'dispose') {
+      await b.stop()
+      stopped = true
+    } else {
+      await b.service[operation]('github')
+    }
+    await expect(b.realFetch(needed.redirectUri)).rejects.toThrow()
+  } finally {
+    if (!stopped) await b.stop()
+  }
+})
+
+it('reports starting and cancels discovery before it can publish a late result', async () => {
+  const gate = deferred<Response>()
+  let discoverySignal: AbortSignal | null | undefined
+  const routes = oauthRoutes()
+  routes[0] = route(MCP, async (_url, init) => {
+    discoverySignal = init?.signal
+    return await gate.promise
+  })
+  const b = await boot({ routes })
+  try {
+    const starting = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await expectState(b.service, 'github', 'starting')
+    await vi.waitFor(() => { expect(discoverySignal).toBeDefined() })
+    const cancelling = b.service.cancel('github')
+    gate.resolve(new Response('', { status: 401 }))
+    expect(await starting).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    await cancelling
+    expect(discoverySignal?.aborted).toBe(true)
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.manager.registrations.size).toBe(0)
+  } finally { await b.stop() }
+})
+
+it('rejects a stale start after a newer attempt replaces it', async () => {
+  const firstGate = deferred<Response>()
+  let probes = 0
+  const routes = oauthRoutes()
+  routes[0] = route(MCP, async () => {
+    probes += 1
+    return probes === 1 ? await firstGate.promise : new Response('', { status: 401 })
+  })
+  const b = await boot({ routes })
+  try {
+    const first = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await vi.waitFor(() => { expect(probes).toBe(1) })
+    const second = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    firstGate.resolve(new Response('', { status: 401 }))
+    expect(await first).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    expect((await second).kind).toBe('browser')
+    expect(b.service.status('github')).toEqual({ state: 'pending' })
+  } finally { await b.stop() }
+})
+
+it('cancels client registration before a late refusal can publish needs-client', async () => {
+  const gate = deferred<Response>()
+  const b = await boot({ routes: oauthRoutes({ register: () => gate.promise }) })
+  try {
+    const starting = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await expectState(b.service, 'github', 'starting')
+    const cancelling = b.service.cancel('github')
+    gate.resolve(json({ error: 'refused' }, 400))
+    expect(await starting).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    await cancelling
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally { await b.stop() }
+})
+
+it('aborts an in-flight browser code exchange and prevents its late grant', async () => {
+  const gate = deferred<Response>()
+  const b = await boot({ routes: oauthRoutes({ token: () => gate.promise }) })
+  try {
+    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (start.kind !== 'browser') throw new Error('expected a browser start')
+    const url = new URL(start.url)
+    await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    await vi.waitFor(() => { expect(b.fetchStub.mock.calls.some(([input]) => String(input) === `${AS}/token`)).toBe(true) })
+    const cancelling = b.service.cancel('github')
+    gate.resolve(json({ access_token: 'late-token', refresh_token: 'late-refresh' }))
+    await cancelling
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
+  } finally { await b.stop() }
+})
+
+it('ignores a callback carrying a retired attempt generation', async () => {
+  const b = await boot()
+  try {
+    const first = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (first.kind !== 'browser') throw new Error('expected a browser start')
+    const firstState = new URL(first.url).searchParams.get('state')
+    await b.service.cancel('github')
+    const second = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (second.kind !== 'browser') throw new Error('expected a replacement browser start')
+    const complete = (Reflect.get(b.service, 'completeBrowser') as (
+      id: string,
+      generation: number,
+      result: { code: string | null; state: string | null; error: string | null; errorDescription: string | null },
+    ) => Promise<void>).bind(b.service)
+    await complete('github', -1, { code: 'OLD', state: firstState, error: null, errorDescription: null })
+    expect(b.service.status('github')).toEqual({ state: 'pending' })
+  } finally {
+    await b.stop()
+  }
+})
+
+it('cancels device setup before a late device code can publish', async () => {
+  const gate = deferred<Response>()
+  const b = await boot({ routes: [
+    route('https://github.com/login/device/code', () => gate.promise),
+  ] })
+  try {
+    const starting = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
+    await expectState(b.service, 'github', 'starting')
+    const cancelling = b.service.cancel('github')
+    gate.resolve(json({ device_code: 'late-device', user_code: 'LATE-0001', interval: 0.01, expires_in: 900 }))
+    expect(await starting).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    await cancelling
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally { await b.stop() }
+})
+
+it('aborts an in-flight device poll and prevents its late grant', async () => {
+  const gate = deferred<Response>()
+  const b = await boot({ routes: [
+    route('https://github.com/login/device/code', async () => json({
+      device_code: 'device-1', user_code: 'ABCD-1234', interval: 0.01, expires_in: 900,
+    })),
+    route('https://github.com/login/oauth/access_token', () => gate.promise),
+  ] })
+  try {
+    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
+    await vi.waitFor(() => { expect(b.fetchStub.mock.calls.some(([input]) => String(input) === 'https://github.com/login/oauth/access_token')).toBe(true) })
+    const cancelling = b.service.cancel('github')
+    gate.resolve(json({ access_token: 'late-token' }))
+    await cancelling
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
+  } finally { await b.stop() }
+})
+
+it('accumulates device slow_down intervals', async () => {
+  vi.useFakeTimers()
+  const times: number[] = []
+  let polls = 0
+  const token = vi.fn(async () => {
+    times.push(Date.now())
+    polls += 1
+    if (polls === 1) return json({ error: 'slow_down' })
+    if (polls === 2) return json({ error: 'slow_down' })
+    return json({ access_token: 'gh-token' })
+  })
+  const b = await boot({ routes: [
+    route('https://github.com/login/device/code', async () => json({
+      device_code: 'device-1', user_code: 'ABCD-1234', interval: 0.01, expires_in: 900,
+    })),
+    route('https://github.com/login/oauth/access_token', token),
+  ] })
+  try {
+    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(token).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(5_010)
+    expect(token).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(10_010)
+    expect(token).toHaveBeenCalledTimes(3)
+    expect(times.slice(1).map(time => time - times[0]!)).toEqual([5_010, 15_020])
+    await expectState(b.service, 'github', 'connected')
+  } finally {
+    vi.useRealTimers()
+    await b.stop()
+  }
+})
+
+it('never overlaps device polls while one request is in flight', async () => {
+  vi.useFakeTimers()
+  const firstPoll = deferred<Response>()
+  let polls = 0
+  const token = vi.fn(async () => {
+    polls += 1
+    return polls === 1 ? await firstPoll.promise : json({ access_token: 'gh-token' })
+  })
+  const b = await boot({ routes: [
+    route('https://github.com/login/device/code', async () => json({
+      device_code: 'device-1', user_code: 'ABCD-1234', interval: 0.01, expires_in: 900,
+    })),
+    route('https://github.com/login/oauth/access_token', token),
+  ] })
+  try {
+    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(token).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(token).toHaveBeenCalledOnce()
+    firstPoll.resolve(json({ error: 'authorization_pending' }))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(token).toHaveBeenCalledTimes(2)
+    await expectState(b.service, 'github', 'connected')
+  } finally {
+    vi.useRealTimers()
+    await b.stop()
+  }
+})
+
+it('uses a manual confidential client secret and persists Basic authentication for refresh', async () => {
+  const auth: string[] = []
+  let tokenCalls = 0
+  const b = await boot({ routes: oauthRoutes({
+    metadata: { registration_endpoint: undefined, token_endpoint_auth_methods_supported: ['client_secret_basic'] },
+    token: async (_url, init) => {
+      tokenCalls += 1
+      auth.push(new Headers(init?.headers).get('authorization') ?? '')
+      return tokenCalls === 1
+        ? json({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 })
+        : json({ access_token: 'access-1', refresh_token: 'refresh-2', expires_in: 3600 })
+    },
+  }) })
+  try {
+    const needed = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    expect(needed).toMatchObject({ kind: 'needs-client', tokenEndpointAuthMethod: 'client_secret_basic' })
+    const start = await b.service.signIn({
+      id: 'github', name: 'GitHub', url: MCP, clientId: 'manual client', clientSecret: 'manual:secret',
+    })
+    if (start.kind !== 'browser') throw new Error('expected a browser start')
+    const url = new URL(start.url)
+    await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    await expectState(b.service, 'github', 'connected')
+    const record = b.credentials.records.get('mcp-oauth/github')
+    const stored = record?.kind === 'grant' ? parseGrant(record.payload) : undefined
+    if (stored === undefined) throw new Error('expected a stored grant')
+    expect(stored).toMatchObject({ clientSecret: 'manual:secret', tokenEndpointAuthMethod: 'client_secret_basic' })
+    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: { ...stored, expiresAt: Date.now() - 1 } })
+    const answer = await gatewayCall(b.manager.registrations.get('github')!, b.realFetch)
+    expect(answer.status).toBe(200)
+    expect(auth).toEqual([
+      `Basic ${Buffer.from('manual+client:manual%3Asecret').toString('base64')}`,
+      `Basic ${Buffer.from('manual+client:manual%3Asecret').toString('base64')}`,
+    ])
+  } finally { await b.stop() }
+})
+
+it('defaults omitted DCR token authentication to Basic and persists it for refresh', async () => {
+  const auth: string[] = []
+  let tokenCalls = 0
+  const b = await boot({ routes: oauthRoutes({
+    metadata: { token_endpoint_auth_methods_supported: undefined },
+    register: async () => json({
+      client_id: 'dcr-client', client_secret: 'dcr-secret', redirect_uris: [], token_endpoint_auth_method: 'client_secret_basic',
+    }),
+    token: async (_url, init) => {
+      tokenCalls += 1
+      auth.push(new Headers(init?.headers).get('authorization') ?? '')
+      return tokenCalls === 1
+        ? json({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 })
+        : json({ access_token: 'access-1' })
+    },
+  }) })
+  try {
+    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    if (start.kind !== 'browser') throw new Error('expected a browser start')
+    const url = new URL(start.url)
+    await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    await expectState(b.service, 'github', 'connected')
+    const record = b.credentials.records.get('mcp-oauth/github')
+    const stored = record?.kind === 'grant' ? parseGrant(record.payload) : undefined
+    if (stored === undefined) throw new Error('expected a stored grant')
+    expect(stored).toMatchObject({ clientSecret: 'dcr-secret', tokenEndpointAuthMethod: 'client_secret_basic' })
+    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: { ...stored, expiresAt: Date.now() - 1 } })
+    expect((await gatewayCall(b.manager.registrations.get('github')!, b.realFetch)).status).toBe(200)
+    expect(auth).toEqual(Array.from({ length: 2 }, () => `Basic ${Buffer.from('dcr-client:dcr-secret').toString('base64')}`))
+  } finally { await b.stop() }
+})
+
+it('keeps legacy grants with a secret on client_secret_post during refresh', async () => {
+  const bodies: string[] = []
+  const b = await boot({ routes: [route(`${AS}/token`, async (_url, init) => {
+    bodies.push(typeof init?.body === 'string' ? init.body : '')
+    return json({ access_token: 'access-legacy' })
+  })] })
+  try {
+    b.credentials.records.set('mcp-oauth/github', {
+      kind: 'grant', payload: grant({ expiresAt: Date.now() + 10, clientSecret: 'legacy-secret', tokenEndpointAuthMethod: undefined }),
+    })
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    expect(bodies[0]).toContain('client_secret=legacy-secret')
+    expect(bodies[0]).not.toContain('Authorization=')
+  } finally { await b.stop() }
 })

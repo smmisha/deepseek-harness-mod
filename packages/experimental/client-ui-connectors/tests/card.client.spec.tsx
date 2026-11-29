@@ -39,7 +39,7 @@ const closedCatalog: CatalogState = { query: '', filter: 'all', recommended: [],
 type CardAction = 'toggle' | 'restart' | 'probe' | 'openAdd' | 'cancelAdd' | 'editDraft' | 'saveAdd' | 'remove'
   | 'setCatalogQuery' | 'setCatalogFilter' | 'expandCatalog' | 'connect' | 'requestKey'
   | 'editCatalogKey' | 'cancelCatalogKey' | 'saveCatalogKey' | 'custom'
-  | 'startOAuth' | 'editOAuthClientId' | 'cancelOAuth' | 'disconnectOAuth'
+  | 'startOAuth' | 'editOAuthClientId' | 'editOAuthClientSecret' | 'cancelOAuth' | 'disconnectOAuth'
 
 function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsCardInjected, CardAction>> = {}) {
   const store = createSnapshotStore<ConnectorsState>({
@@ -67,7 +67,8 @@ function view(state: Partial<ConnectorsState>, actions: Partial<Pick<ConnectorsC
     saveCatalogKey: vi.fn(async () => {}),
     startOAuth: vi.fn(async () => undefined),
     editOAuthClientId: vi.fn(),
-    cancelOAuth: vi.fn(),
+    editOAuthClientSecret: vi.fn(),
+    cancelOAuth: vi.fn(async () => {}),
     disconnectOAuth: vi.fn(async () => {}),
     custom: vi.fn(),
     ...actions,

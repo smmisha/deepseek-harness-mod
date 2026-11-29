@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for 2026-11-25-connectors-oauth-remediation-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-11-25-connectors-oauth-remediation-design.md
+/connector-catalog-and-oauth-remediation:
+  en: 1f00e91b33bd1546
+  zh: 63acce591f9038ec
+/connector-catalog-and-oauth-remediation/goal:
+  en: efe4131abd4bf2b4
+  zh: 7a3b810fc9e1995e
+/connector-catalog-and-oauth-remediation/audit-baseline:
+  en: 8ade9d230dea4452
+  zh: bf32c0575398e1ff
+/connector-catalog-and-oauth-remediation/catalog-changes:
+  en: e8a395e986744204
+  zh: df8206a2e7687c0f
+/connector-catalog-and-oauth-remediation/oauth-protocol:
+  en: fb7962004cc7db09
+  zh: 8b50b12ddf70398d
+/connector-catalog-and-oauth-remediation/host-lifecycle:
+  en: 1b43914616a50749
+  zh: 1e551d6ff58ddaac
+/connector-catalog-and-oauth-remediation/dynamic-client-registration:
+  en: 950aecec59f90a71
+  zh: b60d7b477c4ffe04
+/connector-catalog-and-oauth-remediation/client-behavior:
+  en: 0a551e1ffe942caf
+  zh: c076d10cb46abf04
+/connector-catalog-and-oauth-remediation/tests-and-verification:
+  en: 57b8d87ca1dff359
+  zh: 46e61be34be27d14
+/connector-catalog-and-oauth-remediation/non-goals:
+  en: 280dfe63673645c1
+  zh: cdb6c9a3d2685486

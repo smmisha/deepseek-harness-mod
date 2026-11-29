@@ -48,7 +48,9 @@ it('reports its own route, headers, and lifecycle', async () => {
     expect(gw.port).toBe(0)
     await gw.close()
     gw.forget('github')
-    await gw.listen()
+    const binding = gw.listen()
+    expect(gw.listen()).toBe(binding)
+    await binding
     expect(gw.port).toBeGreaterThan(0)
     expect(gw.urlFor('github')).toBe(`http://127.0.0.1:${gw.port}/c/github`)
     expect(gw.headers()).toEqual({ Authorization: `Bearer ${gw.nonce}` })
@@ -282,7 +284,7 @@ it('aborts the upstream request when the client leaves', async () => {
   }
 })
 
-it('rejects a busy port', async () => {
+it('clears a failed bind so a later listen can retry', async () => {
   const server = await upstream((_req, res) => { res.end() })
   const address = server.server.address()
   const port = typeof address === 'object' && address !== null ? address.port : 0
@@ -290,5 +292,44 @@ it('rejects a busy port', async () => {
   try {
     await expect(gw.listen()).rejects.toThrow()
     expect(log).toHaveBeenCalledWith(expect.stringContaining('listener failed'))
+    expect(gw.port).toBe(0)
   } finally { await stop(server) }
+  try {
+    await gw.listen()
+    expect(gw.port).toBeGreaterThan(0)
+  } finally { await gw.close() }
+})
+
+it('shares an in-flight bind and lets close wait for it before a later rebind', async () => {
+  const { gw } = await gateway()
+  const binding = gw.listen()
+  expect(gw.listen()).toBe(binding)
+  const closing = gw.close()
+  expect(gw.close()).toBe(closing)
+  await binding
+  await closing
+  expect(gw.port).toBe(0)
+  await gw.listen()
+  expect(gw.port).toBeGreaterThan(0)
+  await gw.close()
+})
+
+it('closes active gateway connections within its teardown budget', async () => {
+  const { gw, target } = await gateway()
+  const server = await upstream((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.flushHeaders()
+    res.write('data: partial\n\n')
+  })
+  try {
+    await gw.listen()
+    target.mockReturnValue(server.url)
+    const answer = await call(gw, 'github')
+    expect(answer.status).toBe(200)
+    await gw.close()
+    await expect(answer.text()).rejects.toThrow()
+  } finally {
+    await gw.close()
+    await stop(server)
+  }
 })

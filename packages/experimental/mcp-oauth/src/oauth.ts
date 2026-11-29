@@ -3,7 +3,8 @@
  * RFC 8414 authorization-server metadata, RFC 7591 dynamic client
  * registration, the browser PKCE redirect, the token exchange and refresh, and
  * a GitHub-compatible device flow. Every outbound request goes through one
- * injected {@link OAuthFetch} bound to a per-request abort deadline.
+ * injected {@link OAuthFetch} bound to caller cancellation and a per-request
+ * abort deadline.
  * @module @deepseek-ai/dsh-mcp-oauth/oauth
  */
 
@@ -19,9 +20,20 @@ import type {
   AuthorizationServerMetadata,
   OAuthProtectedResourceMetadata,
 } from '@modelcontextprotocol/client'
+import type { McpOAuthTokenEndpointAuthMethod } from './types.ts'
 
 /** Fetch-compatible function the module posts through; tests inject a fake. */
 export type OAuthFetch = (input: string | URL, init?: RequestInit) => Promise<Response>
+
+/** Cancellation and per-request network options shared by the OAuth calls. */
+export interface OAuthRequestOptions {
+  /** Fetch implementation; omitted calls use the ambient fetch. */
+  readonly fetch?: OAuthFetch
+  /** Deadline for each outbound request, including requests inside SDK discovery. */
+  readonly timeoutMs?: number
+  /** Caller cancellation combined with each request deadline. */
+  readonly signal?: AbortSignal
+}
 
 /** One discovery result. */
 export interface OAuthDiscovery {
@@ -41,6 +53,8 @@ export interface OAuthClient {
   readonly clientId: string
   /** Client secret of a confidential client, sent with its token requests. */
   readonly clientSecret?: string
+  /** How token requests authenticate; omitted legacy clients use post authentication. */
+  readonly tokenEndpointAuthMethod?: McpOAuthTokenEndpointAuthMethod
 }
 
 /** Tokens returned by a code exchange or refresh. */
@@ -144,12 +158,21 @@ async function readJsonObject(response: Response): Promise<Record<string, unknow
  * @param send - request function the call goes through.
  * @param url - form endpoint to post to.
  * @param fields - form fields of the request body.
+ * @param headers - additional request headers, such as HTTP Basic authentication.
  * @returns the status and the parsed body.
  */
-async function postForm(send: OAuthFetch, url: string, fields: Readonly<Record<string, string>>): Promise<PostedResponse> {
+async function postForm(
+  send: OAuthFetch,
+  url: string,
+  fields: Readonly<Record<string, string>>,
+  headers?: HeadersInit,
+): Promise<PostedResponse> {
+  const requestHeaders = new Headers(headers)
+  requestHeaders.set('Content-Type', 'application/x-www-form-urlencoded')
+  requestHeaders.set('Accept', 'application/json')
   const response = await send(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    headers: requestHeaders,
     body: new URLSearchParams(fields).toString(),
   })
   return { ok: response.ok, status: response.status, body: await readJsonObject(response) }
@@ -175,13 +198,19 @@ function tokensOf(accessToken: string, body: Record<string, unknown>): OAuthToke
 
 /**
  * Resolve the request function one exported call posts through.
- * @param options - injected fetch and per-request budget.
- * @returns the fetch every outbound request of that call goes through.
+ * @param options - injected fetch, caller cancellation, and per-request budget.
+ * @returns the fetch every outbound request of that call goes through; its signal
+ *   aborts when either the caller or that request's deadline aborts.
  */
-function outbound(options: { readonly fetch?: OAuthFetch; readonly timeoutMs?: number }): OAuthFetch {
+function outbound(options: OAuthRequestOptions): OAuthFetch {
   const request = options.fetch ?? fetch
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  return (input, init) => request(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(timeoutMs) })
+  return (input, init) => {
+    options.signal?.throwIfAborted()
+    const signals = [options.signal, AbortSignal.timeout(timeoutMs), init?.signal]
+      .filter((signal): signal is AbortSignal => signal != null)
+    return request(input, { ...init, signal: AbortSignal.any(signals) })
+  }
 }
 
 /**
@@ -191,6 +220,53 @@ function outbound(options: { readonly fetch?: OAuthFetch; readonly timeoutMs?: n
  */
 function requireHttps(url: string, what: string): void {
   if (!/^https:\/\//i.test(url)) throw new Error(`${what} addresses must start with https://`)
+}
+
+/**
+ * Whether one authorization server advertises the PKCE method this package sends.
+ * @param metadata - authorization-server metadata.
+ * @returns true only when S256 is explicitly advertised.
+ */
+function supportsS256(metadata: AuthorizationServerMetadata): boolean {
+  return metadata.code_challenge_methods_supported?.includes('S256') === true
+}
+
+/**
+ * Name missing metadata that prevents an interactive OAuth flow.
+ * @param discovery - protected-resource and authorization-server discovery result.
+ * @returns a diagnostic, or undefined when authorization, token, and S256 PKCE support exist.
+ */
+export function oauthMetadataProblem(discovery: OAuthDiscovery): string | undefined {
+  const metadata = discovery.metadata
+  if (metadata === undefined) return 'The authorization server does not publish OAuth metadata.'
+  if (text(metadata.authorization_endpoint) === undefined) return 'The authorization server does not publish an authorization endpoint.'
+  if (text(metadata.token_endpoint) === undefined) return 'The authorization server does not publish a token endpoint.'
+  if (!supportsS256(metadata)) return 'The authorization server does not support S256 PKCE.'
+  return undefined
+}
+
+/**
+ * Narrow one advertised or registered authentication value to a supported method.
+ * @param value - metadata value to inspect.
+ * @returns the supported method, or undefined for an absent or unsupported value.
+ */
+function knownTokenEndpointAuthMethod(value: unknown): McpOAuthTokenEndpointAuthMethod | undefined {
+  return value === 'none' || value === 'client_secret_post' || value === 'client_secret_basic' ? value : undefined
+}
+
+/**
+ * Select a supported token authentication method in this package's priority order.
+ * @param metadata - authorization-server metadata.
+ * @returns the first advertised supported method, the RFC 8414 default when the
+ *   list is omitted, or undefined when an explicit list advertises none this package sends.
+ */
+function tokenEndpointAuthMethodOf(metadata: AuthorizationServerMetadata): McpOAuthTokenEndpointAuthMethod | undefined {
+  const supported = metadata.token_endpoint_auth_methods_supported
+  if (supported === undefined) return 'client_secret_basic'
+  if (supported.includes('none')) return 'none'
+  if (supported.includes('client_secret_post')) return 'client_secret_post'
+  if (supported.includes('client_secret_basic')) return 'client_secret_basic'
+  return undefined
 }
 
 /**
@@ -209,17 +285,22 @@ function challengeOf(probe: Response | undefined): Challenge {
  * @param serverUrl - the MCP endpoint the metadata describes.
  * @param resourceMetadataUrl - `resource_metadata` the challenge named, when it named one.
  * @param send - request function the discovery goes through.
+ * @param signal - caller cancellation for the discovery sequence.
  * @returns the metadata, undefined when the server publishes none.
  */
 async function protectedResourceMetadata(
   serverUrl: string,
   resourceMetadataUrl: URL | undefined,
   send: OAuthFetch,
+  signal: AbortSignal | undefined,
 ): Promise<OAuthProtectedResourceMetadata | undefined> {
   const options = resourceMetadataUrl === undefined ? {} : { resourceMetadataUrl }
   try {
-    return await discoverOAuthProtectedResourceMetadata(serverUrl, options, send)
-  } catch {
+    const metadata = await discoverOAuthProtectedResourceMetadata(serverUrl, options, send)
+    signal?.throwIfAborted()
+    return metadata
+  } catch (error) {
+    if (signal?.aborted === true) throw error
     return undefined
   }
 }
@@ -228,18 +309,30 @@ async function protectedResourceMetadata(
  * Discover RFC 8414 authorization-server metadata, retrying once past an issuer mismatch.
  * @param authorizationServerUrl - the authorization server the resource server named.
  * @param send - request function the discovery goes through.
+ * @param signal - caller cancellation for both discovery attempts.
  * @returns the metadata, undefined when the server publishes none.
  */
 async function authorizationServerMetadata(
   authorizationServerUrl: string,
   send: OAuthFetch,
+  signal: AbortSignal | undefined,
 ): Promise<AuthorizationServerMetadata | undefined> {
   try {
-    return await discoverAuthorizationServerMetadata(authorizationServerUrl, { fetchFn: send })
+    const metadata = await discoverAuthorizationServerMetadata(authorizationServerUrl, { fetchFn: send })
+    signal?.throwIfAborted()
+    return metadata
   } catch (error) {
+    if (signal?.aborted) throw error
+    if (error instanceof Error && error.name === 'ZodError') return undefined
     if (!(error instanceof IssuerMismatchError)) throw error
-    return discoverAuthorizationServerMetadata(authorizationServerUrl, { fetchFn: send, skipIssuerValidation: true })
-      .catch(() => undefined)
+    try {
+      const metadata = await discoverAuthorizationServerMetadata(authorizationServerUrl, { fetchFn: send, skipIssuerValidation: true })
+      signal?.throwIfAborted()
+      return metadata
+    } catch (retryError) {
+      if (signal?.aborted) throw retryError
+      return undefined
+    }
   }
 }
 
@@ -249,20 +342,22 @@ async function authorizationServerMetadata(
  * protected resource and the authorization server metadata, and derive the
  * scope and the RFC 8707 resource indicator.
  * @param serverUrl - the MCP endpoint to sign in to; must start with https://.
- * @param options - injected fetch and per-request budget.
+ * @param options - injected fetch, caller cancellation, and per-request budget.
  * @returns the authorization server, its metadata when published, the resource
  *   indicator, and the scope. A server that publishes no metadata leaves
  *   `metadata` undefined; an authorization-server request that fails for any
  *   other reason rejects instead.
- * @throws {Error} when `serverUrl` is not an https address, or when
- *   authorization-server discovery fails after the issuer-mismatch retry.
+ * @throws {Error} when `serverUrl` is not an https address, when the caller
+ *   aborts, or when authorization-server discovery fails after the issuer-mismatch retry.
  */
 export async function discoverOAuth(
   serverUrl: string,
-  options?: { readonly fetch?: OAuthFetch; readonly timeoutMs?: number },
+  options?: OAuthRequestOptions,
 ): Promise<OAuthDiscovery> {
   requireHttps(serverUrl, 'Connector')
-  const send = outbound(options ?? {})
+  const settings = options ?? {}
+  settings.signal?.throwIfAborted()
+  const send = outbound(settings)
   let probe: Response | undefined
   try {
     probe = await send(serverUrl, {
@@ -270,13 +365,15 @@ export async function discoverOAuth(
       headers: { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
       body: '{}',
     })
-  } catch {
+  } catch (error) {
     // The probe is best effort: both well-known discovery steps below still run.
+    if (settings.signal?.aborted === true) throw error
   }
+  settings.signal?.throwIfAborted()
   const challenge = challengeOf(probe)
-  const resourceMetadata = await protectedResourceMetadata(serverUrl, challenge.resourceMetadataUrl, send)
+  const resourceMetadata = await protectedResourceMetadata(serverUrl, challenge.resourceMetadataUrl, send, settings.signal)
   const authorizationServerUrl = resourceMetadata?.authorization_servers?.[0] ?? new URL(serverUrl).origin
-  const metadata = await authorizationServerMetadata(authorizationServerUrl, send)
+  const metadata = await authorizationServerMetadata(authorizationServerUrl, send, settings.signal)
   return {
     authorizationServerUrl,
     metadata,
@@ -286,50 +383,76 @@ export async function discoverOAuth(
 }
 
 /**
- * Whether one rejected request carries its HTTP status.
+ * Read one rejected request's HTTP status when it carries one.
  * @param error - the value a request threw.
- * @returns true when `error` is an object carrying a numeric `status`.
+ * @returns the numeric status, or undefined for network and non-HTTP failures.
  */
-function hasHttpStatus(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null || !('status' in error)) return false
-  return typeof error.status === 'number'
+function httpStatusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('status' in error)) return undefined
+  return typeof error.status === 'number' ? error.status : undefined
 }
+
+/** Outcome of selecting or dynamically registering one OAuth client. */
+export type OAuthClientResolution =
+  | { readonly kind: 'client'; readonly client: OAuthClient }
+  | {
+    readonly kind: 'needs-client'
+    readonly tokenEndpointAuthMethod?: McpOAuthTokenEndpointAuthMethod
+  }
+  | { readonly kind: 'unsupported'; readonly message: string }
 
 /**
  * Decide how one sign-in attempt identifies itself to the authorization
  * server: a client the reader supplied, or one registered dynamically through
  * RFC 7591. Client ID metadata documents are deliberately not used.
- * @param options - discovery result, redirect URI, display name, and an
- *   optional reader-supplied client id and secret.
- * @returns the client to sign in with, or `needs-client` when the server
- *   refuses registration and no client was supplied.
- * @throws when registration fails for a reason other than the server's refusal.
+ * @param options - discovery result, redirect URI, display name, an optional
+ *   reader-supplied client id and secret, and request cancellation settings.
+ * @returns the client to sign in with, `needs-client` when registration is
+ *   definitively refused, or `unsupported` when required metadata is missing or
+ *   the server explicitly advertises no token authentication method this package sends.
+ * @throws when cancellation aborts or registration fails for a retryable reason.
  */
-export async function resolveOAuthClient(options: {
+export async function resolveOAuthClient(options: OAuthRequestOptions & {
   readonly discovery: OAuthDiscovery
   readonly redirectUri: string
   readonly clientName: string
   readonly clientId?: string
   readonly clientSecret?: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
-}): Promise<{ readonly kind: 'client'; readonly client: OAuthClient } | { readonly kind: 'needs-client' }> {
+}): Promise<OAuthClientResolution> {
+  options.signal?.throwIfAborted()
+  const metadata = options.discovery.metadata
+  const problem = oauthMetadataProblem(options.discovery)
+  if (problem !== undefined) return { kind: 'unsupported', message: problem }
+  if (metadata === undefined) return { kind: 'unsupported', message: 'The authorization server does not publish OAuth metadata.' }
+  const authMethod = tokenEndpointAuthMethodOf(metadata)
+  if (authMethod === undefined) {
+    return { kind: 'unsupported', message: 'The authorization server does not support a token endpoint authentication method used by DeepSeek Harness.' }
+  }
   const suppliedId = options.clientId
   const suppliedSecret = options.clientSecret
   if (suppliedId !== undefined) {
     return {
       kind: 'client',
-      client: suppliedSecret === undefined ? { clientId: suppliedId } : { clientId: suppliedId, clientSecret: suppliedSecret },
+      client: {
+        clientId: suppliedId,
+        ...suppliedSecret === undefined ? {} : { clientSecret: suppliedSecret },
+        tokenEndpointAuthMethod: authMethod,
+      },
     }
   }
-  const metadata = options.discovery.metadata
-  if (metadata === undefined || metadata.registration_endpoint === undefined) return { kind: 'needs-client' }
+  if (metadata.registration_endpoint === undefined) {
+    return {
+      kind: 'needs-client',
+      tokenEndpointAuthMethod: authMethod,
+    }
+  }
+  const registrationAuthMethod = authMethod
   const clientMetadata = {
     client_name: options.clientName,
     redirect_uris: [options.redirectUri],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
-    token_endpoint_auth_method: 'none',
+    token_endpoint_auth_method: registrationAuthMethod,
   }
   const scope = options.discovery.scope
   try {
@@ -340,39 +463,49 @@ export async function resolveOAuthClient(options: {
       ...(scope === undefined ? {} : { scope }),
       fetchFn: outbound(options),
     })
+    options.signal?.throwIfAborted()
+    const registeredMethod = knownTokenEndpointAuthMethod(registered.token_endpoint_auth_method) ?? registrationAuthMethod
     return {
       kind: 'client',
-      client: registered.client_secret === undefined
-        ? { clientId: registered.client_id }
-        : { clientId: registered.client_id, clientSecret: registered.client_secret },
+      client: {
+        clientId: registered.client_id,
+        ...registered.client_secret === undefined ? {} : { clientSecret: registered.client_secret },
+        tokenEndpointAuthMethod: registeredMethod,
+      },
     }
   } catch (error) {
-    // A server that refuses registration (Figma does) leaves the reader to
-    // register an app themselves; a network failure is not a client we can work
-    // around, so it surfaces.
-    if (!hasHttpStatus(error)) throw error
-    return { kind: 'needs-client' }
+    if (options.signal?.aborted === true) throw error
+    // Definitive refusals leave the reader to register an app; rate limits,
+    // server failures, and network failures remain retryable errors.
+    const status = httpStatusOf(error)
+    if (status !== undefined && [400, 401, 403, 404, 405, 422].includes(status)) {
+      return {
+        kind: 'needs-client',
+        tokenEndpointAuthMethod: authMethod,
+      }
+    }
+    throw error
   }
 }
 
 /**
  * Build the PKCE authorization URL of the browser flow.
- * @param options - discovery result, client, redirect URI, and the state the
- *   callback must echo.
+ * @param options - discovery result, client, redirect URI, state the callback
+ *   must echo, and request cancellation settings.
  * @returns the authorization URL to open and the code verifier to exchange with.
- * @throws {Error} when the authorization server publishes no metadata.
+ * @throws {Error} when cancellation aborts or the authorization endpoint is missing.
  */
 // oxlint-disable-next-line typescript/require-await -- the public contract returns a promise; this step performs no asynchronous work
-export async function beginBrowser(options: {
+export async function beginBrowser(options: OAuthRequestOptions & {
   readonly discovery: OAuthDiscovery
   readonly client: OAuthClient
   readonly redirectUri: string
   readonly state: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
 }): Promise<{ readonly url: string; readonly codeVerifier: string }> {
+  options.signal?.throwIfAborted()
   const metadata = options.discovery.metadata
-  if (metadata === undefined) throw new Error('The authorization server does not publish an authorization endpoint')
+  if (metadata?.authorization_endpoint === undefined) throw new Error('The authorization server does not publish an authorization endpoint')
+  if (!supportsS256(metadata)) throw new Error('The authorization server does not support S256 PKCE')
   const codeVerifier = randomBytes(32).toString('base64url')
   const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
   const authorizationUrl = new URL(metadata.authorization_endpoint)
@@ -388,19 +521,56 @@ export async function beginBrowser(options: {
 }
 
 /**
- * Post one token request and map its answer.
+ * Encode one Basic credential component as an OAuth form value.
+ * @param value - client id or secret to encode.
+ * @returns its application/x-www-form-urlencoded representation.
+ */
+function basicCredentialPart(value: string): string {
+  return new URLSearchParams({ value }).toString().slice('value='.length)
+}
+
+/**
+ * Post one authenticated token request and map its answer.
  * @param send - request function the call goes through.
  * @param tokenEndpoint - the authorization server's token endpoint.
+ * @param client - client identity and token endpoint authentication method.
  * @param fields - form fields of the grant being redeemed.
  * @returns the tokens the server issued.
- * @throws {Error} when the request fails or the answer carries no access token.
+ * @throws {Error} when authentication is incomplete, the request fails, or the
+ *   answer carries no access token.
  */
 async function requestTokens(
   send: OAuthFetch,
   tokenEndpoint: string,
+  client: OAuthClient,
   fields: Readonly<Record<string, string>>,
 ): Promise<OAuthTokens> {
-  const { ok, status, body } = await postForm(send, tokenEndpoint, fields)
+  const method = client.tokenEndpointAuthMethod ?? (client.clientSecret === undefined ? 'none' : 'client_secret_post')
+  let headers: HeadersInit | undefined
+  let credentials: Readonly<Record<string, string>>
+  switch (method) {
+    case 'none':
+      credentials = { ...fields, client_id: client.clientId }
+      break
+    case 'client_secret_post':
+      if (client.clientSecret === undefined) throw new Error('client_secret_post authentication requires a client secret')
+      credentials = { ...fields, client_id: client.clientId, client_secret: client.clientSecret }
+      break
+    case 'client_secret_basic':
+      if (client.clientSecret === undefined) throw new Error('client_secret_basic authentication requires a client secret')
+      headers = {
+        Authorization: `Basic ${Buffer.from(
+          `${basicCredentialPart(client.clientId)}:${basicCredentialPart(client.clientSecret)}`,
+        ).toString('base64')}`,
+      }
+      credentials = fields
+      break
+    default: {
+      const exhaustive: never = method
+      throw new Error(`Unsupported token endpoint authentication method: ${String(exhaustive)}`)
+    }
+  }
+  const { ok, status, body } = await postForm(send, tokenEndpoint, credentials, headers)
   const accessToken = text(body.access_token)
   if (!ok || accessToken === undefined) {
     throw new Error(text(body.error_description) ?? text(body.error) ?? `OAuth token request failed (${status})`)
@@ -410,60 +580,53 @@ async function requestTokens(
 
 /**
  * Redeem one authorization code for tokens.
- * @param options - discovery result, client, code, PKCE verifier, and redirect URI.
+ * @param options - discovery result, client, code, PKCE verifier, redirect URI,
+ *   and request cancellation settings.
  * @returns the tokens the server issued.
- * @throws {Error} when the authorization server publishes no metadata, or the
- *   request fails; the message carries the server's own error text when it
- *   sent any.
+ * @throws {Error} when cancellation aborts, the authorization server publishes
+ *   no token endpoint, or the request fails; the message carries the server's
+ *   own error text when it sent any.
  */
-export async function exchangeCode(options: {
+export async function exchangeCode(options: OAuthRequestOptions & {
   readonly discovery: OAuthDiscovery
   readonly client: OAuthClient
   readonly code: string
   readonly codeVerifier: string
   readonly redirectUri: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
 }): Promise<OAuthTokens> {
+  options.signal?.throwIfAborted()
   const metadata = options.discovery.metadata
-  if (metadata === undefined) throw new Error('The authorization server does not publish a token endpoint')
-  const clientSecret = options.client.clientSecret
-  return await requestTokens(outbound(options), metadata.token_endpoint, {
+  if (metadata?.token_endpoint === undefined) throw new Error('The authorization server does not publish a token endpoint')
+  return await requestTokens(outbound(options), metadata.token_endpoint, options.client, {
     grant_type: 'authorization_code',
     code: options.code,
     redirect_uri: options.redirectUri,
-    client_id: options.client.clientId,
     code_verifier: options.codeVerifier,
     resource: options.discovery.resource,
-    ...(clientSecret === undefined ? {} : { client_secret: clientSecret }),
   })
 }
 
 /**
  * Exchange a refresh token for a fresh access token.
- * @param options - token endpoint, client, refresh token, and the optional
- *   RFC 8707 resource and scope the grant was issued for.
+ * @param options - token endpoint, client, refresh token, the optional RFC 8707
+ *   resource and scope the grant was issued for, and request cancellation settings.
  * @returns the tokens the server issued.
- * @throws {Error} when the request fails; an `invalid_grant` refusal is
- *   detectable through {@link isInvalidGrant}.
+ * @throws {Error} when cancellation aborts or the request fails; an
+ *   `invalid_grant` refusal is detectable through {@link isInvalidGrant}.
  */
-export async function refreshAccessToken(options: {
+export async function refreshAccessToken(options: OAuthRequestOptions & {
   readonly tokenEndpoint: string
   readonly client: OAuthClient
   readonly refreshToken: string
   readonly resource?: string
   readonly scope?: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
 }): Promise<OAuthTokens> {
-  const clientSecret = options.client.clientSecret
+  options.signal?.throwIfAborted()
   const resource = options.resource
   const scope = options.scope
-  return await requestTokens(outbound(options), options.tokenEndpoint, {
+  return await requestTokens(outbound(options), options.tokenEndpoint, options.client, {
     grant_type: 'refresh_token',
     refresh_token: options.refreshToken,
-    client_id: options.client.clientId,
-    ...(clientSecret === undefined ? {} : { client_secret: clientSecret }),
     ...(resource === undefined ? {} : { resource }),
     ...(scope === undefined ? {} : { scope }),
   })
@@ -493,19 +656,18 @@ export function isInvalidGrant(error: unknown): boolean {
 
 /**
  * Begin one RFC 8628 device flow.
- * @param options - client id, optional scope, injected fetch and per-request
- *   budget, and the endpoint overrides GitHub-compatible servers need.
+ * @param options - client id, optional scope, request cancellation settings,
+ *   and the endpoint overrides GitHub-compatible servers need.
  * @returns the user code, verification page, poll interval, and expiry.
- * @throws {Error} when the server refuses the device-code request.
+ * @throws {Error} when cancellation aborts or the server refuses the device-code request.
  */
-export async function beginDevice(options: {
+export async function beginDevice(options: OAuthRequestOptions & {
   readonly clientId: string
   readonly scope?: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
   readonly deviceCodeUrl?: string
   readonly tokenUrl?: string
 }): Promise<OAuthDeviceStart> {
+  options.signal?.throwIfAborted()
   const scope = options.scope
   const { status, body } = await postForm(outbound(options), options.deviceCodeUrl ?? GITHUB_DEVICE_CODE_URL, {
     client_id: options.clientId,
@@ -529,19 +691,19 @@ export async function beginDevice(options: {
 
 /**
  * Poll one RFC 8628 device flow once.
- * @param options - client id, device code, injected fetch and per-request
- *   budget, and the endpoint overrides GitHub-compatible servers need.
+ * @param options - client id, device code, request cancellation settings, and
+ *   the endpoint overrides GitHub-compatible servers need.
  * @returns one poll outcome: still pending, slow down, the issued tokens, or
  *   the server's failure text.
+ * @throws {Error} when cancellation aborts or the poll request fails.
  */
-export async function pollDevice(options: {
+export async function pollDevice(options: OAuthRequestOptions & {
   readonly clientId: string
   readonly deviceCode: string
-  readonly fetch?: OAuthFetch
-  readonly timeoutMs?: number
   readonly deviceCodeUrl?: string
   readonly tokenUrl?: string
 }): Promise<OAuthDevicePoll> {
+  options.signal?.throwIfAborted()
   const { status, body } = await postForm(outbound(options), options.tokenUrl ?? GITHUB_TOKEN_URL, {
     client_id: options.clientId,
     device_code: options.deviceCode,
