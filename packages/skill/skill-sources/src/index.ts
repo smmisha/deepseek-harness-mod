@@ -92,23 +92,55 @@ function assertPersistedFolderPath(dir: string): void {
 
 /** The one service a provider and the Skills tab both use. */
 export interface SkillSourcesService {
-  /** Current switches. */
+  /**
+   * Current switches.
+   * @returns the persisted source and per-skill switches.
+   */
   read(): SkillVisibilityState
-  /** Configured other-application folders. */
+  /**
+   * Configured other-application folders.
+   * @returns the application folders the profile records.
+   */
   applications(): readonly SkillApplication[]
-  /** Folders the reader added. */
+  /**
+   * Folders the reader added.
+   * @returns the added folders in profile order.
+   */
   folders(): readonly SkillFolder[]
-  /** One read of the switches, applications, and added folders, answering which sources and skills are visible. */
+  /**
+   * One read of the switches, applications, and added folders, answering which sources and skills are visible.
+   * @returns the source and skill visibility of one consistent read.
+   */
   visibility(): SkillVisibility
-  /** Add one local absolute folder, switched off until the reader turns its source on; refuses any other path. */
+  /**
+   * Add one local absolute folder, switched off until the reader turns its source on; refuses any other path.
+   * @param dir - local absolute folder to add.
+   * @returns whether the folder was added; `false` reports an already present folder.
+   */
   addFolder(dir: string): Promise<boolean>
-  /** Remove one added folder; its files and switches stay untouched. */
+  /**
+   * Remove one added folder; its files and switches stay untouched.
+   * @param dir - local absolute folder to remove.
+   */
   removeFolder(dir: string): Promise<void>
-  /** Switch one source; the per-skill switches are preserved. */
+  /**
+   * Switch one source; the per-skill switches are preserved.
+   * @param source - source id to switch.
+   * @param enabled - whether the source participates in visibility.
+   */
   setSource(source: SkillSource, enabled: boolean): Promise<void>
-  /** Switch one skill inside its source. */
+  /**
+   * Switch one skill inside its source.
+   * @param source - source id that owns the skill.
+   * @param name - skill name inside the source.
+   * @param enabled - whether the skill participates in visibility.
+   */
   setSkill(source: SkillSource, name: string, enabled: boolean): Promise<void>
-  /** Register the invalidator of one provider instance; returns its disposer. */
+  /**
+   * Register the invalidator of one provider instance; returns its disposer.
+   * @param invalidate - provider callback that drops cached catalog state.
+   * @returns the disposer that unregisters the invalidator.
+   */
   register(invalidate: () => void): () => void
 }
 
