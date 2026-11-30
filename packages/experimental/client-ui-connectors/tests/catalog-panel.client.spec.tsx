@@ -425,4 +425,66 @@ describe('CatalogPanel', () => {
     expect(screen.getByRole('alert').textContent).toBe(en.oauthCancelFailed)
     expect(screen.getByText('Host refused.')).toBeDefined()
   })
+  it('formats a device expiry without a document language and reports every failure category', () => {
+    const expiresAt = new Date('2026-11-25T12:30:00Z').getTime()
+    document.documentElement.removeAttribute('lang')
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({
+        phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device', interval: 5, expiresAt,
+      }),
+    })
+    expect(screen.getByText(en.oauthUserCode.replace('{code}', 'ABCD-1234'))).toBeDefined()
+    expect(document.body.textContent).toContain('2026')
+    cleanup()
+    for (const [kind, copy] of [['temporary', en.oauthTemporaryFailed], ['expired', en.oauthExpired]] as const) {
+      renderPanel({
+        query: '', filter: 'all', recommended: [], sections: [],
+        oauth: prompt({ phase: 'error', error: { kind, message: '' } }),
+      })
+      expect(screen.getByRole('alert').textContent).toBe(copy)
+      cleanup()
+    }
+  })
+
+  it('survives a blocked placeholder and an unusable authorization URL', async () => {
+    vi.spyOn(window, 'open').mockImplementation(() => { throw new Error('blocked') })
+    document.documentElement.dataset.platform = 'win32'
+    const acts: CatalogActions = {
+      ...actions(), startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'not a url' })),
+    }
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledOnce() })
+    expect(window.open).toHaveBeenCalledOnce()
+    cleanup()
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.mocked(window.open).mockImplementation(() => opened as never)
+    const failing: CatalogActions = {
+      ...actions(), startOAuth: vi.fn(async () => { throw new Error('refused') }),
+    }
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, failing)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(opened.close).toHaveBeenCalledOnce() })
+  })
+  it('refuses a non-HTTP authorization URL on the Desktop carrier', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    document.documentElement.dataset.platform = 'win32'
+    const acts: CatalogActions = {
+      ...actions(), startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'mailto:owner@example.test' })),
+    }
+    renderPanel({
+      query: '', filter: 'all', oauthAvailable: true, recommended: [],
+      sections: [{ category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })] }],
+    }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledOnce() })
+    expect(window.open).toHaveBeenCalledTimes(1)
+  })
 })
