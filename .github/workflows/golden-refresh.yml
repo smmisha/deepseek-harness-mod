@@ -22,6 +22,10 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Use runner-owned temporary storage
         run: |
@@ -67,13 +71,13 @@ jobs:
       - name: Refresh web goldens
         env:
           DSH_SNAPSHOT: refresh
-        run: pnpm exec vitest run --config vitest.web.config.ts
+        run: pnpm exec vitest run --config vitest.web.config.ts --shard=${{ matrix.shard }}/3
 
       - name: Upload refreshed goldens
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: refreshed-goldens
+          name: refreshed-goldens-${{ matrix.shard }}
           path: |
             snapshots/**
             apps/web/tests/expected/**
