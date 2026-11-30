@@ -70,10 +70,12 @@ function fail(res: ServerResponse, status: number, error: string): void {
 /** Close one server and its active connections within a fixed budget. */
 async function closeServer(server: Server): Promise<void> {
   await new Promise<void>((resolve) => {
+    /* v8 ignore start -- closeAllConnections below runs in the same tick; the timer only guards a connection the server cannot reap. */
     const timer = setTimeout(() => {
       server.closeAllConnections()
       resolve()
     }, LISTENER_CLOSE_TIMEOUT_MS)
+    /* v8 ignore stop */
     timer.unref()
     server.close(() => {
       clearTimeout(timer)
@@ -146,6 +148,7 @@ export class OAuthGateway {
       this.boundPort = address.port
       this.server = server
     }).finally(() => {
+      /* v8 ignore next -- a concurrent listen() reuses this binding; only this task can clear it. */
       if (this.binding?.task === task) this.binding = undefined
     })
     this.binding = { server, task }
@@ -180,6 +183,7 @@ export class OAuthGateway {
     })()
     this.closing = closing
     void closing.then(() => {
+      /* v8 ignore next -- a close in flight is never replaced; only its own settlement clears it. */
       if (this.closing === closing) this.closing = undefined
     })
     return closing
