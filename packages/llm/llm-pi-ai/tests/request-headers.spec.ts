@@ -8,6 +8,12 @@ import * as PiAi from '../src/index.ts'
 import { assemble } from './assemble.ts'
 import { closeMockServers, mockServer, textEvents } from './mock-server.ts'
 
+declare module '@deepseek-ai/dsh-llm/types' {
+  interface LlmRequestPurposeMap {
+    'fixture-purpose': true
+  }
+}
+
 afterEach(async () => {
   await closeMockServers()
   vi.unstubAllEnvs()
@@ -126,4 +132,14 @@ it.each([
   } })
   expect(JSON.stringify(result.finish)).not.toContain('private-')
   expect(server.requests).toHaveLength(0)
+})
+
+it('names the auxiliary request purpose to header contributors', async () => {
+  const server = await mockServer([{ events: textEvents }])
+  const ctx = await harness(server.url)
+  const seen: PiAi.PiAiRequestHeaderContext[] = []
+  ctx.on('llm-pi-ai/request-headers', (request, _headers, next) => { seen.push(request); return next() })
+  const result = await assemble(ctx, { model: 'deepseek-flash', messages: [], purpose: 'fixture-purpose' })
+  expect(result.finish).toEqual({ kind: 'stop' })
+  expect(seen).toEqual([expect.objectContaining({ purpose: 'fixture-purpose' })])
 })

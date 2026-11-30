@@ -1,4 +1,7 @@
+import { Context } from '@deepseek-ai/cordis'
+import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { describe, expect, it, vi } from 'vitest'
+import * as PiAi from '../src/index.ts'
 import { catalogModels } from '../src/catalog.ts'
 import { resolveProfiles } from '../src/config.ts'
 import { PiAiAdapter } from '../src/adapter.ts'
@@ -39,6 +42,45 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 const SPEC: ModelListingSpec = { url: 'https://gateway.example.test/models', maxAgeMs: 600_000, timeoutMs: 5_000 }
 
+it('describes a sparse entry with the first endpoint and the id as its name', () => {
+  const sparse = entry({
+    name: '', recommended_api: undefined, modalities: undefined, capabilities: undefined, cost: undefined,
+  })
+  const model = readModelListing('opencode', listing([sparse])).models.get('deepseek-v5-preview')
+  expect(model).toMatchObject({
+    id: 'deepseek-v5-preview', name: 'deepseek-v5-preview', api: 'openai-completions', reasoning: false, input: ['text'],
+  })
+  expect(model).not.toHaveProperty('thinkingLevelMap')
+})
+
+it('skips entries whose endpoint names no base and entries without an id', () => {
+  const noEndpoint = readModelListing('opencode', listing([entry({ id: 'no-endpoint', api: undefined, recommended_api: undefined })]))
+  expect(noEndpoint.skipped).toEqual(['no-endpoint: names no endpoint'])
+  const noBase = readModelListing('opencode', listing([entry({ id: 'no-base', api: { 'chat-completions': {} } })]))
+  expect(noBase.skipped).toEqual(['no-base: endpoint "chat-completions" names no base_url'])
+  const notRecord = readModelListing('opencode', listing([entry({ id: 'not-record', api: { 'chat-completions': 'nope' } })]))
+  expect(notRecord.skipped).toEqual(['not-record: endpoint "chat-completions" names no base_url'])
+  const noLimit = readModelListing('opencode', listing([entry({ id: 'no-limit', limit: undefined })]))
+  expect(noLimit.skipped).toEqual(['no-limit: limit.context and limit.output must be positive integers'])
+  const badModalities = readModelListing('opencode', listing([
+    'nope', { id: '' },
+  ]))
+  expect(badModalities.skipped).toEqual(['an entry without a model id', 'an entry without a model id'])
+})
+
+it('treats a non-record capability block and a non-array effort list as unsupported reasoning', () => {
+  const digitModel = readModelListing('opencode', listing([entry({ id: '123-model' })])).models.get('123-model')
+  expect(digitModel).toMatchObject({ id: '123-model' })
+  const scalarReasoning = readModelListing('opencode', listing([
+    entry({ id: 'scalar-reasoning', capabilities: { reasoning: true } }),
+  ])).models.get('scalar-reasoning')
+  expect(scalarReasoning).toMatchObject({ reasoning: false })
+  const nonArrayEffort = readModelListing('opencode', listing([
+    entry({ id: 'non-array-effort', capabilities: { reasoning: { supported: true, effort: 'high' } } }),
+  ])).models.get('non-array-effort')
+  expect(nonArrayEffort).toMatchObject({ reasoning: true })
+  expect(nonArrayEffort).not.toHaveProperty('thinkingLevelMap')
+})
 describe('served-model listing reading', () => {
   it('keeps the installed entry of a model the catalog already knows', () => {
     const reading = readModelListing('opencode', listing([{ id: 'deepseek-v4-pro' }]))
@@ -177,6 +219,47 @@ describe('served-model listing cache', () => {
     expect(cache.liveModels('opencode')?.has('deepseek-v5-preview')).toBe(true)
   })
 
+  it('reports skipped entries once and a non-Error failure by its text', async () => {
+    let now = 0
+    const skipped: string[][] = []
+    const failures: string[] = []
+    const replies: (Response | string)[] = [jsonResponse(listing([entry(), 'nope'])), 'offline', 'offline']
+    const cache = new ModelListingCache({
+      fetch: () => {
+        const reply = replies.shift()
+        if (reply === undefined) return Promise.resolve(jsonResponse(listing([entry()])))
+        if (typeof reply !== 'string') return Promise.resolve(reply)
+        // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the cache must classify a non-Error rejection.
+        return Promise.reject(reply)
+      },
+      now: () => now,
+      onSkipped: (_provider, notes) => { skipped.push([...notes]) },
+      onFailure: (_provider, detail) => { failures.push(detail) },
+    })
+    await cache.ensure('opencode', SPEC)
+    expect(skipped).toEqual([['an entry without a model id']])
+    now = SPEC.maxAgeMs
+    await cache.ensure('opencode', SPEC)
+    await vi.waitFor(() => { expect(failures).toEqual(['offline']) })
+    now += 60_001
+    await cache.ensure('opencode', SPEC)
+    await vi.waitFor(() => { expect(cache.liveModels('opencode')?.has('deepseek-v5-preview')).toBe(true) })
+    expect(failures).toEqual(['offline'])
+  })
+
+  it('uses the ambient fetch when no transport is injected', async () => {
+    const ambient = vi.fn(async () => jsonResponse(listing([entry()])))
+    vi.stubGlobal('fetch', ambient)
+    try {
+      const cache = new ModelListingCache({ now: () => 0 })
+      await cache.ensure('opencode', SPEC)
+      expect(cache.liveModels('opencode')?.has('deepseek-v5-preview')).toBe(true)
+      expect(ambient).toHaveBeenCalledWith(SPEC.url, expect.objectContaining({ headers: { accept: 'application/json' } }))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('treats a listing that names no servable model as a failure', async () => {
     const failures: string[] = []
     const cache = new ModelListingCache({
@@ -189,6 +272,33 @@ describe('served-model listing cache', () => {
   })
 })
 
+describe('mounted plugin listings', () => {
+  it('follows the built-in opencode listing and logs skipped entries and a failure', async () => {
+    const mounts: Context[] = []
+    const mount = async (reply: () => Response): Promise<Context> => {
+      vi.stubGlobal('fetch', vi.fn(async () => reply()))
+      vi.stubEnv('PI_LISTING_KEY', 'fixture-key')
+      const ctx = new Context()
+      mounts.push(ctx)
+      await ctx.plugin(LlmRuntime)
+      await ctx.plugin(PiAi, { providers: { opencode: { apiKeyEnv: 'PI_LISTING_KEY' } } })
+      return ctx
+    }
+    try {
+      const skipped = await mount(() => jsonResponse(listing([entry(), 'nope'])))
+      const models = await skipped.llm.listModels('opencode')
+      expect(models.some(model => model.id === 'deepseek-v5-preview')).toBe(true)
+      const failing = await mount(() => new Response('down', { status: 500 }))
+      const fallback = await failing.llm.listModels('opencode')
+      expect(fallback.some(model => model.id === 'deepseek-v4-pro')).toBe(true)
+      expect(fallback.some(model => model.id === 'deepseek-v5-preview')).toBe(false)
+    } finally {
+      for (const ctx of mounts) await ctx.fiber.dispose()
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+})
 describe('listing resolution in profiles', () => {
   it('follows the built-in listing of an opencode route on its default endpoint', () => {
     const profile = resolveProfiles({ opencode: {} }).get('opencode')
