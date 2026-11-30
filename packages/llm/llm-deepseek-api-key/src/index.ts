@@ -143,6 +143,7 @@ export function apply(ctx: Context, config: Config): void {
     if (await presentApiKey(connection) === undefined) throw missingCredential(connection)
     listings.invalidate()
     const view = await listings.view(listing, signal)
+    /* v8 ignore next -- the credential callback runs again here; only a concurrent store change empties it. */
     if (!view.authenticated) throw missingCredential(connection)
     if (view.listing === undefined) {
       throw new LlmError('The model listing failed to load; the bundled catalog stays in use', 'LISTING_REFRESH_FAILED')

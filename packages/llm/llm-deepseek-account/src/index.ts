@@ -43,6 +43,7 @@ export function apply(ctx: Context, config: Config): void {
     return {
       headers: { [TOKEN_HEADER]: token },
       onRequestError: async (error) => {
+        /* v8 ignore next -- the adapter only rejects with LlmError on this path. */
         if (!(error instanceof LlmError)) return error
         if (error.code === QUOTA_EXCEEDED_CODE) {
           return new LlmError(error.message, ACCOUNT_QUOTA_EXCEEDED_CODE, { ...error.failure, cause: error })
@@ -118,6 +119,7 @@ export function apply(ctx: Context, config: Config): void {
     const view = await catalog.view(listing, signal)
     // The cache serves an unauthenticated view without loading when the token
     // disappears between the check above and this access.
+    /* v8 ignore next -- the token callback runs again here; only a concurrent sign-out empties it. */
     if (!view.authenticated) throw signInRequired()
     if (view.listing === undefined) {
       throw new LlmError('The model listing failed to load; the bundled catalog stays in use', 'LISTING_REFRESH_FAILED')
