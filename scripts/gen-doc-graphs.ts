@@ -743,6 +743,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Reconciles mcp-client instances against its volatile servers configuration, aggregates their connection statuses, and serves restart and probe to management surfaces.',
   },
   {
+    key: 'mcpOAuth',
+    pkg: 'mcp-oauth',
+    title: 'OAuth sign-in for MCP connectors',
+    mode: 'service',
+    consumers: ['client-ui-connectors', 'mcp-manager'],
+    note: 'Discovers authorization servers, runs browser PKCE or GitHub device sign-in, stores grants in the credential vault, and contributes signed-in servers to the manager through a loopback token gateway.',
+  },
+  {
     key: 'schedule',
     pkg: 'schedule',
     title: 'Host scheduled messages',

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP OAuth",
+    "description": "OAuth で保護された MCP コネクターにサインインし、そのツールをマネージャー経由で提供します。"
+  }
+}

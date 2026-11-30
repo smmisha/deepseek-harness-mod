@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-20-mcp-oauth-signin.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-11-20-mcp-oauth-signin.md
+/agent-note-oauth-mcp-connectors-sign-in-through-a-local-token-gateway:
+  en: 732dece08474607c
+  zh: 7677ddec9ece8479
+/agent-note-oauth-mcp-connectors-sign-in-through-a-local-token-gateway/problem:
+  en: a43f88812ea56ba8
+  zh: 8442d0ebf18e962f
+/agent-note-oauth-mcp-connectors-sign-in-through-a-local-token-gateway/decision:
+  en: 52e86d3c1ec33857
+  zh: db61a88c36fc967b
+/agent-note-oauth-mcp-connectors-sign-in-through-a-local-token-gateway/alternatives-considered:
+  en: f7510382cee519a4
+  zh: 7ce94804e09cd549
+/agent-note-oauth-mcp-connectors-sign-in-through-a-local-token-gateway/consequences:
+  en: 044e2f1ab1be0e57
+  zh: f7f9eea66a417e02

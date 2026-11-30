@@ -12,6 +12,7 @@ import { ukChat } from './locales/chat.ts'
 import { ukClaudeCodeMods } from './locales/claude-code-mods.ts'
 import { ukCommand } from './locales/command.ts'
 import { ukCommon } from './locales/common.ts'
+import { ukConnectors } from './locales/connectors.ts'
 import { ukContextMenu } from './locales/context-menu.ts'
 import { ukConversation } from './locales/conversation.ts'
 import { ukCordis } from './locales/cordis.ts'
@@ -99,6 +100,7 @@ export const UK_DICTIONARIES: Readonly<Record<string, UkDictionary>> = {
   'claude-code-mods': ukClaudeCodeMods,
   'command': ukCommand,
   'common': ukCommon,
+  'connectors': ukConnectors,
   'contextMenu': ukContextMenu,
   'conversation': ukConversation,
   'cordis': ukCordis,

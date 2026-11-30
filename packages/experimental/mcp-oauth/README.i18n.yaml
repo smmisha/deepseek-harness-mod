@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/mcp-oauth/README.md
+/:
+  en: 0b363cbd9cd01df0
+  zh: 87eb4ca23e083fac
+/deepseek-ai-dsh-mcp-oauth:
+  en: c45aa71db804ffbe
+  zh: c890d8a1945f0838
+/deepseek-ai-dsh-mcp-oauth/summary:
+  en: 91b7dea3f3b9e96c
+  zh: 69190baa41f33c9b
+/deepseek-ai-dsh-mcp-oauth/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: ffab54373e9e61f0
+/deepseek-ai-dsh-mcp-oauth/use-this-package:
+  en: 6ab503dcd031a5ca
+  zh: 2ac98da79229d88f
+/deepseek-ai-dsh-mcp-oauth/understand-the-implementation:
+  en: f8b3b93ebe19b769
+  zh: 567ce4fd4a64b2a2
+/deepseek-ai-dsh-mcp-oauth/further-exploration:
+  en: d4151bcb08a78650
+  zh: 46aae297e8385fcb
+/deepseek-ai-dsh-mcp-oauth/model-experience:
+  en: 01dc09536f46dbe7
+  zh: 42611641f9412c0f
+/deepseek-ai-dsh-mcp-oauth/model-experience/kv-cache-effect:
+  en: 0ddc1bc653c54d5c
+  zh: 3cdd382ebda450f9
+/deepseek-ai-dsh-mcp-oauth/known-limitations-and-deferred-work:
+  en: be765c13878f0e57
+  zh: c3b3be28f587e4a7
+/deepseek-ai-dsh-mcp-oauth/known-limitations-and-deferred-work/dev-note:
+  en: 0225ba087c5266f3
+  zh: 53f5adbcc7db8671
