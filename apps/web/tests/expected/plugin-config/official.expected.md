@@ -10,6 +10,7 @@
   - tab "技能"
 - tabpanel "插件":
   - heading "内置插件配置" [level=3]
+  - text: "4"
   - list:
     - listitem:
       - button "查看 子智能体": 子智能体
@@ -24,7 +25,7 @@
       - button "查看 终端": 终端
       - text: 限制每条命令最多能跑多久、最多输出多少内容。
   - heading "实验性插件" [level=3]
-  - button "更多"
+  - text: "4"
   - list:
     - listitem:
       - button "查看 语音输入": 语音输入
@@ -46,7 +47,9 @@
       - text: 实验性 在会话侧栏集中跟踪关联的 GitHub PR：查看检查状态、评审意见与代码差异，并把修改建议交给智能体继续处理。也可查看本地改动，用独立工作树隔离任务。GitHub 功能需要本机安装 gh 并登录。
       - status
       - switch "启用 变更请求与工作树"
+  - button "更多"
   - heading "已安装插件" [level=3]
+  - text: "2"
   - list:
     - listitem:
       - button "查看 @fixture/live-client": "@fixture/live-client"

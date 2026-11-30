@@ -14,7 +14,7 @@
 - tree "Sessions":
   - treeitem "workspace" [expanded]
   - treeitem "New Session" [selected]
-- button "Account menu": More
+- button "More account options": More
 - banner:
   - button "Open right sidebar"
 - text: Into the Unknown Preview

@@ -18,10 +18,15 @@
 - status: Deep diving
 - text: "Deep diving for {{duration}} ··· Interjection: include the word BANANA in your final reply."
 - button "Copy"
+- button "Edit message"
+- button "Remove pending message"
 - text: "Interjection: include the word ORANGE in your final reply."
 - button "Copy"
+- button "Edit message"
+- button "Remove pending message"
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write
 - button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
-- button "Stop generating"
+- button "Finish step, then stop"
+- button "Stop options"

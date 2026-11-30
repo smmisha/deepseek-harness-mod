@@ -19,6 +19,8 @@
 - status: Deep diving
 - text: "Deep diving for {{duration}} ··· Interjection: include the word BANANA in your final reply."
 - button "Copy"
+- button "Edit message"
+- button "Remove pending message"
 - region "Ready to continue?":
   - text: Checkpoint
   - button "Collapse the question card" [expanded]
