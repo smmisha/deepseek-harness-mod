@@ -133,14 +133,15 @@ it('reports a refused Telegram token', async () => {
 
 it('persists and validates the workspace choice', async () => {
   const b = await boot()
+  const absoluteDir = process.platform === 'win32' ? 'C:\\im-work' : '/im-work'
   try {
     expect(await b.service.setWorkspace({ workspaceDir: 'relative/dir' })).toEqual({
       ok: false, message: 'The workspace must be an absolute directory.',
     })
     const dir = b.domain.tables('connections')
     expect(dir.size).toBe(0)
-    expect(await b.service.setWorkspace({ workspaceDir: 'C:\\im-work' })).toEqual({ ok: true })
-    expect((await b.service.status()).workspaceDir).toBe('C:\\im-work')
+    expect(await b.service.setWorkspace({ workspaceDir: absoluteDir })).toEqual({ ok: true })
+    expect((await b.service.status()).workspaceDir).toBe(absoluteDir)
     expect(await b.service.setWorkspace({ workspaceDir: '' })).toEqual({ ok: true })
     expect((await b.service.status()).workspaceDir).toContain('im')
   } finally { await b.stop() }
