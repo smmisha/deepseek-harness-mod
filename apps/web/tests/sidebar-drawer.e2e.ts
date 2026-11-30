@@ -5,6 +5,7 @@ import type { Locator } from 'playwright'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { compareOrRefreshGolden, launchWebScaffold, seedSession, watchConsole, webSnapshotMode } from './scaffold.ts'
+import { ACCOUNT_MENU } from './support.ts'
 
 /** A returning rail uses its compact layout without wide-content or icon-entry animations. */
 async function assertCompactRail(sidebar: Locator): Promise<void> {
@@ -430,14 +431,14 @@ it('overlays the conversation and closes after navigation without losing its sid
         window.visualViewport!.dispatchEvent(new Event('scroll'))
       })
       await expect.poll(() => root.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
-      await expect.poll(async () => (await main.boundingBox())?.height).toBe(844)
+      await expect.poll(async () => (await main.boundingBox())?.height).toBe(804)
       await opener.tap()
-      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(844)
+      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(804)
       const searchWithKeyboard = drawer.getByPlaceholder('Search session names')
       await drawer.getByRole('button', { name: 'Search sessions', exact: true }).tap()
       await searchWithKeyboard.tap()
       await searchWithKeyboard.fill('retained search')
-      await drawer.getByRole('button', { name: 'Account menu', exact: true }).tap()
+      await drawer.getByRole('button', { name: ACCOUNT_MENU.en }).tap()
       await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap()
       const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
       await settings.waitFor()
@@ -456,7 +457,7 @@ it('overlays the conversation and closes after navigation without losing its sid
       await restoreViewport.evaluate((restore) => { restore() })
       await restoreViewport.dispose()
       await expect.poll(() => root.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
-      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(844)
+      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(804)
       await frame.evaluate((el) => { el.scrollLeft = 10 })
       expect(await frame.evaluate(el => el.scrollLeft)).toBe(0)
       await expect.poll(() => mask.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
@@ -467,7 +468,7 @@ it('overlays the conversation and closes after navigation without losing its sid
         const { y, height } = column.getBoundingClientRect()
         return { y, height }
       })).toEqual({ y: 0, height: 844 })
-      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(844)
+      await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(804)
       await page.setViewportSize({ width: 844, height: 390 })
       await expect.poll(async () => (await root.boundingBox())?.height).toBe(390)
       await expect.poll(() => frame.count()).toBe(0)

@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/freechat/README.md
+/:
+  en: 8472f8671d98d408
+  zh: 779522a24d395069
+/deepseek-ai-dsh-freechat:
+  en: 7fa0f46b98696d30
+  zh: 67ffe5b86a5e7304
+/deepseek-ai-dsh-freechat/summary:
+  en: 315a9d9ca1183c79
+  zh: b9653b31ed2288a0
+/deepseek-ai-dsh-freechat/table-of-contents:
+  en: 65663b0d5dfa1600
+  zh: dc8dd4f5941b9f74
+/deepseek-ai-dsh-freechat/use-this-package:
+  en: 9bbd905de9947251
+  zh: 66d89bc99428a949
+/deepseek-ai-dsh-freechat/use-this-package/plugins-page-card:
+  en: 5eebf97be3a6588c
+  zh: 670aa13f3957f843
+/deepseek-ai-dsh-freechat/use-this-package/browser-transport:
+  en: 692a1ad62c3f1de9
+  zh: 111e0aa4aeb31261
+/deepseek-ai-dsh-freechat/understand-the-implementation:
+  en: 32c12091fa4a8100
+  zh: 5306c854d97fbccd
+/deepseek-ai-dsh-freechat/further-exploration:
+  en: b5a78d1ca8bc0c0c
+  zh: 5e0ce94b02ed740d
+/deepseek-ai-dsh-freechat/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route:
+  en: e4e66cb6d1e62fa1
+  zh: f13f7c14e26ed1da
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/what-the-model-sees:
+  en: 30711b22bc20d97b
+  zh: ed1d1c3f05e63041
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/token-effect:
+  en: 37ad4074d0954a5a
+  zh: 0928c1616719b1bb
+/deepseek-ai-dsh-freechat/model-experience/web-chat-route/kv-cache-effect:
+  en: bb787097df38c173
+  zh: 23150357425e9279
+/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work:
+  en: 7b3945907a31a173
+  zh: aff55b8b2a5300ed
+/deepseek-ai-dsh-freechat/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea

@@ -51,6 +51,7 @@ import { ukSettings } from './locales/settings.ts'
 import { ukSettingsAccount } from './locales/settings-account.ts'
 import { ukSettingsAgentLoop } from './locales/settings-agent-loop.ts'
 import { ukSettingsAgentPreset } from './locales/settings-agent-preset.ts'
+import { ukSettingsFreechat } from './locales/settings-freechat.ts'
 import { ukSettingsLocale } from './locales/settings-locale.ts'
 import { ukSettingsModels } from './locales/settings-models.ts'
 import { ukSettingsPermission } from './locales/settings-permission.ts'
@@ -60,6 +61,7 @@ import { ukSettingsSessionLog } from './locales/settings-session-log.ts'
 import { ukSettingsShell } from './locales/settings-shell.ts'
 import { ukSettingsSubagent } from './locales/settings-subagent.ts'
 import { ukSettingsTheme } from './locales/settings-theme.ts'
+import { ukSettingsUsage } from './locales/settings-usage.ts'
 import { ukSettingsWebSearch } from './locales/settings-web-search.ts'
 import { ukShortcuts } from './locales/shortcuts.ts'
 import { ukShortcutsLayout } from './locales/shortcuts-layout.ts'
@@ -137,6 +139,7 @@ export const UK_DICTIONARIES: Readonly<Record<string, UkDictionary>> = {
   'settings.account': ukSettingsAccount,
   'settings.agentLoop': ukSettingsAgentLoop,
   'settings.agentPreset': ukSettingsAgentPreset,
+  'settings.freechat': ukSettingsFreechat,
   'settings.locale': ukSettingsLocale,
   'settings.models': ukSettingsModels,
   'settings.permission': ukSettingsPermission,
@@ -146,6 +149,7 @@ export const UK_DICTIONARIES: Readonly<Record<string, UkDictionary>> = {
   'settings.shell': ukSettingsShell,
   'settings.subagent': ukSettingsSubagent,
   'settings.theme': ukSettingsTheme,
+  'settings.usage': ukSettingsUsage,
   'settings.webSearch': ukSettingsWebSearch,
   'shortcuts': ukShortcuts,
   'shortcuts.layout': ukShortcutsLayout,

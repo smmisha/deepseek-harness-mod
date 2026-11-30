@@ -1,2 +1,2 @@
-- button "Account menu": More
+- button "More account options": More
 - button "Reconnecting, reconnect now": Reconnecting
