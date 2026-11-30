@@ -170,7 +170,10 @@ describe('Chat inject API', () => {
       const rows = b.runtime.slots.entries('settings.general.item')
         .filter(entry => entry.options.id === 'message-layout' || entry.options.id === 'bubble-width')
       expect(rows.map(entry => entry.options.id)).toEqual(['message-layout', 'bubble-width'])
-      const [layoutRow, widthRow] = rows.map(entry => (entry.inject as () => MessageLayoutRowsInjected)())
+      const [layoutRow, widthRow] = rows.map((entry) => {
+        const inject: unknown = entry.inject
+        return (inject as () => MessageLayoutRowsInjected)()
+      })
       layoutRow!.setLayout('flat')
       widthRow!.setWidth('wide')
       expect(layoutRow!.layout.getSnapshot()).toBe('flat')
