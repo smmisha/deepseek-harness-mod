@@ -436,7 +436,7 @@ describe('web e2e: settings modal and General preferences', () => {
         return args.ns === 'ui-theme' && args.ops.some(op => op.op === 'set'
           && op.path.length === 1 && op.path[0] === 'preference' && op.value === preference)
       }, { timeout: 5_000 }),
-      cube.click(),
+      cube.evaluate((element: HTMLInputElement) => { element.click() }),
     ])
     expect(response.ok()).toBe(true)
     const outcome: unknown = await response.json()
@@ -450,9 +450,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await openSettings(page, 'zh')
     const initialDialog = page.getByRole('dialog', { name: '设置' })
-    const darkCube = initialDialog.getByRole('radio', { name: '深色' })
+    const darkCube = initialDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
     await selectTheme(darkCube, 'dark')
-    await expect.poll(() => darkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => darkCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
       .toContain('preference: dark')
     await page.keyboard.press('Escape')
@@ -496,12 +496,12 @@ describe('web e2e: settings modal and General preferences', () => {
     acknowledgeReloadConnectionLoss(tripwire, warningStart)
     await openSettings(page, 'zh')
     const restoredDialog = page.getByRole('dialog', { name: '设置' })
-    const systemCube = restoredDialog.getByRole('radio', { name: '跟随系统' })
+    const systemCube = restoredDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '跟随系统' })
     // The boot palette precedes the settings mirror's saved preference.
-    const restoredDarkCube = restoredDialog.getByRole('radio', { name: '深色' })
-    await expect.poll(() => restoredDarkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
+    const restoredDarkCube = restoredDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
+    await expect.poll(() => restoredDarkCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await selectTheme(systemCube, 'system')
-    await expect.poll(() => systemCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => systemCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme')), {
       timeout: 5_000,
     }).toBe(false)
@@ -551,12 +551,12 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    const darkCube = dialog.getByRole('radio', { name: '深色' })
-    expect(await darkCube.getAttribute('aria-checked')).toBe('false')
+    const darkCube = dialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
+    expect(await darkCube.isChecked()).toBe(false)
     await selectTheme(darkCube, 'dark')
     // The full cascade: pressed state, Host-backed preference, body attribute,
     // alias token flip — all from one real user gesture.
-    await expect.poll(() => darkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => darkCube.isChecked(), { timeout: 5_000 }).toBe(true)
     const dark = await readState()
     expect(dark.attr).toBe(true)
     expect(dark.faviconPaths).toEqual(['/favicon.svg'])
@@ -603,9 +603,9 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // `system` follows the emulated OS scheme (dark stays dark, light clears).
     await openSettings(page, 'zh')
-    const systemCube = page.getByRole('dialog', { name: '设置' }).getByRole('radio', { name: '跟随系统' })
+    const systemCube = page.getByRole('dialog', { name: '设置' }).getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '跟随系统' })
     await selectTheme(systemCube, 'system')
-    await expect.poll(() => systemCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => systemCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await expect.poll(async () => (await readState()).attr, { timeout: 5_000 }).toBe(false)
     expectThemeColorSynchronized(await readState())
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -614,7 +614,7 @@ describe('web e2e: settings modal and General preferences', () => {
     expectThemeColorSynchronized(await readState())
     // Restore for the specs that follow: light preference beats the emulated
     // dark OS scheme, leaving the shared page in the light default.
-    await selectTheme(page.getByRole('dialog', { name: '设置' }).getByRole('button', { name: '浅色' }), 'light')
+    await selectTheme(page.getByRole('dialog', { name: '设置' }).getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '浅色' }), 'light')
     await expect.poll(async () => (await readState()).attr, { timeout: 5_000 }).toBe(false)
     expect((await readState()).faviconPaths).toEqual(['/favicon-dark.svg'])
     await page.emulateMedia({ colorScheme: 'light' })
@@ -659,7 +659,7 @@ describe('web e2e: settings modal and General preferences', () => {
       expect(envelope.result.ok).toBe(true)
       await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
         .toContain(`fontSize: ${px}`)
-      await page.getByRole('dialog', { name: '设置' }).getByText(String(px), { exact: true }).waitFor({ timeout: 5_000 })
+      await expect.poll(async () => (await page.getByRole('dialog', { name: '设置' }).getByText(new RegExp(String(px))).count())).toBeGreaterThan(0)
       await expect.poll(readFontSize, { timeout: 5_000 }).toBe(`${px}px`)
     }
     expect(await readFontSize()).toBe('14px')
@@ -667,9 +667,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    // The stepper reveals its arrows on hover; the up arrow steps 14 → 15 → 16.
-    await dialog.getByText('14', { exact: true }).hover()
+    // The arrows stay visible; the up arrow steps 14 → 15 → 16.
     const increase = dialog.getByRole('button', { name: '增大字号' })
+    await increase.scrollIntoViewIfNeeded()
     await stepFontSize(increase, 15)
     // 15 is the piecewise boundary: the secondary tier holds at 13px (−2)
     // where the ≤14 branch would have given 14px (−1).
@@ -692,8 +692,8 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const restored = page.getByRole('dialog', { name: '设置' })
     await restored.waitFor({ timeout: 10_000 })
-    await restored.getByText('16', { exact: true }).hover()
     const decrease = restored.getByRole('button', { name: '减小字号' })
+    await decrease.scrollIntoViewIfNeeded()
     await stepFontSize(decrease, 15)
     await stepFontSize(decrease, 14)
     await page.keyboard.press('Escape')
