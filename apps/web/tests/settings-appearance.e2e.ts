@@ -165,7 +165,8 @@ it('shares settings card materials and control sizes in both palettes', async ()
 
   for (const [palette, label] of [['light', '浅色'], ['dark', '深色']] as const) {
     await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
-    await dialog.getByRole('button', { name: label, exact: true }).click()
+    await dialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: label })
+      .evaluate((element: HTMLInputElement) => { element.click() })
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(palette === 'dark')
     const selector = await appearance(dialog.getByRole('button', { name: '工作区内修改', exact: true }))
     expect(selector.radius).toBe('12px')
