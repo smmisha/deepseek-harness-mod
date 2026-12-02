@@ -484,3 +484,21 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
   await trigger.click()
   await page.getByRole('menuitem', { name: labels[locale], exact: true }).click()
 }
+
+/**
+ * Open the Settings dialog on the General section that owns the Chat preference rows.
+ * @param page - browser page with the mounted sidebar.
+ * @param locale - current UI language.
+ * @returns the open Settings dialog.
+ */
+export async function openGeneralSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<Locator> {
+  await openSettings(page, locale)
+  const names = {
+    en: { dialog: 'Settings', general: 'General' },
+    zh: { dialog: '设置', general: '通用设置' },
+    ja: { dialog: '設定', general: '一般' },
+  } as const
+  const dialog = page.getByRole('dialog', { name: names[locale].dialog, exact: true })
+  await dialog.getByRole('button', { name: names[locale].general, exact: true }).click()
+  return dialog
+}
