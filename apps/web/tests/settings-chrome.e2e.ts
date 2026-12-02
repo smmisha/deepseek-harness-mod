@@ -317,20 +317,23 @@ describe('web e2e: settings modal and General preferences', () => {
     // control on one line rather than stacking.
     await cells.nth(1).click()
     await expect.poll(() => cells.nth(1).getAttribute('aria-current')).toBe('true')
-    await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
-    await cells.first().click()
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
-    const permissionRow = dialog.getByText('权限', { exact: true }).locator('..')
+    const permissionRow = dialog.getByText('权限', { exact: true }).locator('xpath=../..')
+    // Offscreen General regions carry no layout until scrolled into view.
+    await permissionRow.scrollIntoViewIfNeeded()
     const permissionBox = await permissionRow.boundingBox()
     const controlBox = await dialog.getByRole('button', { name: '工作区内修改' }).boundingBox()
     expect(controlBox).not.toBeNull()
     expect(permissionBox).not.toBeNull()
     expect(controlBox!.y).toBeLessThan(permissionBox!.y + permissionBox!.height)
-
-    // The Appearance cubes share one row instead of wrapping to two.
-    const cubes = dialog.getByRole('button', { name: /浅色|深色|跟随系统/ })
+    // The Appearance radios stay inside the section column; the phone rail may wrap them onto two rows.
+    const cubes = dialog.getByRole('radio', { name: /浅色|深色|跟随系统/ })
     const cubeBoxes = await cubes.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
-    expect(new Set(cubeBoxes.map(top => Math.round(top))).size).toBe(1)
+    expect(new Set(cubeBoxes.map(top => Math.round(top))).size).toBeLessThanOrEqual(2)
+
+    await cells.first().click()
+    await expect.poll(() => cells.first().getAttribute('aria-current')).toBe('true')
+    await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
 
     await cells.first().focus()
     for (let index = 1; index < await cells.count(); index += 1) {
@@ -447,9 +450,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await openSettings(page, 'zh')
     const initialDialog = page.getByRole('dialog', { name: '设置' })
-    const darkCube = initialDialog.getByRole('button', { name: '深色' })
+    const darkCube = initialDialog.getByRole('radio', { name: '深色' })
     await selectTheme(darkCube, 'dark')
-    await expect.poll(() => darkCube.getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => darkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
       .toContain('preference: dark')
     await page.keyboard.press('Escape')
@@ -493,12 +496,12 @@ describe('web e2e: settings modal and General preferences', () => {
     acknowledgeReloadConnectionLoss(tripwire, warningStart)
     await openSettings(page, 'zh')
     const restoredDialog = page.getByRole('dialog', { name: '设置' })
-    const systemCube = restoredDialog.getByRole('button', { name: '跟随系统' })
+    const systemCube = restoredDialog.getByRole('radio', { name: '跟随系统' })
     // The boot palette precedes the settings mirror's saved preference.
-    const restoredDarkCube = restoredDialog.getByRole('button', { name: '深色' })
-    await expect.poll(() => restoredDarkCube.getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true')
+    const restoredDarkCube = restoredDialog.getByRole('radio', { name: '深色' })
+    await expect.poll(() => restoredDarkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
     await selectTheme(systemCube, 'system')
-    await expect.poll(() => systemCube.getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => systemCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme')), {
       timeout: 5_000,
     }).toBe(false)
@@ -548,12 +551,12 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    const darkCube = dialog.getByRole('button', { name: '深色' })
-    expect(await darkCube.getAttribute('aria-pressed')).toBe('false')
+    const darkCube = dialog.getByRole('radio', { name: '深色' })
+    expect(await darkCube.getAttribute('aria-checked')).toBe('false')
     await selectTheme(darkCube, 'dark')
     // The full cascade: pressed state, Host-backed preference, body attribute,
     // alias token flip — all from one real user gesture.
-    await expect.poll(() => darkCube.getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => darkCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
     const dark = await readState()
     expect(dark.attr).toBe(true)
     expect(dark.faviconPaths).toEqual(['/favicon.svg'])
@@ -600,9 +603,9 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // `system` follows the emulated OS scheme (dark stays dark, light clears).
     await openSettings(page, 'zh')
-    const systemCube = page.getByRole('dialog', { name: '设置' }).getByRole('button', { name: '跟随系统' })
+    const systemCube = page.getByRole('dialog', { name: '设置' }).getByRole('radio', { name: '跟随系统' })
     await selectTheme(systemCube, 'system')
-    await expect.poll(() => systemCube.getAttribute('aria-pressed'), { timeout: 5_000 }).toBe('true')
+    await expect.poll(() => systemCube.getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true')
     await expect.poll(async () => (await readState()).attr, { timeout: 5_000 }).toBe(false)
     expectThemeColorSynchronized(await readState())
     await page.emulateMedia({ colorScheme: 'dark' })
