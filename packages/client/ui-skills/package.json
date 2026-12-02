@@ -46,7 +46,6 @@
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
-        "@deepseek-ai/dsh-skill-install",
         "@deepseek-ai/dsh-api-remotes"
       ]
     }

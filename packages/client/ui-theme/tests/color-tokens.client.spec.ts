@@ -13,6 +13,7 @@ const EXEMPT_FILES: Record<string, string> = {
   'packages/client/ui-primitives/src/ansi.ts': 'ANSI SGR palette mapping',
   'packages/client/web/src/boot-page.module.css': 'boot page paints before ui-theme loads',
   'packages/client/web/src/base.css': 'shell fallbacks before ui-theme loads',
+  'packages/experimental/client-ui-im/src/client/ImCard.module.css': 'QR quiet zone stays light in every palette so the code scans',
 }
 
 /** Alpha masks and box-shadow ink are geometry, not themed surface or label colors. */
