@@ -462,10 +462,7 @@ export function conversationContextKey(kind: string, id: string): string {
   return `${kind.length}:${kind}${id}`
 }
 
-/** Open Settings through the sidebar account menu.
- * @param page - browser page with the mounted sidebar.
- * @param locale - current UI language.
- */
+/** Open Settings through the sidebar account menu, landing on the General section. */
 export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<void> {
   const menu = {
     en: /account menu|more account options/iu,
@@ -483,6 +480,11 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
   }
   await trigger.click()
   await page.getByRole('menuitem', { name: labels[locale], exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: labels[locale], exact: true })
+  await dialog.waitFor({ timeout: 10_000 })
+  const general = { en: 'General', zh: '通用设置', ja: '一般' } as const
+  const section = dialog.getByRole('button', { name: general[locale], exact: true })
+  if (await section.count() > 0) await section.click()
 }
 
 /**
@@ -493,12 +495,6 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
  */
 export async function openGeneralSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<Locator> {
   await openSettings(page, locale)
-  const names = {
-    en: { dialog: 'Settings', general: 'General' },
-    zh: { dialog: '设置', general: '通用设置' },
-    ja: { dialog: '設定', general: '一般' },
-  } as const
-  const dialog = page.getByRole('dialog', { name: names[locale].dialog, exact: true })
-  await dialog.getByRole('button', { name: names[locale].general, exact: true }).click()
-  return dialog
+  const dialogs = { en: 'Settings', zh: '设置', ja: '設定' } as const
+  return page.getByRole('dialog', { name: dialogs[locale], exact: true })
 }
