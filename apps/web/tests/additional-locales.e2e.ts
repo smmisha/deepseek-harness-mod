@@ -8,12 +8,12 @@ import { acknowledgeReloadConnectionLoss, captureStableAria, compareOrRefreshGol
 import { saveFailureShot } from './support.ts'
 
 const languages = [
-  ['es', 'es-MX', 'Menú de cuenta', 'Configuración', 'Complementos', 'Idioma', 'Español'],
-  ['fr', 'fr-CA', 'Menu du compte', 'Paramètres', 'Plugins', 'Langue', 'Français'],
-  ['de', 'de-DE', 'Kontomenü', 'Einstellungen', 'Plugins', 'Sprache', 'Deutsch'],
-  ['ru', 'ru-RU', 'Меню аккаунта', 'Настройки', 'Плагины', 'Язык', 'Русский'],
-  ['uk', 'uk-UA', 'Меню облікового запису', 'Налаштування', 'Плагіни', 'Мова', 'Українська'],
-  ['pt', 'pt-BR', 'Menu da conta', 'Configurações', 'Plug-ins', 'Idioma', 'Português'],
+  ['es', 'es-MX', 'Más opciones de cuenta', 'Configuración', 'Complementos', 'Idioma', 'Español'],
+  ['fr', 'fr-CA', 'Plus d\'options de compte', 'Paramètres', 'Plugins', 'Langue', 'Français'],
+  ['de', 'de-DE', 'Mehr Kontooptionen', 'Einstellungen', 'Plugins', 'Sprache', 'Deutsch'],
+  ['ru', 'ru-RU', 'Ещё параметры аккаунта', 'Настройки', 'Плагины', 'Язык', 'Русский'],
+  ['uk', 'uk-UA', 'Більше параметрів облікового запису', 'Налаштування', 'Плагіни', 'Мова', 'Українська'],
+  ['pt', 'pt-BR', 'Mais opções de conta', 'Configurações', 'Plug-ins', 'Idioma', 'Português'],
 ] as const
 
 it.each(languages)('selects %s from the browser, localizes metadata and persists an explicit choice', async (id, tag, accountMenu, settings, plugins, language, label) => {
