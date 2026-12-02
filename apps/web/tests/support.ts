@@ -493,6 +493,12 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
  * @param locale - current UI language.
  * @returns the open Settings dialog.
  */
+/** Request the immediate stop from the composer's split stop control. */
+export async function stopImmediately(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Stop options' }).click()
+  await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
+}
+
 export async function openGeneralSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<Locator> {
   await openSettings(page, locale)
   const dialogs = { en: 'Settings', zh: '设置', ja: '設定' } as const

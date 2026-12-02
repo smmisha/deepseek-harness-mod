@@ -27,7 +27,7 @@ import {
   compareOrRefreshGolden, fixtureUserPrompts,
   launchWebScaffold, recordFixture, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, saveFailureShot, writeComposerDraft } from './support.ts'
+import { connectFreshWorkspace, newEnglishPage, saveFailureShot, stopImmediately, writeComposerDraft } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/live-interactions', import.meta.url))
 const FIXTURE = join(SNAPSHOT_DIR, 'session.v3.jsonl')
@@ -189,7 +189,7 @@ describe('web e2e: live-turn interactions (cancel / error / retry)', () => {
     const stopButton = page.getByRole('button', { name: 'Finish step, then stop' })
     await stopButton.hover()
     await page.getByRole('tooltip', { name: 'Finish step, then stop Esc Esc', exact: true }).waitFor()
-    await stopButton.click()
+    await stopImmediately(page)
     await settled
     expect(turnEndReasons(sessionEvents).at(-1)).toBe('aborted')
     // Composer recovered; no streaming node lingers. The host settled first
