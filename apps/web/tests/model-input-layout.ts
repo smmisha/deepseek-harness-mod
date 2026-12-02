@@ -37,7 +37,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
     expect(Math.abs(context.y - output.y)).toBeLessThan(1)
     expect(types.y).toBeGreaterThanOrEqual(Math.max(context.y + context.height, output.y + output.height))
     expect(types.width).toBeGreaterThan(context.width)
-    if (geometry.contentWidth <= 440) {
+    if (geometry.contentWidth <= 432) {
       expect(name.y).toBeGreaterThanOrEqual(id.y + id.height)
       expect(name.width).toBeGreaterThan(id.width)
       expect(context.y).toBeGreaterThanOrEqual(name.y + name.height)
@@ -66,7 +66,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       await check()
     }
     await page.setViewportSize({ width: 1680, height: 1000 })
-    for (const width of [440, 441]) {
+    for (const width of [431, 433]) {
       await entry.evaluate((element, width) => {
         element.style.boxSizing = 'content-box'
         element.style.width = `${String(width)}px`
