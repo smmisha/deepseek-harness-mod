@@ -3,15 +3,16 @@ import type { RefObject } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DesktopOnboardingProps } from './onboarding-contract.ts'
 import { OnboardingIllustration } from './OnboardingIllustration.tsx'
-import art from './assets/onboarding-recharge.webp'
-import artDark from './assets/onboarding-recharge-dark.webp'
-import artZh from './assets/onboarding-recharge-zh.webp'
-import artZhDark from './assets/onboarding-recharge-zh-dark.webp'
+import { onboardingArtworkLanguage } from './onboarding-artwork.ts'
+import art from './contract/assets/onboarding-recharge.webp'
+import artDark from './contract/assets/onboarding-recharge-dark.webp'
+import artZh from './contract/assets/onboarding-recharge-zh.webp'
+import artZhDark from './contract/assets/onboarding-recharge-zh-dark.webp'
 import css from './DesktopOnboarding.module.css'
 
 /** @param props - credit facts, localized content and recharge/navigation actions. @returns the credit step. */
-export function OnboardingCreditStep({ t, locale, heading, busy, funded, canRecharge, onContinue, onRecharge, onLater }:
-  Pick<DesktopOnboardingProps, 't' | 'locale'> & {
+export function OnboardingCreditStep({ t, language, heading, busy, funded, canRecharge, onContinue, onRecharge, onLater }:
+  Pick<DesktopOnboardingProps, 't' | 'language'> & {
     heading: RefObject<HTMLHeadingElement>
     busy: boolean
     funded: boolean
@@ -20,8 +21,9 @@ export function OnboardingCreditStep({ t, locale, heading, busy, funded, canRech
     onRecharge: () => void
     onLater: () => void
   }) {
+  const artwork = onboardingArtworkLanguage(language)
   return <div className={`${css.content} ${css.credit}`}>
-    <OnboardingIllustration className={css.creditIllustration} src={locale === 'zh' ? artZh : art} darkSrc={locale === 'zh' ? artZhDark : artDark} />
+    <OnboardingIllustration className={css.creditIllustration} src={artwork === 'zh' ? artZh : art} darkSrc={artwork === 'zh' ? artZhDark : artDark} />
     <div className={css.copy}>
       <h1 id="desktop-onboarding-title" ref={heading} tabIndex={-1}>{t('onboardingCredit')}</h1>
       <p className={css.heroDescription}>{t('onboardingCreditDescription')}</p>

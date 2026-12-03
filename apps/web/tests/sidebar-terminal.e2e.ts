@@ -52,7 +52,8 @@ async function selectTerminalTheme(page: Page, name: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   const [response] = await Promise.all([
     page.waitForResponse(candidate => new URL(candidate.url()).pathname === '/api/settings/mutate' && candidate.request().method() === 'POST'),
-    dialog.getByRole('button', { name, exact: true }).click(),
+    dialog.getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name, exact: true })
+      .evaluate((element: HTMLInputElement) => { element.click() }),
   ])
   expect(response.ok()).toBe(true)
   await page.keyboard.press('Escape')

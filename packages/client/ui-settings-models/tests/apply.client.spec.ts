@@ -37,23 +37,24 @@ async function bench(mock = RemoteMock.create().load(remoteDefaultResponses), se
   const locale = new LocaleRuntime(ctx)
   locale.setLocale('zh')
   ctx.provide('locale', locale)
+  const llm = {
+    listProviders: vi.fn(() => Promise.resolve({ ok: true as const, value: [] })),
+    listConfigurableProviders: vi.fn(() => Promise.resolve({ ok: true as const, value: [] })),
+    discoverModels: vi.fn(() => Promise.resolve({ ok: true as const, value: [] })),
+    ...services,
+  }
   const remote = new TestRemote(ctx, {
     credentials: {
       describe: vi.fn(() => Promise.resolve({ ok: true, value: {} })),
       set: vi.fn(),
       unset: vi.fn(),
     },
-    llm: {
-      listProviders: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
-      listConfigurableProviders: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
-      discoverModels: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
-      ...services,
-    },
+    llm,
     settings: mock.remote.settings,
     session: { initializeDefaultModel: vi.fn(async () => ({ ok: true, value: undefined })) },
   })
   await ctx.plugin({ inject: [...settingsInject], apply: settingsApply }).await()
-  return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, remote }
+  return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, remote, llm }
 }
 
 function declare(slots: SlotRegistry): () => void {

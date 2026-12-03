@@ -433,7 +433,7 @@ Source: [`packages/experimental/plugin-recommendations/src/index.ts`](../../pack
 
 ### `ctx.pluginRegistryProbe` — `PluginRegistryProbe`
 
-Compares public registry responses on the Host; the Client owns the initial selection.
+Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.
 
 ```ts cordis-catalog
 /**
@@ -443,6 +443,12 @@ Compares public registry responses on the Host; the Client owns the initial sele
  * @throws rejects when the service has been unloaded.
  */
 @Remote async fastest(): Promise<string | null>
+
+/**
+ * Read the bundles whose configuration also opens as a Settings section.
+ * @returns the configured `{ package, label }` rules, in Settings order.
+ */
+@Remote settingsSections(): Promise<SettingsSection[]>
 ```
 
 Source: [`packages/client/ui-plugin-manager/src/index.ts`](../../packages/client/ui-plugin-manager/src/index.ts)

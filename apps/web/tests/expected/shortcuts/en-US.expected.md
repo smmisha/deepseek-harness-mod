@@ -54,6 +54,9 @@
       - listitem:
         - button "Edit shortcut for Close current page or window"
         - text: Close current page or window Ctrl + Alt + W
+      - listitem:
+        - button "Edit shortcut for Switch reasoning effort"
+        - text: Switch reasoning effort Ctrl + Shift + E
   - region "Message input":
     - heading "Message input" [level=3]
     - list:
@@ -62,7 +65,7 @@
       - listitem: New line Shift + Enter
       - listitem: Send message Enter
       - listitem: Open command menu /
-      - listitem: Stop generating Esc Esc
+      - listitem: Finish step, then stop Esc Esc
   - region "Menus and dialogs":
     - heading "Menus and dialogs" [level=3]
     - list:

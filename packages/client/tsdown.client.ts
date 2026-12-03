@@ -7,10 +7,10 @@
  * and injects a tagged style at factory execution, while `x.css?inline`
  * exports compiled text for a plugin-owned lifecycle effect. The virtual
  * loaders register each real stylesheet as a watch dependency. Images under
- * `src/client/assets/`, imported from Client code or referenced by relative
- * `url()` in the package's own stylesheets, are emitted under `lib/assets/`
- * with their content revision in the file name and become document-relative
- * URLs served by the
+ * `src/client/assets/` or `src/client/contract/assets/`, imported from Client
+ * code or referenced by relative `url()` in the package's own stylesheets, are
+ * emitted under `lib/assets/` with their content revision in the file name and
+ * become document-relative URLs served by the
  * client-modules asset route; such a package exports `./assets/*` as
  * `./lib/assets/*`, and its Node Client face rejects asset imports.
  * Non-experimental client outputs reject experimental module and stylesheet
@@ -123,8 +123,9 @@ function browserSourcePath(source: string, sourcemapPath: string): string {
  * @param packageDir - the package's own directory, normally the config's
  * `import.meta.dirname`. Its `package.json` name is the plugin id stamped into
  * the __ModuleLoader__.load handoff and onto the injected style tags, and the
- * owner segment of its asset URLs; its `src/client/assets/` holds the only
- * images the browser bundle may reference.
+ * owner segment of its asset URLs; its `src/client/assets/` and
+ * `src/client/contract/assets/` hold the only images the browser bundle may
+ * reference.
  * @param libEntry - node-half entries.
  * @param options - phase placement, lib overrides, optional independently bundled Node Client, companion configs, and per-file Client banner.
  * @returns ENV-selected tsdown config for the current build face.
@@ -511,6 +512,18 @@ function asyncChunkRequirePlugin(): TsdownPlugin {
 /** Emitted asset directory below the browser config's `lib` outDir, published as {@link PACKAGE_ASSET_FILES_ENTRY}. */
 const ASSET_OUTPUT_DIR = posix.relative('lib', PACKAGE_ASSET_FILES_ENTRY)
 
+/**
+ * Source roots inside `src/client` whose files become package assets, in
+ * attribution order. A referenced file is emitted below the first root that
+ * contains it, so both roots publish the same `lib/assets/` layout. The
+ * contract root lets top-level modules and domain modules share one image
+ * without an import that crosses the client domain graph.
+ */
+const ASSET_SOURCE_ROOTS = ['assets', 'contract/assets'] as const
+
+/** Human-readable form of {@link ASSET_SOURCE_ROOTS} for diagnostics. */
+const ASSET_SOURCE_LABELS = ASSET_SOURCE_ROOTS.map(root => `src/client/${root}`).join(' or ')
+
 /** Characters the asset route rejects in a decoded path segment, because Node resolves export subpaths as URL text. */
 const UNSERVABLE_ASSET_SEGMENT = /[%#?\\\0]/
 
@@ -580,11 +593,14 @@ interface PackageAssets {
 
 /**
  * Build the package-asset rules of one dynamic browser bundle. A referenced
- * file must lie under the package's own `src/client/assets/`, have a supported
- * extension, and be published by the `./assets/*` export; it is emitted once
- * per build under `lib/assets/` at its relative path with the content revision
- * inserted before the extension, and the reference compiles to the module loader's
- * synchronous resolver call on its document-relative URL.
+ * file must lie under the package's own `src/client/assets/` or
+ * `src/client/contract/assets/`, have a supported extension, and be published
+ * by the `./assets/*` export; it is emitted once per build under `lib/assets/`
+ * at its path below the matching root with the content revision inserted
+ * before the extension, and the reference compiles to the module loader's
+ * synchronous resolver call on its document-relative URL. The contract root
+ * exists so a top-level module and a domain module can share one image without
+ * crossing the client domain graph.
  * A one-shot build deletes files under `lib/assets/` that it did not emit; a
  * watch build keeps them for pages still running an earlier generation.
  * @param manifest - the package's own manifest, naming the URL owner and declaring the asset export.
@@ -594,7 +610,7 @@ interface PackageAssets {
 function packageAssets(manifest: PackageManifest, packageDir: string): PackageAssets {
   const name = manifest.name
   const sourceDir = resolvePath(packageDir, 'src')
-  const assetsDir = resolvePath(sourceDir, 'client', 'assets')
+  const assetsDirs = ASSET_SOURCE_ROOTS.map(root => resolvePath(sourceDir, 'client', root))
   /** Reference of every asset emitted in the current build, keyed by its real path. */
   const references = new Map<string, string>()
 
@@ -607,8 +623,11 @@ function packageAssets(manifest: PackageManifest, packageDir: string): PackageAs
     }
     const emitted = references.get(realPath)
     if (emitted !== undefined) return emitted
-    const below = pathBelow(realDirectory(assetsDir), realPath)
-    if (below === undefined) throw new Error(`tsdown: ${name}: ${file} is outside src/client/assets; move the asset there`)
+    const below = assetsDirs.reduce<string | undefined>(
+      (match, dir) => match ?? pathBelow(realDirectory(dir), realPath),
+      undefined,
+    )
+    if (below === undefined) throw new Error(`tsdown: ${name}: ${file} is outside ${ASSET_SOURCE_LABELS}; move the asset there`)
     const assetPath = below.split(sep).join('/')
     if (assetPath.split('/').some(segment => UNSERVABLE_ASSET_SEGMENT.test(segment) || segment.toLowerCase() === 'node_modules')) {
       throw new Error(`tsdown: ${name}: ${file} has a node_modules path segment or one containing %, #, ?, \\ or NUL, which the asset route cannot serve; rename it`)

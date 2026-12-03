@@ -2,7 +2,7 @@
 // reveals the caret, and holds no second scroll offset.
 //
 // The composer is ONE contenteditable surface (see
-// packages/client/ui-conversation/src/client/skeleton/InputBar.module.css):
+// packages/client/ui-conversation/src/client/input/InputBar.module.css):
 // the Lexical editor's root carries the glyphs, the selection and the caret
 // together, grows with its content, and `[data-input-scroll]` — the
 // composer's single scrolling box — caps it at 14 lines. With one surface
@@ -299,8 +299,13 @@ describe('web e2e: composer draft scrolling', () => {
     const top = await measureComposer(page)
     await surface(page).hover()
     await page.mouse.wheel(0, 2000)
-    await expect.poll(async () => (await measureComposer(page)).scrollTop, { timeout: 10_000 })
-      .toBeGreaterThan(0)
+    // Wheel movement eases, so wait for the offset to settle at the end before
+    // recording the bottom state: a mid-animation sample would report the last
+    // line as off screen and pin an unrelated frame of the scroll.
+    await expect.poll(async () => {
+      const m = await measureComposer(page)
+      return m.scrollTop === m.scrollMax
+    }, { timeout: 10_000 }).toBe(true)
     const bottom = await measureComposer(page)
     await typeDraft(page, [...DRAFT_ROWS, ''])
     await surface(page).hover()

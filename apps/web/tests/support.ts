@@ -462,14 +462,16 @@ export function conversationContextKey(kind: string, id: string): string {
   return `${kind.length}:${kind}${id}`
 }
 
-/** Open Settings through the sidebar account menu.
- * @param page - browser page with the mounted sidebar.
- * @param locale - current UI language.
- */
+/** Open Settings through the sidebar account menu, landing on the General section. */
 export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<void> {
-  const labels = { en: ['Account menu', 'Settings'], zh: ['账号菜单', '设置'], ja: ['アカウントメニュー', '設定'] } as const
+  const menu = {
+    en: /account menu|more account options/iu,
+    zh: /账号菜单|更多账号选项/u,
+    ja: /アカウントメニュー|その他のアカウント操作/u,
+  } as const
+  const labels = { en: 'Settings', zh: '设置', ja: '設定' } as const
   const trigger = page.getByRole('button', {
-    name: labels[locale][0], exact: true, includeHidden: true,
+    name: menu[locale], includeHidden: true,
   })
   await trigger.waitFor({ state: 'attached' })
   await revealNavigationDrawer(page, locale)
@@ -477,5 +479,28 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
     await page.getByRole('button', { name: { en: 'Open sidebar', zh: '打开侧边栏', ja: 'サイドバーを開く' }[locale], exact: true }).click()
   }
   await trigger.click()
-  await page.getByRole('menuitem', { name: labels[locale][1], exact: true }).click()
+  await page.getByRole('menuitem', { name: labels[locale], exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: labels[locale], exact: true })
+  await dialog.waitFor({ timeout: 10_000 })
+  const general = { en: 'General', zh: '通用设置', ja: '一般' } as const
+  const section = dialog.getByRole('button', { name: general[locale], exact: true })
+  if (await section.count() > 0) await section.click()
+}
+
+/**
+ * Open the Settings dialog on the General section that owns the Chat preference rows.
+ * @param page - browser page with the mounted sidebar.
+ * @param locale - current UI language.
+ * @returns the open Settings dialog.
+ */
+/** Request the immediate stop from the composer's split stop control. */
+export async function stopImmediately(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Stop options' }).click()
+  await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
+}
+
+export async function openGeneralSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<Locator> {
+  await openSettings(page, locale)
+  const dialogs = { en: 'Settings', zh: '设置', ja: '設定' } as const
+  return page.getByRole('dialog', { name: dialogs[locale], exact: true })
 }

@@ -15,7 +15,7 @@ import type {
   ChatNode, ChatNodeHookContext, ChatNodeOwnerProps, ChatSnapshot, UserBeforeOwnerProps,
   ChatViewSlotProps, CommandNode, CompactionSummaryNode, ContextMessageNode, ConversationNode,
   LegacyConversationSlice, ModelRetryNode, StartedToolCall, SteeringMessageNode,
-  ToolCallBlock, ToolResultNode, TurnErrorNode, TurnMaxTokensNode,
+  ToolCallBlock, ToolResultNode, TurnErrorNode, TurnMaxTokensNode, TurnReasoningLimitNode,
   TranscriptViewMode, UserContentInput, UserMessageNode,
 } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {
@@ -47,7 +47,7 @@ import { AssistantNodeView } from '../src/client/chat/AssistantNodeView.tsx'
 import { CommandNodeView, ManualCompactionNodeView } from '../src/client/chat/CommandNodeView.tsx'
 import {
   CompactionNodeView, ContextMessageNodeView, RetryNodeView, TurnErrorNodeView,
-  TurnMaxTokensNodeView, UnknownNodeView, UserMessageNodeView,
+  SteeringMessageNodeView, TurnMaxTokensNodeView, TurnReasoningLimitNodeView, UnknownNodeView, UserMessageNodeView,
 } from '../src/client/chat/MessageItem.tsx'
 import { TurnTailNodeView } from '../src/client/chat/TurnTailNodeView.tsx'
 import { TurnProcessNodeView } from '../src/client/chat/TurnProcessNodeView.tsx'
@@ -211,6 +211,9 @@ const turnError = (seq: number, code?: string): TurnErrorNode => ({
 const turnMaxTokens = (seq: number): TurnMaxTokensNode => ({
   kind: 'turn-max-tokens', seq, time: seq * 1_000, turn: 1, step: 0,
 })
+const turnReasoningLimit = (seq: number, limit: 'seconds' | 'tokens', value: number): TurnReasoningLimitNode => ({
+  kind: 'turn-reasoning-limit', seq, time: seq * 1_000, turn: 1, step: 0, limit, value,
+})
 const toolResult = (seq: number, callId: string, name = 'bash'): ToolResultNode => ({
   kind: 'tool-result', seq, time: seq * 1_000, callId,
   name, args: PartialArguments.fromText(`{"command":"cmd-${callId}","description":"run ${callId}"}`),
@@ -337,7 +340,7 @@ function HarnessChatNode({
     case 'user':
       return <UserMessageNodeView {...nodeProps} node={owner.node} renderSlotChain={renderUserChain} />
     case 'steering':
-      return <UserMessageNodeView {...nodeProps} node={owner.node} renderSlotChain={() => null} />
+      return <SteeringMessageNodeView {...nodeProps} node={owner.node} />
     case 'context':
       return <ContextMessageNodeView {...nodeProps} node={owner.node} />
     case 'assistant-step':
@@ -354,6 +357,8 @@ function HarnessChatNode({
       return <TurnErrorNodeView {...nodeProps} node={owner.node} />
     case 'turn-max-tokens':
       return <TurnMaxTokensNodeView {...nodeProps} node={owner.node} />
+    case 'turn-reasoning-limit':
+      return <TurnReasoningLimitNodeView {...nodeProps} node={owner.node} />
     case 'turn-process':
       return <TurnProcessNodeView {...nodeProps} node={owner.node} />
     case 'system-prompt':
@@ -493,6 +498,7 @@ function makeHarness(
     return <HarnessUserOrigin useRenderer={useOriginRenderer} owner={owner as UserBeforeOwnerProps} options={opts} />
   }
   const renderFactorySlot: PropsRenderFactories['renderFactorySlot'] = (name, owner) => {
+    if (name === 'conversation.chat.user.actions') return null
     if (name !== 'conversation.chat.user.content') throw new Error(`Unexpected Chat Factory: ${name}`)
     return renderUserContent(owner as UserContentInput, renderImages, props.t)
   }
@@ -522,6 +528,7 @@ function makeHarness(
   const props: HarnessStandardProps = {
     fileDrag,
     resolveFilePath: vi.fn((path: string) => path),
+    pendingSteer: { update: vi.fn(() => Promise.resolve()), notify: vi.fn() },
     renderFactorySlot,
     usePanelInfo: selector => selector({ activePanelId: null }),
     sessionId: SID,
@@ -557,6 +564,7 @@ function makeHarness(
       removeAttachment: () => {},
       pruneAttachments: () => {},
       submit: () => {},
+      focus: () => {},
     },
     useStore: bindSnapshotSelector(chat),
     actions: chat.actions,
@@ -578,6 +586,7 @@ function makeHarness(
     loadImage: vi.fn(() => Promise.reject(new Error('not used'))),
     chatScroll,
     forkAt,
+    editMessage: vi.fn(() => Promise.resolve()),
     // Absent-service default; mention tests override with a real resolver.
     fileMentions: () => undefined,
     t,
@@ -2697,6 +2706,22 @@ describe('ChatView', () => {
     expect(view.queryByText('本轮运行失败')).toBeNull()
   })
 
+  it('renders the reasoning-limit notice with the fired ceiling, distinct from turn errors', () => {
+    const seconds = makeHarness({ nodes: [user(1, 'try'), assistant(2, 'partial'), turnReasoningLimit(3, 'seconds', 30)] })
+    const secondsView = render(<seconds.ChatView {...seconds.props} />)
+    expect(secondsView.getAllByRole('status').map(status => status.textContent)).toEqual([
+      '推理已因上限停止模型推理时间超过 30 秒。请降低推理等级，或在「智能体循环」设置中提高上限。',
+    ])
+    cleanup()
+
+    const tokens = makeHarness({ nodes: [user(1, 'try'), assistant(2, 'partial'), turnReasoningLimit(3, 'tokens', 900)] })
+    const tokensView = render(<tokens.ChatView {...tokens.props} />)
+    expect(tokensView.getAllByRole('status').map(status => status.textContent)).toEqual([
+      '推理已因上限停止推理内容超过约 900 个 token。请降低推理等级，或在「智能体循环」设置中提高上限。',
+    ])
+    expect(tokensView.queryByText('本轮运行失败')).toBeNull()
+  })
+
   it('removes Inspect when trajectory is unavailable and restores it with the view', () => {
     const h = makeHarness({ nodes: [toolResult(3, 'a')] })
     const view = render(<h.ChatView {...h.props} inspectCall={undefined} />)
@@ -3626,6 +3651,25 @@ describe('ChatView', () => {
     expect(control?.textContent).toBe('已停止')
     expect(control?.disabled).toBe(true)
     expect(view.getByText('任务已停止')).toBeTruthy()
+  })
+
+  it('summarizes a graceful stop at its settled step, without elapsed time, and keeps it open', () => {
+    const answer: AssistantMessageNode = {
+      kind: 'assistant', seq: 2, time: 2_000, turn: 1, step: 1, blocks: [{ kind: 'text', text: 'answer' }],
+    }
+    const h = makeHarness({ chat: chatSnapshotFixture({
+      nodes: [user(1, 'hi'), answer],
+      turnTimings: new Map([[1, { startTime: 1_000, endTime: 20_000 }]]),
+      turnEnds: new Map([[1, 3]]),
+      turnEndReasons: new Map([[1, { kind: 'stopped' }]]),
+    }) })
+    const view = render(<h.ChatView {...h.props} />)
+    const control = turnProcessControl(view.container)
+    // The settled content stays visible; only the summary names the boundary.
+    expect(control?.textContent).toBe('当前步骤完成后已停止')
+    expect(control?.disabled).toBe(true)
+    expect(view.getByText('answer')).toBeTruthy()
+    expect(view.queryByText('已停止')).toBeNull()
   })
 
   it('withholds the usage-details trigger when turn usage is outside the window', () => {
@@ -4873,6 +4917,24 @@ describe('ChatView', () => {
     expect(within(held!).queryByRole('status')).toBeNull()
     act(() => { h.setChat({ turnEnds: new Map([[1, 2]]) }) })
     expect(column.querySelector('[data-chat-running]')).toBeNull()
+  })
+
+  it('names a pending stop in the running status row without adding transcript chrome', () => {
+    const h = makeHarness({ nodes: [user(1, 'do the thing'), assistant(2, 'working')] }, { running: true })
+    const view = render(<h.ChatView {...h.props} />)
+    const column = view.container.querySelector('[data-chat-flow]')!
+    const row = runningContent(view.container)
+    expect(row?.textContent).toBe('深度求索中')
+    act(() => { h.setSession({ stopRequested: 'graceful' }) })
+    // The same status row carries the pending ending: no second row and no
+    // banner joins the transcript.
+    expect(runningContent(view.container)).toBe(row)
+    expect(row?.textContent).toBe('正在完成当前步骤，随后停止')
+    expect(column.querySelectorAll('[data-chat-running]')).toHaveLength(1)
+    expect(within(column.querySelector<HTMLElement>('[data-chat-running]')!).getByRole('status').textContent)
+      .toBe('正在完成当前步骤，随后停止')
+    act(() => { h.setSession({ stopRequested: 'immediate' }) })
+    expect(row?.textContent).toBe('正在停止…')
   })
 
   it('marks the steering row whose data carries a batch start, and no other input', () => {

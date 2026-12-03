@@ -38,11 +38,11 @@ kind: "package-reference"
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-`src/client/index.ts` 调用 `ctx.locale.addLanguage({ id: 'uk', label: 'Українська', fallback: 'en' })`，然后对 `src/client/dictionaries.ts` 中的每个命名空间调用 `ctx.locale.register(namespace, 'uk', dictionary)`。单语言注册形式专为语言包提供，不会与拥有相同命名空间的内置插件冲突：一个命名空间可以为每种语言各持有一份词典。所有注册都是 effect，因此卸载本包只会移除它添加的语言和词典。
+`src/client/index.ts` 调用 `ctx.locale.addLanguage({ id: 'uk', label: 'Українська', fallback: 'en' })`，然后对 `src/client/locales/dictionaries.ts` 中的每个命名空间调用 `ctx.locale.register(namespace, 'uk', dictionary)`。单语言注册形式专为语言包提供，不会与拥有相同命名空间的内置插件冲突：一个命名空间可以为每种语言各持有一份词典。所有注册都是 effect，因此卸载本包只会移除它添加的语言和词典。
 
 `scripts/extract-english.cjs` 用 TypeScript 解析器读取包源码，返回每个 `ctx.locale.register` 调用背后的英文字典，包括由展开、导入常量和 `Array.join()` 文本构造的字典。一致性测试将该源与跟踪的乌克兰语文件比较：命名空间相同、key 及顺序相同、占位符与字面 token 相同。
 
-词典位于 `src/client/locales/`，每个命名空间一个模块；`src/client/dictionaries.ts` 是插件注册时使用的映射表。本包自带 `locale/*.json` 展示元数据，因此其插件行在所有随附语言（包括乌克兰语）下都有本地标题和描述。
+词典位于 `src/client/locales/`，每个命名空间一个模块；`src/client/locales/dictionaries.ts` 是插件注册时使用的映射表。本包自带 `locale/*.json` 展示元数据，因此其插件行在所有随附语言（包括乌克兰语）下都有本地标题和描述。
 
 <a id="further-exploration"></a>
 ## 延伸阅读

@@ -136,7 +136,7 @@ function UnknownStatus({ loading, t }: Pick<PermissionProps, 't'> & { loading: b
         <strong>{t(permission)}</strong>
         <PermissionDescription application={undefined} permission={permission} loading t={t} />
       </div> : <div><strong>{use}</strong></div>}
-      {loading ? <span className={css.buttonPlaceholder} aria-hidden /> : <span>{t('unknown')}</span>}
+      {loading ? <span className={css.buttonPlaceholder} aria-hidden /> : <span className={css.permissionStatus}>{t('unknown')}</span>}
     </div>
   })
 }
@@ -149,11 +149,11 @@ function WindowsStatus({ system, uncertain, t }: Pick<PermissionProps, 't'> & {
   return <>
     <div className={css.permission} role="group" aria-label={t('windowsDesktop')}>
       <div><strong>{t('windowsDesktop')}</strong><p>{t('windowsDesktopUse')}</p></div>
-      <span>{uncertain || system.sessionLocked === null ? t('unknown') : t(unlocked ? 'available' : 'locked')}</span>
+      <span className={css.permissionStatus}>{uncertain || system.sessionLocked === null ? t('unknown') : t(unlocked ? 'available' : 'locked')}</span>
     </div>
     <div className={css.permission} role="group" aria-label={t('windowsCapture')}>
       <div><strong>{t('windowsCapture')}</strong><p>{t('screenRecordingUse')}</p></div>
-      <span>{uncertain || system.sessionLocked === null ? t('unknown') : t(unlocked && system.captureAvailable ? 'available' : 'unavailable')}</span>
+      <span className={css.permissionStatus}>{uncertain || system.sessionLocked === null ? t('unknown') : t(unlocked && system.captureAvailable ? 'available' : 'unavailable')}</span>
     </div>
   </>
 }

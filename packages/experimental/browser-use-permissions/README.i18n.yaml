@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/browser-use-permissions/README.md
+/:
+  en: 22fb7f46d9a7a4f0
+  zh: 4b4839f219cf24cd
+/deepseek-ai-dsh-browser-use-permissions:
+  en: 69f93fc78a7f0eb5
+  zh: 4b6ffe3dfd267add
+/deepseek-ai-dsh-browser-use-permissions/summary:
+  en: 12f3d16a5499649f
+  zh: 1533617e9c08d6bc
+/deepseek-ai-dsh-browser-use-permissions/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 97c8bce6f125b5b5
+/deepseek-ai-dsh-browser-use-permissions/use-this-package:
+  en: e7fd415c96ec6a26
+  zh: 7ed35c8991c945df
+/deepseek-ai-dsh-browser-use-permissions/understand-the-implementation:
+  en: 4f0be1d759fac8e3
+  zh: d4d65ca8285c7236
+/deepseek-ai-dsh-browser-use-permissions/further-exploration:
+  en: 81ee5993e85ce00f
+  zh: 088f77d930a48188
+/deepseek-ai-dsh-browser-use-permissions/model-experience:
+  en: b8d79fc0d1a07227
+  zh: 02906c5e626d37e1
+/deepseek-ai-dsh-browser-use-permissions/model-experience/kv-cache-effect:
+  en: b411379e34c61fbf
+  zh: d4149cd4587d7108
+/deepseek-ai-dsh-browser-use-permissions/known-limitations-and-deferred-work:
+  en: 13c0382b9dac0c2b
+  zh: 388b6633d5723160
+/deepseek-ai-dsh-browser-use-permissions/known-limitations-and-deferred-work/dev-note:
+  en: 5dccdabac2eb5e24
+  zh: 4bfd2e0376d64330

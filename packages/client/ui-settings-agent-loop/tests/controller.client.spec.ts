@@ -35,26 +35,84 @@ function acceptWrites<T>(host: StubConfigForm<T>): void {
 
 /** The card plugin's context, scripted down to the namespaces a card reaches. */
 describe('AgentLoopCardController', () => {
-  it('saves the only field it owns', async () => {
+  it('saves every field it owns', async () => {
     const host = stubConfigForm<AgentLoopSettings>()
     acceptWrites(host)
     const controller = new AgentLoopCardController(host.scope)
     host.publish({
       status: 'ready',
       writable: true,
-      value: { maxParallelToolCalls: 10 },
-      base: { maxParallelToolCalls: 10 },
+      value: { maxParallelToolCalls: 10, maxReasoningSeconds: 0, maxReasoningTokens: 0 },
+      base: { maxParallelToolCalls: 10, maxReasoningSeconds: 0, maxReasoningTokens: 0 },
       user: {},
     })
     const face = controller.inject()
 
     face.edit('maxParallelToolCalls', '4')
+    face.edit('maxReasoningSeconds', '30')
+    face.edit('maxReasoningTokens', '900')
     face.save()
-    await vi.waitFor(() => { expect(host.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['maxParallelToolCalls'], value: 4 }], undefined) })
+    await vi.waitFor(() => {
+      expect(host.mutate).toHaveBeenCalledWith([
+        { op: 'set', path: ['maxParallelToolCalls'], value: 4 },
+        { op: 'set', path: ['maxReasoningSeconds'], value: 30 },
+        { op: 'set', path: ['maxReasoningTokens'], value: 900 },
+      ], undefined)
+    })
 
     expect(face.hooks.agentLoopCard.getSnapshot()).toMatchObject({
       dirty: false,
       maxParallelToolCalls: { text: '4', overridden: true },
+      maxReasoningSeconds: { text: '30', overridden: true },
+      maxReasoningTokens: { text: '900', overridden: true },
+    })
+  })
+
+  it('saves an emptied ceiling as the inherited default', async () => {
+    const host = stubConfigForm<AgentLoopSettings>()
+    acceptWrites(host)
+    const controller = new AgentLoopCardController(host.scope)
+    host.publish({
+      status: 'ready',
+      writable: true,
+      value: { maxParallelToolCalls: 10, maxReasoningSeconds: 30, maxReasoningTokens: 0 },
+      base: { maxParallelToolCalls: 10, maxReasoningSeconds: 0, maxReasoningTokens: 0 },
+      user: { maxReasoningSeconds: 30 },
+    })
+    const face = controller.inject()
+
+    face.edit('maxReasoningSeconds', '')
+    face.save()
+
+    await vi.waitFor(() => { expect(host.mutate).toHaveBeenCalledWith([{ op: 'unset', path: ['maxReasoningSeconds'] }], undefined) })
+    expect(face.hooks.agentLoopCard.getSnapshot()).toMatchObject({
+      dirty: false,
+      maxReasoningSeconds: { text: '0', overridden: false },
+    })
+  })
+
+  it('keeps a non-numeric ceiling staged and refuses the save', async () => {
+    const host = stubConfigForm<AgentLoopSettings>()
+    acceptWrites(host)
+    const controller = new AgentLoopCardController(host.scope)
+    host.publish({
+      status: 'ready',
+      writable: true,
+      value: { maxParallelToolCalls: 10, maxReasoningSeconds: 0, maxReasoningTokens: 0 },
+      base: { maxParallelToolCalls: 10, maxReasoningSeconds: 0, maxReasoningTokens: 0 },
+      user: {},
+    })
+    const face = controller.inject()
+
+    face.edit('maxReasoningTokens', 'ten thousand')
+    face.save()
+    await Promise.resolve()
+
+    expect(host.mutate).not.toHaveBeenCalled()
+    expect(face.hooks.agentLoopCard.getSnapshot()).toMatchObject({
+      dirty: true,
+      invalid: true,
+      maxReasoningTokens: { text: 'ten thousand', invalid: true },
     })
   })
 

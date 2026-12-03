@@ -207,7 +207,6 @@ flowchart LR
   pkg_skill_office["skill-office"]
   pkg_skill_sources["skill-sources"]
   svc_skillSources["ctx.skillSources<br/>Skill source switches"]
-  pkg_client_ui_skills["client-ui-skills"]
   svc_agents["ctx.agents<br/>Agent service"]
   pkg_acp["acp"]
   svc_agentDefaultModel["ctx.agentDefaultModel<br/>Default Agent model selection"]
@@ -219,6 +218,14 @@ flowchart LR
   pkg_mcp_oauth["mcp-oauth"]
   svc_mcpOAuth["ctx.mcpOAuth<br/>OAuth sign-in for MCP connectors"]
   pkg_client_ui_connectors["client-ui-connectors"]
+  pkg_im["im"]
+  svc_im["ctx.im<br/>Messenger-to-Session bridge"]
+  pkg_client_ui_im["client-ui-im"]
+  pkg_im_bundle["im-bundle"]
+  pkg_browser_use_permissions["browser-use-permissions"]
+  svc_browserPermissions["ctx.browserPermissions<br/>Site-scoped browser action grants"]
+  pkg_browser_use_runtime["browser-use-runtime"]
+  pkg_client_ui_browser_use["client-ui-browser-use"]
   pkg_schedule["schedule"]
   svc_schedule["ctx.schedule<br/>Host scheduled messages"]
   pkg_goal["goal"]
@@ -323,6 +330,11 @@ flowchart LR
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
   pkg_experimental_liveshare["experimental-liveshare"]
   svc_liveshareShares["ctx.liveshareShares<br/>Owner share management Remote"]
+  pkg_freechat["freechat"]
+  svc_freechatAdmin["ctx.freechatAdmin<br/>Free web chat administration Remote"]
+  svc_freeChatGuestPort["ctx.freeChatGuestPort<br/>Signed-in guest page port"]
+  pkg_usage["usage"]
+  svc_usage["ctx.usage<br/>Usage totals and account balance Remote"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -348,6 +360,7 @@ flowchart LR
   pkg_bash_local --> svc_shell
   pkg_bash_sandbox --> svc_shell
   pkg_browser_use --> svc_browserUse
+  pkg_browser_use_permissions --> svc_browserPermissions
   pkg_client_connection --> svc_connection
   pkg_client_file_upload --> svc_fileUploads
   pkg_client_modules --> svc_clientModules
@@ -387,6 +400,8 @@ flowchart LR
   pkg_experimental_worktree --> svc_worktrees
   pkg_file_reference --> svc_fileReferences
   pkg_file_reference_local --> svc_fileReferences
+  pkg_freechat --> svc_freeChatGuestPort
+  pkg_freechat --> svc_freechatAdmin
   pkg_fs --> svc_fs
   pkg_fs_local --> svc_fs
   pkg_fs_sandbox --> svc_fs
@@ -399,6 +414,7 @@ flowchart LR
   pkg_host_directory_picker_native --> svc_directoryPicker
   pkg_host_product_telemetry_otel --> svc_productTelemetry
   pkg_host_webserver --> svc_webServer
+  pkg_im --> svc_im
   pkg_inspector --> svc_inspector
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
@@ -478,6 +494,7 @@ flowchart LR
   pkg_tool_subagent --> svc_subagentModelSelection
   pkg_tools --> svc_tools
   pkg_typert_registry --> svc_typert
+  pkg_usage --> svc_usage
   pkg_user_approval --> svc_approval
   pkg_user_questions --> svc_userQuestions
   pkg_web --> svc_web
@@ -509,6 +526,8 @@ flowchart LR
   svc_attachments --> pkg_llm_pi_ai
   svc_attachments --> pkg_tool_fs
   svc_authorization --> pkg_llm_pi_ai
+  svc_browserPermissions --> pkg_browser_use_runtime
+  svc_browserPermissions --> pkg_client_ui_browser_use
   svc_browserUse --> pkg_experimental_browser_use_chrome_devtools_mcp
   svc_browserUse --> pkg_experimental_browser_use_playwright_mcp
   svc_browserUse --> pkg_experimental_browser_use_stagehand_native
@@ -534,9 +553,12 @@ flowchart LR
   svc_forge --> pkg_experimental_client_ui_forge
   svc_forge --> pkg_experimental_forge_session
   svc_forgeSession --> pkg_experimental_client_ui_forge
+  svc_freeChatGuestPort --> pkg_freechat
   svc_fs --> pkg_tool_fs
   svc_headlessStartup --> pkg_headless
   svc_hmr --> pkg_app_boot
+  svc_im --> pkg_client_ui_im
+  svc_im --> pkg_im_bundle
   svc_jobs --> pkg_api_job_controller
   svc_jobs --> pkg_tool_bash
   svc_jobs --> pkg_tool_jobs
@@ -600,7 +622,6 @@ flowchart LR
   svc_shell --> pkg_tool_pwsh
   svc_shellEnv --> pkg_tool_bash
   svc_shellEnv --> pkg_tool_pwsh
-  svc_skillSources --> pkg_client_ui_skills
   svc_skillSources --> pkg_skill_filesystem
   svc_skills --> pkg_tool_skill
   svc_speechToText --> pkg_experimental_api_speech_to_text
@@ -738,12 +759,14 @@ flowchart LR
 | `ctx.sessionProjections` | `core` | [`session-projection`](../packages/session/session-projection) | - | [`api-session-controller`](../packages/api/session-controller), [`tool-todo`](../packages/todo/tool-todo), [`session-title`](../packages/session/session-title) | - | 各领域注册由状态驱动的折叠单元；主动驱动过程维护每个会话的水位状态，Session controller 提供 baseline 并推送发生变化的值。 |
 | `ctx.sessionProjectionCache` | `core` | [`session-projection-cache`](../packages/session/session-projection-cache) | - | [`api-session-controller`](../packages/api/session-controller), [`session-query`](../packages/session-query/session-query), [`session-reference`](../packages/context/session-reference) | - | 按会话持久保存投影单元状态的检查点（节流检查点，以及轮次／结束／分离时的必选检查点），提供缓存投影视图，并加速 prepared Session 的投影恢复。 |
 | `ctx.skills` | `seam` | [`skill`](../packages/skill/skill) | [`sandbox-windows-acl`](../packages/sandbox/sandbox-windows-acl), [`skill-badge`](../packages/experimental/skill-badge), [`skill-filesystem`](../packages/skill/skill-filesystem), [`skill-office`](../packages/skill/skill-office) | [`tool-skill`](../packages/skill/tool-skill) | - | 合并提供方的 skill（技能）目录；tool-skill 渲染会话前缀目录，并加载完整的 skill 正文。 |
-| `ctx.skillSources` | `service` | [`skill-sources`](../packages/skill/skill-sources) | - | [`skill-filesystem`](../packages/skill/skill-filesystem), [`client-ui-skills`](../packages/client/ui-skills) | - | 持久保存来源与单个 skill 的开关以及读者添加的文件夹，回答一次可见性读取，并在写入后让每个已挂载提供方失效。 |
+| `ctx.skillSources` | `service` | [`skill-sources`](../packages/skill/skill-sources) | - | [`skill-filesystem`](../packages/skill/skill-filesystem) | - | 在 settings 中保存 profile 所属的来源开关与单个 skill（技能）开关、应用列表和已添加的文件夹，每次写入后让所有已注册的本地提供方失效。 |
 | `ctx.agents` | `core` | [`agent`](../packages/core/agent) | - | [`agent-loop`](../packages/core/agent-loop), [`acp`](../packages/acp/acp), [`subagent`](../packages/subagent/subagent) | - | 拥有实时 Agent 句柄、创建／恢复工厂 seam，以及进程本地的发起方传播。 |
 | `ctx.agentDefaultModel` | `core` | [`agent-default-model`](../packages/core/agent-default-model) | - | [`api-session-controller`](../packages/api/session-controller), [`headless`](../packages/bundle/headless) | - | Reads the default ModelSelection from volatile Config and saves selections through the profile editor. |
 | `ctx.agentLoop` | `bundle` | [`agent-loop`](../packages/core/agent-loop) | - | [`base`](../packages/bundle/base), [`sdk-minimal`](../packages/bundle/sdk-minimal) | - | 唯一的具体循环插件；扩展包依赖 dsh-agent 的事件和服务，而不依赖此包。 |
 | `ctx.mcpManager` | `core` | [`mcp-manager`](../packages/mcp/mcp-manager) | - | - | - | 依据自身 volatile servers 配置对账 mcp-client 实例，聚合它们的连接状态，并向管理界面提供 restart 与 probe。 |
-| `ctx.mcpOAuth` | `service` | [`mcp-oauth`](../packages/experimental/mcp-oauth) | - | [`client-ui-connectors`](../packages/experimental/client-ui-connectors), [`mcp-manager`](../packages/mcp/mcp-manager) | - | 发现授权服务器，执行浏览器 PKCE 或 GitHub device 登录，把授权存入凭据库，并通过回环令牌网关把已登录服务器贡献给管理器。 |
+| `ctx.mcpOAuth` | `service` | [`mcp-oauth`](../packages/experimental/mcp-oauth) | - | [`client-ui-connectors`](../packages/experimental/client-ui-connectors), [`mcp-manager`](../packages/mcp/mcp-manager) | - | 发现授权服务器，运行浏览器 PKCE 或 GitHub 设备登录，把授权存入凭据保险库，并通过 loopback token 网关向管理器贡献已登录的服务器。 |
+| `ctx.im` | `service` | [`im`](../packages/experimental/im) | - | [`client-ui-im`](../packages/experimental/client-ui-im), [`im-bundle`](../packages/experimental/im-bundle) | - | 拥有平台连接、适配器传输、所有者批准的发送者、确定性的聊天到 Session 绑定，以及按聊天划分的提示队列。 |
+| `ctx.browserPermissions` | `service` | [`browser-use-permissions`](../packages/experimental/browser-use-permissions) | - | `browser-use-runtime`, [`client-ui-browser-use`](../packages/experimental/client-ui-browser-use) | - | 最多保存 50 条有期限或永久的授权，覆盖页面操作、上传、下载和脚本；runtime 守卫在浏览器工具改变页面之前校验它们。 |
 | `ctx.schedule` | `core` | [`schedule`](../packages/schedule/schedule) | - | - | - | 独立于 Session 的加载状态存储任务，并将到期消息排入每个任务的目标 Session。 |
 | `ctx.goals` | `core` | [`goal`](../packages/goal/goal) | - | - | - | 从会话日志折叠带修订版本的目标状态，并将实时延续激活保留在进程本地。 |
 | `ctx.ssh` | `core` | [`ssh`](../packages/ssh/ssh) | - | [`fs-ssh`](../packages/ssh/fs-ssh), [`subprocess-ssh`](../packages/ssh/subprocess-ssh), [`sandbox-ssh`](../packages/ssh/sandbox-ssh) | - | 负责一条经过认证的 OpenSSH 连接、已安装辅助程序身份、独立程序流，以及配套远端提供方的断连清理。 |
@@ -776,5 +799,8 @@ flowchart LR
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | 拥有内存定义注册表、Host 半的 vm 沙箱和 request-run 往返流程；浏览器页面通过其 Remote 命名空间在线访问同一服务。 |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | 注册 Host inspect 提供方、镜像 Client 提供方 manifest，并通过动态 Cordis 传输路由 Client 查询。 |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
+| `ctx.freechatAdmin` | `service` | [`freechat`](../packages/experimental/freechat) | - | - | - | 通过已认证的 Host 连接服务插件页卡片：可用路由、每个会话一行（代次、轮次、更新时间与活跃状态），以及关闭某个会话当前网页会话的重置操作；代理的 bearer token 从不离开 Host。 |
+| `ctx.freeChatGuestPort` | `seam` | [`freechat`](../packages/experimental/freechat) | - | [`freechat`](../packages/experimental/freechat) | - | electron-guest 传输通过该端口执行每一段页面脚本；外壳以自己的已登录聊天页面提供它，没有外壳服务时由桌面 Host IPC 通道应答。 |
+| `ctx.usage` | `service` | [`usage`](../packages/experimental/usage) | - | - | - | 从已记录的会话事件服务“用量”页面：每 15 分钟的数据行及其 5 小时、每周和每月滚动合计，以及 DeepSeek 账户余额；浏览器端拥有设置中的预算与阈值提示。 |
 
 维护模式：混合模式。服务从 Cordis 声明中发现；接口、实现和消费方角色在 `scripts/gen-doc-graphs.ts` 中分类，并设有完整性守卫。

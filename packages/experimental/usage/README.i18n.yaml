@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/usage/README.md
+/:
+  en: 6ef17b33d4ef3236
+  zh: 3b8bf771b6aa1fd1
+/deepseek-ai-dsh-usage:
+  en: 6c7706a5cf8b3659
+  zh: 18e6400dd4c0660f
+/deepseek-ai-dsh-usage/summary:
+  en: 4750bb570edc6648
+  zh: 50e2140c69b6b509
+/deepseek-ai-dsh-usage/table-of-contents:
+  en: 65663b0d5dfa1600
+  zh: 9a71b7a52fe624ac
+/deepseek-ai-dsh-usage/use-this-package:
+  en: 223914ccbe970caa
+  zh: 33672bd277791bdb
+/deepseek-ai-dsh-usage/understand-the-implementation:
+  en: ab4b1b37fe6a6a82
+  zh: ec9b0ff70cab3de6
+/deepseek-ai-dsh-usage/further-exploration:
+  en: 07f97c55c2aee8ab
+  zh: 21598c1b90ea8c8b
+/deepseek-ai-dsh-usage/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-usage/model-experience/usage-totals-and-budget-warnings:
+  en: 06358bef371f0ea8
+  zh: b4c22745b4d018e0
+/deepseek-ai-dsh-usage/model-experience/usage-totals-and-budget-warnings/what-the-model-sees:
+  en: e1844ed8fd24a959
+  zh: ae4d8fd930bd2b01
+/deepseek-ai-dsh-usage/model-experience/usage-totals-and-budget-warnings/token-effect:
+  en: 417fc07e8297fa1a
+  zh: eba03e17f5cc2caf
+/deepseek-ai-dsh-usage/model-experience/usage-totals-and-budget-warnings/kv-cache-effect:
+  en: 2f85bbc509ec45c9
+  zh: 83e1989d4a27c7e2
+/deepseek-ai-dsh-usage/known-limitations-and-deferred-work:
+  en: 03d2d5f61ae1ea9d
+  zh: ddc39cecb5fe2c92
+/deepseek-ai-dsh-usage/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

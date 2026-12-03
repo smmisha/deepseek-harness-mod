@@ -104,6 +104,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'session/search': 'owner-only', // owner searches across Sessions
   'session/selectModel': 'owner-only', // owner selects a Session model
   'session/updateQueue': 'owner-only', // owner edits queued input
+  'session/editMessage': 'owner-only', // owner rewinds the Session to an edited message
   'session/workspacePathApplications': 'owner-only', // owner applies a Workspace path
   'credentials/describe': 'owner-only', // owner credentials; secrets never reach a reader
   'credentials/set': 'owner-only', // owner credentials; secrets never reach a reader
@@ -164,12 +165,20 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'productAnalytics/report': 'owner-only', // owner product analytics
   'productAnalytics/watchPolicy': 'owner-only', // owner product analytics
   'pluginRegistryProbe/fastest': 'owner-only', // owner plugin registry probe
+  'pluginRegistryProbe/settingsSections': 'owner-only', // owner plugin registry settings sections
   'sessionReferenceResolver/candidates': 'owner-only', // owner composer reference resolution
   'skillSources/describe': 'owner-only', // owner local skill inventory and source folders
   'skillSources/setSource': 'owner-only', // owner switches one local source on or off
   'skillSources/setSkill': 'owner-only', // owner switches one local skill on or off
   'skillSources/addFolder': 'owner-only', // owner adds a local skill folder
   'skillSources/removeFolder': 'owner-only', // owner removes an added skill folder
+  'skillInstall/catalogs': 'owner-only', // owner installs skills from the configured catalogs
+  'skillInstall/repository': 'owner-only', // owner reads a repository's skill folders
+  'skillInstall/previewRepository': 'owner-only', // owner previews a repository skill folder
+  'skillInstall/previewArchive': 'owner-only', // owner previews an imported archive
+  'skillInstall/previewFolder': 'owner-only', // owner previews a dropped skill folder
+  'skillInstall/installSkill': 'owner-only', // owner writes a skill into the owner's harness home
+  'skillInstall/removeSkill': 'owner-only', // owner deletes a skill this app installed
   'officeKit/generation': 'owner-only', // owner document export
   'officeKit/render': 'owner-only', // owner document export
   'speech/cancelPreparation': 'owner-only', // owner voice input
@@ -222,6 +231,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'userQuestions/answer': 'owner-only', // owner answers a pending question
   'userQuestions/attachWait': 'owner-only', // owner answers a pending question
   'llm/discoverModels': 'owner-only', // owner discovers models
+  'llm/refreshListing': 'owner-only', // owner reloads a followed model listing
   'web/listProviders': 'owner-only', // owner web search and fetch settings
   'agentPresets/list': 'owner-only', // owner agent presets
   'agentPresets/read': 'owner-only', // owner agent presets

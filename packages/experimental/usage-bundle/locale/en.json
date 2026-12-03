@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Token usage",
+    "description": "DeepSeek balance, budgets for five hours, a week, and a month, and statistics by day and model.",
+    "detail": "docs/DETAIL.md"
+  }
+}

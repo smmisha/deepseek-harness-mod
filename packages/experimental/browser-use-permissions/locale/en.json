@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Browser permissions",
+    "description": "Site-scoped grants that let the agent change pages, upload or download files, and run scripts."
+  }
+}

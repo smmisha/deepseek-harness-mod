@@ -159,6 +159,21 @@ export interface TurnMaxTokensNode {
   step: number
 }
 
+/** Durable notice for a turn stopped by the loop's reasoning-phase ceiling. */
+export interface TurnReasoningLimitNode {
+  kind: 'turn-reasoning-limit'
+  /** Seq of the owning turn/end event. */
+  seq: number
+  /** Unix epoch ms from the turn/end event. */
+  time: number
+  turn: number
+  step: number
+  /** Which configured ceiling stopped the model call. */
+  limit: 'seconds' | 'tokens'
+  /** Configured threshold that fired. */
+  value: number
+}
+
 /** A tool result paired (when in-window) with its call head. */
 export interface ToolResultNode {
   kind: 'tool-result'
@@ -264,6 +279,7 @@ export type ConversationNode =
   | ModelRetryNode
   | TurnErrorNode
   | TurnMaxTokensNode
+  | TurnReasoningLimitNode
   | ToolResultNode
   | CommandNode
   | CompactionSummaryNode

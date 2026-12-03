@@ -9,6 +9,7 @@
   - button "More conversation views"
 - text: Use cua_run_code to select test.fixture, retain its application and window objects, click Increment, and capture the window. In a second call reuse those objects and a retained counter, increment again, and report the observed count and available program tools. {{clock}}
 - button "Copy"
+- button "Edit message"
 - status: Completed
 - button "Completed in {{duration}}" [expanded]
 - button "Called tools and ran code" [expanded]
@@ -40,6 +41,6 @@
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash-Vision-Exp, reasoning effort high": DeepSeek-V4-Flash-Vision-Exp high
+- button "Select model, current DeepSeek-V4-Flash-Vision-Exp, reasoning effort High": DeepSeek-V4-Flash-Vision-Exp High
 - button "Send message" [disabled]
 - button "1 turns 3 steps"

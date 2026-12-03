@@ -41,8 +41,10 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
+import type { ModelKey } from './locales.ts'
 import css from './ModelSelect.module.css'
 import { orderModelProviders } from './provider-order.ts'
+import { effortOrder } from './effort-cycle.ts'
 
 /** Which pane the dropdown shows: the two-row root or one drilled-in list. */
 type Pane = 'root' | 'model' | 'effort'
@@ -52,6 +54,41 @@ interface EffortChoice {
   key: string
   effort: string | undefined
   label: string
+}
+
+/**
+ * Locale keys for the reasoning effort ids adapters commonly advertise. An id
+ * outside this table keeps the adapter's own level name, or the raw id when the
+ * level is no longer advertised.
+ */
+const KNOWN_EFFORT_KEYS: ReadonlyMap<string, ModelKey> = new Map([
+  ['off', 'effort.off'],
+  ['minimal', 'effort.minimal'],
+  ['low', 'effort.low'],
+  ['medium', 'effort.medium'],
+  ['high', 'effort.high'],
+  ['xhigh', 'effort.xhigh'],
+  ['max', 'effort.max'],
+])
+
+/**
+ * Name one reasoning effort in the interface language.
+ * @param t - the `model` namespace translator.
+ * @param level - the adapter-advertised level, absent when the saved effort is
+ * no longer advertised.
+ * @param id - the effort id the selection carries.
+ * @returns the localized name of a well-known id, otherwise the adapter's name,
+ * or the raw id when no level object exists.
+ */
+function effortName(
+  t: PropsLocale<'model'>['t'], level: ModelReasoningEffort | undefined, id: string,
+): string {
+  if (level === undefined) {
+    const known = KNOWN_EFFORT_KEYS.get(id)
+    return known === undefined ? id : t(known)
+  }
+  const known = KNOWN_EFFORT_KEYS.get(level.id)
+  return known === undefined ? level.name : t(known)
 }
 
 /**
@@ -134,19 +171,17 @@ export function ModelSelect(
       ? state.retainedEffort
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
-        : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
+        : effortName(t, reasoning.efforts.find(level => level.id === effectiveEffort), effectiveEffort)
+  // The cycle shortcut walks the same order, so the list and the shortcut agree.
   const effortChoices = useMemo<readonly EffortChoice[]>(() => reasoning === undefined
     ? []
-    : [
-      ...reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effort.providerDefault') }]
-        : [],
-      ...reasoning.efforts.map((effort: ModelReasoningEffort) => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-      })),
-    ], [reasoning, t])
+    : effortOrder(reasoning).map(effort => effort === undefined
+      ? { key: 'provider-default', effort: undefined, label: t('effort.providerDefault') }
+      : {
+        key: `effort:${effort}`,
+        effort,
+        label: effortName(t, reasoning.efforts.find((level: ModelReasoningEffort) => level.id === effort), effort),
+      }), [reasoning, t])
   const { pending } = state
   const busy = pending !== null
 

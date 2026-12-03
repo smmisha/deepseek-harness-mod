@@ -9,6 +9,8 @@
   - button "More conversation views"
 - text: Stream one TypeScript fence for the highlighting snapshot. {{clock}}
 - button "Copy"
+- button "Edit message" [disabled]
+- text: Available after the current response finishes
 - button "Context injection runtime-context"
 - button "Context injection skill-catalog"
 - button "Context injection time-context"
@@ -22,7 +24,8 @@
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write
 - button "Select model, current streaming-fence-highlight-test/streaming-fence": streaming-fence-highlight-test/streaming-fence
-- button "Stop generating"
+- button "Finish step, then stop"
+- button "Stop options"
 
 ---
 

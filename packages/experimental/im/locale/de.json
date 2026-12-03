@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "IM-Brücke",
+    "description": "Verbindet Messenger-Chats mit Harness-Sessions, je Chat eine Warteschlange und bestätigte Absender."
+  }
+}

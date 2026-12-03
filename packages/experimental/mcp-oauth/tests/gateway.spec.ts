@@ -333,3 +333,32 @@ it('closes active gateway connections within its teardown budget', async () => {
     await stop(server)
   }
 })
+
+it('rebinds after a close that is already in flight', async () => {
+  const { gw } = await gateway()
+  try {
+    await gw.listen()
+    const closing = gw.close()
+    const rebinding = gw.listen()
+    await closing
+    await rebinding
+    expect(gw.port).toBeGreaterThan(0)
+  } finally { await gw.close() }
+})
+
+it('waits for a bind that failed before closing', async () => {
+  const blocker = createServer(() => {})
+  await new Promise<void>((resolve) => { blocker.listen(0, '127.0.0.1', resolve) })
+  const address = blocker.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
+  const { gw } = await gateway({ port })
+  try {
+    const binding = gw.listen()
+    binding.catch(() => undefined)
+    await gw.close()
+    await expect(binding).rejects.toThrow()
+  } finally {
+    await gw.close()
+    await new Promise<void>((resolve) => { blocker.close(() => { resolve() }) })
+  }
+})

@@ -5,6 +5,8 @@
  * and clears temporary styles.
  */
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
+import { prefersReducedMotion } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { FlowMotionRows } from '../contract/flow-motion.ts'
 import { useSearchableHidden, type HiddenTransition } from './searchable-hidden.ts'
 
 const FADE_OUT_MS = 70
@@ -14,22 +16,6 @@ const CLOSE_MS = 110
 const SETTLE_SLACK_MS = 80
 const MOTION_SCOPE = '[data-chat-motion]'
 const EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
-
-/** Row-local operations supplied by the containing viewport. */
-export interface FlowMotionRows {
-  /** @param element - visible row. @param done - commits hidden state before idle callbacks run. */
-  collapse(element: HTMLElement, done: () => void): void
-  /** @param element - newly visible row to grow to its natural size. */
-  reveal(element: HTMLElement): void
-  /** @param element - row whose active transition should be cancelled without hiding it. */
-  cancelMotion(element: HTMLElement): void
-  /**
-   * Hide a row at once, outside a motion scope; the owning viewport measures the layout first.
-   * @param element - visible row.
-   * @param commit - applies the hidden state.
-   */
-  hideNow?(element: HTMLElement, commit: () => void): void
-}
 
 /** Geometry captured before one fold batch changes its boxes. */
 export interface InputFoldBox {
@@ -95,7 +81,7 @@ export interface FlowMotion extends FlowMotionRows {
  */
 export function motionEnabled(element: HTMLElement): boolean {
   if (element.closest(MOTION_SCOPE) === null) return false
-  return typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches
+  return !prefersReducedMotion()
 }
 
 /**
@@ -241,7 +227,7 @@ export function createFlowMotion(
       }
     }
     freezeTravelling()
-    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     let started: number | undefined
     let displacement = 0
     const settle = (finishCancelled: boolean): void => {
@@ -320,7 +306,7 @@ export function createFlowMotion(
     if (batch) return
     const current = [...boxes.values()].some(box => box.closing) ? driver() : null
     if (current !== null && runBatch(current)) return
-    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     // Without a batch, a held closing row finishes at once and a held revealing row starts its own transition.
     for (const box of [...boxes.values()]) {
       if (reduced || (box.held && box.closing)) box.finish()

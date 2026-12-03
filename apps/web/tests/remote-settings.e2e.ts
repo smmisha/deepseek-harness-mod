@@ -93,7 +93,8 @@ describe.skipIf(MODE === 'record')('web e2e: trusted remote host preferences', (
       .toContain('minimax-cn: {}')
 
     await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
-    await dialog.getByRole('button', { name: '深色', exact: true }).click()
+    await dialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
+      .evaluate((element: HTMLInputElement) => { element.click() })
     await expect.poll(() => page.locator('body').getAttribute('data-ds-dark-theme')).toBe('')
     await expect.poll(() => readFile(settingsPath, 'utf8'), { timeout: 10_000 })
       .toContain('preference: dark')

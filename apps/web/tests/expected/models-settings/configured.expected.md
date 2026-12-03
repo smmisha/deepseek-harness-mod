@@ -1,6 +1,7 @@
 - dialog "设置":
   - text: 设置
   - navigation:
+    - button "账号与余额"
     - button "通用设置"
     - button "模型"
     - button "内置插件"
@@ -12,8 +13,8 @@
   - status: 已保存 minimax-cn。
   - list:
     - listitem:
-      - text: minimax-cn
-      - img "API 密钥已配置"
+      - heading "minimax-cn" [level=3]
+      - text: API 密钥已配置
       - button "编辑 minimax-cn": 编辑
       - button "删除 minimax-cn": 删除
   - button "添加模型提供商"

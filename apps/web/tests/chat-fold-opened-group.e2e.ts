@@ -22,7 +22,7 @@ import type { ReplayEntry } from '@deepseek-ai/dsh-llm-replay'
 import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { createChatScrollFixture } from './chat-scroll-fixture.ts'
 import { launchWebScaffold, parseSeedFixture, seedSession, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
-import { newEnglishPage, openSettings } from './support.ts'
+import { newEnglishPage, openGeneralSettings } from './support.ts'
 
 declare global {
   interface Window {
@@ -135,7 +135,7 @@ async function openSessionBySearch(page: Page, query: string): Promise<void> {
 }
 
 async function choosePreferences(page: Page): Promise<void> {
-  await openSettings(page, 'en')
+  await openGeneralSettings(page, 'en')
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
   const timing = dialog.getByText('When to Collapse Work Details', { exact: true }).locator('../..')
   await timing.getByRole('button').click()

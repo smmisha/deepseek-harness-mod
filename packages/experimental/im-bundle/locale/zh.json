@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "消息平台（IM）",
+    "description": "把消息平台桥接到 harness 会话，发送者需所有者批准。"
+  }
+}

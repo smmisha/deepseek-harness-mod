@@ -24,7 +24,7 @@ import {
   webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { expandOwningTurnProcess, newEnglishPage, openSettings, saveFailureShot } from './support.ts'
+import { expandOwningTurnProcess, newEnglishPage, openGeneralSettings, saveFailureShot } from './support.ts'
 
 const MODE = webSnapshotMode()
 const HISTORY_SESSION_ID = 'chat-scroll-history-e2e'
@@ -674,7 +674,7 @@ describe('web e2e: long Chat scroll contract', () => {
         await page.setViewportSize({ width: 1280, height: 720 })
         await page.emulateMedia({ reducedMotion: scenario.reduced ? 'reduce' : 'no-preference' })
         await openSeed(page, fixture, bodyMarker)
-        await openSettings(page, 'en')
+        await openGeneralSettings(page, 'en')
         const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
         const timing = dialog.getByText('When to Collapse Work Details', { exact: true }).locator('../..')
         await timing.getByRole('button').click()
@@ -732,7 +732,7 @@ describe('web e2e: long Chat scroll contract', () => {
         if (scenario.bodyParagraphs === 32) expect(before.visibleSteps).toBe(0)
         else expect(before.visibleSteps).toBeGreaterThan(0)
         if (scenario.name === 'cancel-all-during-fold') {
-          await openSettings(page, 'en')
+          await openGeneralSettings(page, 'en')
           const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
           await settings.getByText('Work details', { exact: true }).locator('../..').getByRole('button').click()
           await page.getByRole('menuitem', { name: 'Verbose', exact: true }).waitFor()
@@ -995,7 +995,7 @@ describe('web e2e: long Chat scroll contract', () => {
       await page.setViewportSize({ width: 1280, height: 720 })
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       const selectPreference = async (title: string, choice: string): Promise<void> => {
-        await openSettings(page, 'en')
+        await openGeneralSettings(page, 'en')
         const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
         const row = dialog.getByText(title, { exact: true }).locator('../..')
         await row.getByRole('button').click()
@@ -1091,7 +1091,7 @@ describe('web e2e: long Chat scroll contract', () => {
       const { page } = world
       await page.setViewportSize({ width: 1280, height: 720 })
       await page.emulateMedia({ reducedMotion: 'no-preference' })
-      await openSettings(page, 'en')
+      await openGeneralSettings(page, 'en')
       const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
       for (const [title, choice] of [
         ['Work details', 'Standard'],
@@ -1224,7 +1224,7 @@ describe('web e2e: long Chat scroll contract', () => {
         await page.screenshot({ path: join(evidence, 'running-held.png') })
         expect(chunksAfterReturn).toBe(heldChunks)
         expect(world.events.some(event => event.type === 'turn/end')).toBe(false)
-        await page.getByRole('button', { name: 'Stop generating', exact: true }).waitFor()
+        await page.getByRole('button', { name: 'Finish step, then stop', exact: true }).waitFor()
 
         const beforeGrowth = await scrollGeometry(page)
         gates[0]!.resolve(undefined)
@@ -1234,7 +1234,7 @@ describe('web e2e: long Chat scroll contract', () => {
         const afterGrowth = await scrollGeometry(page)
         expect(afterGrowth.scrollTop - beforeGrowth.scrollTop).toBeGreaterThan(200)
         expect(await page.locator('[data-chat-following-tail]').count()).toBe(1)
-        await page.getByRole('button', { name: 'Stop generating', exact: true }).waitFor()
+        await page.getByRole('button', { name: 'Finish step, then stop', exact: true }).waitFor()
         await expectMarkerAboveComposer(page, grownMarker)
         settled = world.scaffold.whenTurnSettled()
         gates[1]!.resolve(undefined)
@@ -1476,7 +1476,7 @@ describe('web e2e: long Chat scroll contract', () => {
     }, async (world) => {
       await world.page.emulateMedia({ reducedMotion: 'no-preference' })
       await openSeed(world.page, HISTORY_FIXTURE, HISTORY_FIXTURE.markers.assistant(HISTORY_FIXTURE.turns))
-      await openSettings(world.page, 'en')
+      await openGeneralSettings(world.page, 'en')
       await world.page.getByRole('dialog', { name: 'Settings', exact: true })
         .getByText('Work details', { exact: true }).locator('../..')
         .getByRole('button', { name: 'Detailed', exact: true }).click()

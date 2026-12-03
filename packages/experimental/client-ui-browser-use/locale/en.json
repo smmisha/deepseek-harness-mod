@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Browser permissions",
+    "description": "Site-scoped grants for browser actions that change pages, upload or download files, or run scripts."
+  }
+}

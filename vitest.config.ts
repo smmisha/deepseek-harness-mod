@@ -360,12 +360,24 @@ export default defineConfig({
         // The connectors entry also imports generated Remote definitions; connectors.e2e.ts
         // boots it through the bundle, while source tests cover mountConnectors and the card.
         'packages/experimental/client-ui-connectors/src/client/index.ts',
+        // The IM card entry binds its generated Remote contribution; the bundle e2e and
+        // the mount spec cover mountImCard and the card, while this thin entry exists built.
+        'packages/experimental/client-ui-im/src/client/index.ts',
+        // The browser permissions card entry binds its generated Remote contribution;
+        // the bundle e2e and mount spec cover the card, while this thin entry exists built.
+        'packages/experimental/client-ui-browser-use/src/client/index.ts',
         // Built Web replays cover the generated Remote wiring of the card entries; their mount modules are source-covered.
         'packages/experimental/client-ui-action-cards/src/client/index.ts',
         'packages/experimental/client-ui-plugin-recommendations/src/client/index.ts',
         // The permission entry binds generated Remote code; cua-permissions.e2e.ts covers
         // its built entry, while source tests exercise mountCuaPermissions and its UI.
         'packages/experimental/cua/src/client/index.ts',
+        // The free web chat entry binds its generated administration Remote, which exists only in lib;
+        // source tests cover mountFreeChat and its page.
+        'packages/experimental/freechat/src/client/index.ts',
+        // The usage entry binds its generated Remote, which exists only in lib;
+        // source tests cover mountUsage, its section, and its notice.
+        'packages/experimental/usage/src/client/index.ts',
         // The mods band entry imports the bridge's generated Remote contribution, which exists only in lib;
         // the Web snapshot exercises the built entry, while source tests cover mountModsBand.
         'packages/experimental/client-ui-claude-code-mods/src/client/index.ts',

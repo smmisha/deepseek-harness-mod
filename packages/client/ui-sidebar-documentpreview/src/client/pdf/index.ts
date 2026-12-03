@@ -1,14 +1,14 @@
 /** Builtin PDF registration through document metadata and the keyed body slot. */
 import type { Context } from '@deepseek-ai/cordis'
-import { retainDocumentTabs } from '../document/tab-lifetime.ts'
+import { retainDocumentTabs } from '../contract/tab-lifetime.ts'
 import type {} from '../index.ts'
-import type { DocumentPreviewDefinition } from '../document/registry.ts'
+import type { DocumentPreviewDefinition } from '../contract/registry.ts'
 import type { PdfBodyInjected } from './pdf.tsx'
 import { LazyPdfBody } from './LazyPdfBody.tsx'
 import type { BoundActions } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createPdfStore, type PdfStore } from './store.ts'
-import { ZoomViewport, zoomSurfaceClass } from '../zoom/ZoomViewport.tsx'
+import { ZoomViewport, zoomSurfaceClass } from '../contract/zoom-viewport.tsx'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 
 /** PDF metadata and keyed body share this package-local implementation identity. */
@@ -53,4 +53,19 @@ export function pdfBodyRegistration(ctx: Context): {
       zoomSurfaceClass,
     }),
   }
+}
+
+/**
+ * Register the PDF body at a seat another renderer declares for bytes it
+ * converts to PDF. The assembly passes this in so neither domain imports the
+ * other, and the seat's owner supplies its own implementation key.
+ * @param ctx - owning plugin context.
+ * @param key - implementation identity the seat's owner dispatches under.
+ * @returns the seat registration's disposer.
+ */
+export function registerConvertedPdfBody(ctx: Context, key: string): () => void {
+  const presentation = pdfBodyRegistration(ctx)
+  return ctx.slots.inject('sidebar.right.tab.document.office.pdf', () => ctx.slots.register({
+    name: 'sidebar.right.tab.document.office.pdf', key, locale: 'sidebarPdf', ...presentation,
+  }, LazyPdfBody))
 }

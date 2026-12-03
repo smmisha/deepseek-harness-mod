@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Browser-Berechtigungen",
+    "description": "Websitebezogene Berechtigungen, mit denen der Agent Seiten ändern, Dateien hoch- oder herunterladen und Skripte ausführen darf."
+  }
+}

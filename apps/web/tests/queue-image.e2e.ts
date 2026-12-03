@@ -18,7 +18,7 @@ import {
   captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, saveFailureShot } from './support.ts'
+import { connectFreshWorkspace, newEnglishPage, saveFailureShot, stopImmediately } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/queued-image', import.meta.url))
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/live-interactions/session.v3.jsonl', import.meta.url))
@@ -153,9 +153,9 @@ describe('web e2e: queued image submission', () => {
 
     // Stop parks the accepted queue; the next waking send delivers the image
     // message first (FIFO), then its own text as the following turn.
-    await page.getByRole('button', { name: 'Stop generating' }).click()
+    await stopImmediately(page)
     await firstSettled
-    await expect.poll(() => page.getByRole('button', { name: 'Stop generating' }).count()).toBe(0)
+    await expect.poll(() => page.getByRole('button', { name: 'Finish step, then stop' }).count()).toBe(0)
     await dockThumb.waitFor({ timeout: 10_000 })
 
     const settled = scaffold.whenTurnSettled()

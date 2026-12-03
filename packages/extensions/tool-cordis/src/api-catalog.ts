@@ -554,6 +554,36 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'browserPermissions',
+    summary: 'Browser permission store behind the `browserPermissions` Remote.',
+    description: 'Browser permission store behind the `browserPermissions` Remote.\n\nThe storage domain opens in the background on construction, so allows answers from memory without awaiting storage; it denies every action until the domain is open and after the plugin is disposed.',
+    methods: [
+      {
+        signature: '@Remote async list(): Promise<readonly BrowserGrantView[]>',
+        description: 'List active grants, deleting expired records best-effort.\n\nViews arrive newest first; equal creation times order by ascending grant id, so the order is stable. A failed prune is logged and the active grants are still returned.',
+        parameters: [],
+        returns: 'client-safe views of the unexpired grants.',
+      },
+      {
+        signature: '@Remote async grant(request: BrowserGrantRequest): Promise<BrowserGrantOutcome>',
+        description: 'Validate and store one grant request.\n\nInvalid site, action, or expiry values and a full store return an actionable refusal instead of throwing. An exact repeat of a stored grant returns that grant without a second write. Storage failures reject.',
+        parameters: [{ name: 'request', description: 'site, action kinds, and optional expiry to store.' }],
+        returns: 'the stored or already-present grant view, or the refusal message.',
+      },
+      {
+        signature: '@Remote async revoke(id: string): Promise<void>',
+        description: 'Delete one grant by id; an unknown id is a no-op.',
+        parameters: [{ name: 'id', description: 'grant identity shown by the card.' }],
+      },
+      {
+        signature: 'allows(host: string, kind: BrowserActionKind, at: number = Date.now()): boolean',
+        description: 'Whether a stored grant admits one browser action on a host.\n\nReads the open store synchronously from memory, never storage, so the guard gets a decision without awaiting. Before the domain is open, and after disposal, every action is denied. The host is trimmed and lowercased here; an empty host is admitted only by a `*` site grant.',
+        parameters: [{ name: 'host', description: 'target host as the guard observed it.' }, { name: 'kind', description: 'concrete browser action the guard is about to perform.' }, { name: 'at', description: 'instant to compare expiries against, in epoch milliseconds; defaults to now.' }],
+        returns: 'whether an unexpired grant covers that site and action at that instant.',
+      },
+    ],
+  },
+  {
     key: 'browserUse',
     summary: 'Owns one optional provider registration in the shared browser-use service.',
     description: 'Owns one optional provider registration in the shared browser-use service.',
@@ -1633,6 +1663,38 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'freechatAdmin',
+    summary: 'Host Remote behind the free web chat administration page.',
+    description: 'Host Remote behind the free web chat administration page.',
+    methods: [
+      {
+        signature: '@Remote async state(): Promise<FreeChatState>',
+        description: 'Read the routes and thread rows.',
+        parameters: [],
+        returns: 'the playable routes and the known threads.',
+      },
+      {
+        signature: '@Remote async resetThread(id: string): Promise<{ closedSession: boolean }>',
+        description: 'Drop one thread\'s live web conversation; its local memory stays.',
+        parameters: [{ name: 'id', description: 'sanitized thread id from {@link FreeChatState.threads}.' }],
+        returns: 'whether a live conversation was closed.',
+      },
+    ],
+  },
+  {
+    key: 'freeChatGuestPort',
+    summary: 'Bridge to the Electron guest page that owns the signed-in chat site.',
+    description: 'Bridge to the Electron guest page that owns the signed-in chat site. The desktop shell implements it over its own `<webview>` automation channel; the transport never imports Electron itself, so the package stays Host-runtime agnostic and testable with a fake port.',
+    methods: [
+      {
+        signature: 'evaluate<T>(script: string): Promise<T>',
+        description: 'Run one script inside the guest page and return its JSON value.',
+        parameters: [{ name: 'script', description: 'self-contained expression evaluated in the guest\'s main world.' }],
+        returns: 'the script\'s JSON-serializable result.',
+      },
+    ],
+  },
+  {
     key: 'fs',
     summary: 'Abstract filesystem provider.',
     description: 'Abstract filesystem provider. Targets must preserve identity across aliases; reads expose regular UTF-8 text or typed errors, listings are stable and content-free, and single-file publication is atomic. Moves can retain their source after publishing the destination. Optional guards add stale protection without changing the unguarded provider contract.',
@@ -1897,6 +1959,41 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'im',
+    summary: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    description: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    methods: [
+      {
+        signature: '@Remote async status(): Promise<ImStatus>',
+        description: 'Report the card snapshot.',
+        parameters: [],
+        returns: 'platforms, connections, sender decisions, and the workspace.',
+      },
+      {
+        signature: '@Remote async connect(request: ImConnectRequest): Promise<ImConnectOutcome>',
+        description: 'Validate, store, and start one platform connection.',
+        parameters: [{ name: 'request', description: 'platform and submitted fields.' }],
+        returns: 'the account or the failure text.',
+      },
+      {
+        signature: '@Remote async disconnect(platform: ImPlatformId): Promise<void>',
+        description: 'Stop and forget one platform connection.',
+        parameters: [{ name: 'platform', description: 'platform identity.' }],
+      },
+      {
+        signature: '@Remote async decideSender(request: ImDecideSenderRequest): Promise<void>',
+        description: 'Approve or reject one sender.',
+        parameters: [{ name: 'request', description: 'platform, sender, and decision.' }],
+      },
+      {
+        signature: '@Remote async setWorkspace(request: ImWorkspaceRequest): Promise<ImWorkspaceOutcome>',
+        description: 'Persist the Session workspace the bridge creates IM Sessions in.',
+        parameters: [{ name: 'request', description: 'absolute directory, or \'\' to restore the default.' }],
+        returns: 'whether the value was accepted.',
+      },
+    ],
+  },
+  {
     key: 'inspector',
     summary: 'Shared Host/Client service façade over the realm\'s source publisher.',
     description: 'Shared Host/Client service façade over the realm\'s source publisher.',
@@ -2135,6 +2232,23 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'settingsNs', description: 'namespace whose registered discovery serves this draft.' }, { name: 'request', description: 'endpoint, protocol, and one-shot credential to use.' }, { name: 'signal', description: 'caller cancellation supplied by the Remote carrier.' }],
         returns: 'advertised models in endpoint order.',
         throws: ['RemoteError with `llm/model-discovery-rejected` when discovery refuses or fails.'],
+      },
+      {
+        signature: 'registerListingRefresh( settingsNs: string, refresh: (provider: string, signal?: AbortSignal) => Promise<void>, ): () => void',
+        description: 'Offer to reload the model listings this plugin\'s settings namespace follows, on demand. The namespace is the key because that is what a configuration surface already holds from the configurable-provider directory. Disposed with the fiber.',
+        parameters: [{ name: 'settingsNs', description: 'the namespace whose routes this reload serves.' }, { name: 'refresh', description: 'reloads one provider route\'s followed listing and must honor the supplied signal.' }],
+        returns: 'the disposer that withdraws the offer.',
+      },
+      {
+        signature: 'async refreshListing(settingsNs: string, provider: string, signal?: AbortSignal): Promise<void>',
+        description: 'Reload one provider route\'s followed model listing now, discarding its cached copy first. Nothing here reads or writes settings: the registered owner resolves the route\'s current configuration and refuses with its own diagnostic when the route follows no listing.',
+        parameters: [{ name: 'settingsNs', description: 'namespace whose registered refresh serves this route.' }, { name: 'provider', description: 'route to reload; one namespace may own several.' }, { name: 'signal', description: 'caller cancellation.' }],
+      },
+      {
+        signature: '@Remote(\'refreshListing\') async remoteRefreshListing( settingsNs: string, provider: string, signal: AbortSignal, ): Promise<void>',
+        description: 'Remote adapter for one on-demand listing reload.',
+        parameters: [{ name: 'settingsNs', description: 'namespace whose registered refresh serves this route.' }, { name: 'provider', description: 'route to reload.' }, { name: 'signal', description: 'caller cancellation supplied by the Remote carrier.' }],
+        throws: ['RemoteError with `llm/model-listing-refresh-rejected` when the refresh refuses or fails.'],
       },
       {
         signature: 'providerRetryPolicy(provider: string): ResolvedRetryPolicy',
@@ -2615,8 +2729,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'pluginRegistryProbe',
-    summary: 'Compares public registry responses on the Host; the Client owns the initial selection.',
-    description: 'Compares public registry responses on the Host; the Client owns the initial selection.',
+    summary: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
+    description: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
     methods: [
       {
         signature: '@Remote async fastest(): Promise<string | null>',
@@ -2624,6 +2738,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
         returns: 'the first registry with a successful response, or null when disabled or neither responds successfully; results are cached.',
         throws: ['rejects when the service has been unloaded.'],
+      },
+      {
+        signature: '@Remote settingsSections(): Promise<SettingsSection[]>',
+        description: 'Read the bundles whose configuration also opens as a Settings section.',
+        parameters: [],
+        returns: 'the configured `{ package, label }` rules, in Settings order.',
       },
     ],
   },
@@ -3020,6 +3140,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Mutate one still-pending queue occurrence, resuming a cold Agent first.',
         parameters: [{ name: 'request', description: 'Session, queue item, and requested mutation.' }],
         returns: 'acknowledgement that the queue mutation was applied.',
+      },
+      {
+        signature: '@Remote(\'editMessage\') editMessage(request: SessionEditMessageRequest): Promise<SessionEditMessageValue>',
+        description: 'Rewind an idle Session to one sent user message and queue its edited text as a new Turn.',
+        parameters: [{ name: 'request', description: 'Session, edited message seq, replacement text, and request identity.' }],
+        returns: 'acknowledgement once the retraction is committed and the edited message is queued.',
       },
       {
         signature: '@Remote(\'cancel\') cancel(request: SessionCancelRequest): SessionCancelValue',
@@ -3723,51 +3849,57 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         signature: 'read(): SkillVisibilityState',
         description: 'Current switches.',
         parameters: [],
-        returns: 'the persisted source and per-skill switches.',
+        returns: 'the source and per-skill switches as stored.',
       },
       {
         signature: 'applications(): readonly SkillApplication[]',
         description: 'Configured other-application folders.',
         parameters: [],
-        returns: 'the application folders the profile records.',
+        returns: 'the application folders in configuration order.',
+      },
+      {
+        signature: 'categories(): readonly SkillCategory[]',
+        description: 'Configured category rules.',
+        parameters: [],
+        returns: 'the rules in configuration order.',
       },
       {
         signature: 'folders(): readonly SkillFolder[]',
         description: 'Folders the reader added.',
         parameters: [],
-        returns: 'the added folders in profile order.',
+        returns: 'the added folders in the order they were added.',
       },
       {
         signature: 'visibility(): SkillVisibility',
         description: 'One read of the switches, applications, and added folders, answering which sources and skills are visible.',
         parameters: [],
-        returns: 'the source and skill visibility of one consistent read.',
+        returns: 'the visibility view over the current configuration.',
       },
       {
         signature: 'addFolder(dir: string): Promise<boolean>',
         description: 'Add one local absolute folder, switched off until the reader turns its source on; refuses any other path.',
-        parameters: [{ name: 'dir', description: 'local absolute folder to add.' }],
-        returns: 'whether the folder was added; `false` reports an already present folder.',
+        parameters: [{ name: 'dir', description: 'local absolute folder to scan for skill bundles.' }],
+        returns: 'false when the folder is already listed, true when it was added.',
       },
       {
         signature: 'removeFolder(dir: string): Promise<void>',
         description: 'Remove one added folder; its files and switches stay untouched.',
-        parameters: [{ name: 'dir', description: 'local absolute folder to remove.' }],
+        parameters: [{ name: 'dir', description: 'absolute folder as it was added.' }],
       },
       {
         signature: 'setSource(source: SkillSource, enabled: boolean): Promise<void>',
         description: 'Switch one source; the per-skill switches are preserved.',
-        parameters: [{ name: 'source', description: 'source id to switch.' }, { name: 'enabled', description: 'whether the source participates in visibility.' }],
+        parameters: [{ name: 'source', description: 'source to switch.' }, { name: 'enabled', description: 'whether the source contributes skills.' }],
       },
       {
         signature: 'setSkill(source: SkillSource, name: string, enabled: boolean): Promise<void>',
         description: 'Switch one skill inside its source.',
-        parameters: [{ name: 'source', description: 'source id that owns the skill.' }, { name: 'name', description: 'skill name inside the source.' }, { name: 'enabled', description: 'whether the skill participates in visibility.' }],
+        parameters: [{ name: 'source', description: 'source that holds the skill.' }, { name: 'name', description: 'skill name inside that source.' }, { name: 'enabled', description: 'whether the skill is visible.' }],
       },
       {
         signature: 'register(invalidate: () => void): () => void',
-        description: 'Register the invalidator of one provider instance; returns its disposer.',
-        parameters: [{ name: 'invalidate', description: 'provider callback that drops cached catalog state.' }],
+        description: 'Register the invalidator of one provider instance.',
+        parameters: [{ name: 'invalidate', description: 'called after every write so the provider republishes its catalog.' }],
         returns: 'the disposer that unregisters the invalidator.',
       },
     ],
@@ -4591,6 +4723,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Open one live stream Remote method without assuming a physical carrier.',
         parameters: [{ name: 'request', description: 'decoded endpoint, named wire arguments, and the Client uplink when the carrier has one.' }],
         returns: 'a cancellation-aware iterable over the business results.',
+      },
+    ],
+  },
+  {
+    key: 'usage',
+    summary: 'Host Remote behind the Usage page.',
+    description: 'Host Remote behind the Usage page.',
+    methods: [
+      {
+        signature: '@Remote async view(since: number): Promise<UsageView>',
+        description: 'Read new Session events and sum the calls.',
+        parameters: [{ name: 'since', description: 'earliest call time the rows include, in epoch milliseconds.' }],
+        returns: 'quarter-hour rows since then and rolling-window totals ending now.',
+      },
+      {
+        signature: '@Remote async balance(): Promise<UsageBalance>',
+        description: 'Read the DeepSeek account balance.',
+        parameters: [],
+        returns: 'the balance, or why it cannot be shown.',
       },
     ],
   },
@@ -6201,6 +6352,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
   },
   {
+    name: 'BrowserActionKind',
+    declaration: 'export type BrowserActionKind = \'page\' | \'upload\' | \'download\' | \'script\';',
+  },
+  {
+    name: 'BrowserGrantKind',
+    declaration: 'export type BrowserGrantKind = BrowserActionKind | \'*\';',
+  },
+  {
+    name: 'BrowserGrantOutcome',
+    declaration: 'export type BrowserGrantOutcome = {\n    readonly ok: true;\n    readonly grant: BrowserGrantView;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'BrowserGrantRequest',
+    declaration: 'export interface BrowserGrantRequest {\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n}',
+  },
+  {
+    name: 'BrowserGrantView',
+    declaration: 'export interface BrowserGrantView {\n    readonly id: string;\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n    readonly createdAt: number;\n}',
+  },
+  {
     name: 'BrowserUseProviderName',
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
   },
@@ -7073,6 +7244,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ForgeWorktreeWaiting = \'creation\' | \'restoration\';',
   },
   {
+    name: 'FreeChatModelRow',
+    declaration: 'export interface FreeChatModelRow {\n    readonly id: string;\n    readonly name: string;\n    readonly contextWindow: number;\n    readonly maxOutputTokens: number;\n    readonly reasoning: boolean;\n}',
+  },
+  {
+    name: 'FreeChatState',
+    declaration: 'export interface FreeChatState {\n    readonly models: readonly FreeChatModelRow[];\n    readonly threads: readonly FreeChatThreadRow[];\n}',
+  },
+  {
+    name: 'FreeChatThreadRow',
+    declaration: 'export interface FreeChatThreadRow {\n    readonly id: string;\n    readonly generation: number;\n    readonly turns: number;\n    readonly updatedAt?: string | undefined;\n    readonly live: boolean;\n}',
+  },
+  {
     name: 'FsDeleteOutcome',
     declaration: 'export interface FsDeleteOutcome {\n    before: string | null;\n}',
   },
@@ -7185,10 +7368,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
   },
   {
-    name: 'GrantRecord',
-    declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
-  },
-  {
     name: 'HarnessError',
     declaration: 'export class HarnessError extends Error {\n    readonly code: string;\n    constructor(message: string, code: string, options?: ErrorOptions);\n}',
   },
@@ -7251,6 +7430,58 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ImageVariantId',
     declaration: 'export type ImageVariantId = Branded<\'ImageVariantId\'>;',
+  },
+  {
+    name: 'ImConnectionState',
+    declaration: 'export type ImConnectionState = \'off\' | \'connecting\' | \'ready\' | \'reconnecting\' | \'error\';',
+  },
+  {
+    name: 'ImConnectionView',
+    declaration: 'export interface ImConnectionView {\n    readonly platform: ImPlatformId;\n    readonly state: ImConnectionState;\n    readonly account?: string;\n    readonly error?: string;\n    readonly qr?: ImQrCode;\n    readonly pending: readonly ImSenderView[];\n    readonly approved: readonly ImSenderView[];\n}',
+  },
+  {
+    name: 'ImConnectOutcome',
+    declaration: 'export type ImConnectOutcome = {\n    readonly ok: true;\n    readonly account: string;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImConnectRequest',
+    declaration: 'export interface ImConnectRequest {\n    readonly platform: ImPlatformId;\n    readonly fields: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'ImDecideSenderRequest',
+    declaration: 'export interface ImDecideSenderRequest {\n    readonly platform: ImPlatformId;\n    readonly senderId: string;\n    readonly approved: boolean;\n}',
+  },
+  {
+    name: 'ImFieldSpec',
+    declaration: 'export interface ImFieldSpec {\n    readonly key: string;\n    readonly secret: boolean;\n}',
+  },
+  {
+    name: 'ImPlatformId',
+    declaration: 'export type ImPlatformId = \'telegram\' | \'discord\' | \'slack\' | \'qq\' | \'dingtalk\' | \'feishu\' | \'wecom\' | \'weixin\';',
+  },
+  {
+    name: 'ImPlatformInfo',
+    declaration: 'export interface ImPlatformInfo {\n    readonly id: ImPlatformId;\n    readonly fields: readonly ImFieldSpec[];\n    readonly available: boolean;\n}',
+  },
+  {
+    name: 'ImQrCode',
+    declaration: 'export interface ImQrCode {\n    readonly image: string;\n    readonly expiresAt: number;\n}',
+  },
+  {
+    name: 'ImSenderView',
+    declaration: 'export interface ImSenderView {\n    readonly senderId: string;\n    readonly name: string;\n    readonly requestedAt: number;\n}',
+  },
+  {
+    name: 'ImStatus',
+    declaration: 'export interface ImStatus {\n    readonly platforms: readonly ImPlatformInfo[];\n    readonly connections: readonly ImConnectionView[];\n    readonly workspaceDir: string;\n}',
+  },
+  {
+    name: 'ImWorkspaceOutcome',
+    declaration: 'export type ImWorkspaceOutcome = {\n    readonly ok: true;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImWorkspaceRequest',
+    declaration: 'export interface ImWorkspaceRequest {\n    readonly workspaceDir: string;\n}',
   },
   {
     name: 'IncompatiblePlugin',
@@ -7482,7 +7713,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'LlmConfigurableProvider',
-    declaration: 'export interface LlmConfigurableProvider {\n    provider: string;\n    displayName: string;\n    settingsNs: string;\n    settingsPath: readonly string[];\n    declared?: boolean;\n    defaultBaseURL?: string;\n    baseURLEnv?: readonly string[];\n    nativeAuth?: LlmNativeAuth;\n    error?: string;\n}',
+    declaration: 'export interface LlmConfigurableProvider {\n    provider: string;\n    displayName: string;\n    settingsNs: string;\n    settingsPath: readonly string[];\n    declared?: boolean;\n    defaultBaseURL?: string;\n    baseURLEnv?: readonly string[];\n    nativeAuth?: LlmNativeAuth;\n    listingRefresh?: true;\n    error?: string;\n}',
   },
   {
     name: 'LlmDiscoveredModel',
@@ -7550,7 +7781,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'LlmRuntime',
-    declaration: 'export class LlmRuntime extends TypertRemoteService {\n    constructor(ctx: Context);\n    registerAdapter(providers: string[], adapter: LlmAdapter): AdapterRegistrationHandle;\n    @Remote\n    listProviders(): LlmProviderInfo[];\n    registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;\n    @Remote\n    listConfigurableProviders(): LlmConfigurableProvider[];\n    registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;\n    async discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    @Remote(\'discoverModels\')\n    async remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    providerRetryPolicy(provider: string): ResolvedRetryPolicy;\n    imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(provider: string, model: string, image: ImageAttachmentRef): ImageRequestTarget;\n    fileRequestText(ref: FileAttachmentRef): string;\n    async listModels(provider: string): Promise<LlmModelInfo[]>;\n    async resolveModelInfo(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo>;\n    async resolveCallConfig(config: LlmCallConfig, signal?: AbortSignal): Promise<LlmCallConfig>;\n    async prepareCall(conf /* …truncated — full shape in source */',
+    declaration: 'export class LlmRuntime extends TypertRemoteService {\n    constructor(ctx: Context);\n    registerAdapter(providers: string[], adapter: LlmAdapter): AdapterRegistrationHandle;\n    @Remote\n    listProviders(): LlmProviderInfo[];\n    registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;\n    @Remote\n    listConfigurableProviders(): LlmConfigurableProvider[];\n    registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;\n    async discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    @Remote(\'discoverModels\')\n    async remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    registerListingRefresh(settingsNs: string, refresh: (provider: string, signal?: AbortSignal) => Promise<void>): () => void;\n    async refreshListing(settingsNs: string, provider: string, signal?: AbortSignal): Promise<void>;\n    @Remote(\'refreshListing\')\n    async remoteRefreshListing(settingsNs: string, provider: string, signal: AbortSignal): Promise<void>;\n    providerRetryPolicy(provider: string): ResolvedRetryPolicy;\n    imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(provider: string, model: string, image: ImageAttachmentRef): ImageReques /* …truncated — full shape in source */',
   },
   {
     name: 'LocalAtInput',
@@ -8918,7 +9149,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionCancelRequest',
-    declaration: 'export interface SessionCancelRequest {\n    readonly sessionId: SessionId;\n}',
+    declaration: 'export interface SessionCancelRequest {\n    readonly sessionId: SessionId;\n    readonly mode?: SessionStopMode;\n}',
   },
   {
     name: 'SessionCancelValue',
@@ -8947,6 +9178,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionCreateValue',
     declaration: 'export interface SessionCreateValue {\n    readonly sessionId: SessionId;\n    readonly agentPreset?: string;\n}',
+  },
+  {
+    name: 'SessionEditMessageRequest',
+    declaration: 'export interface SessionEditMessageRequest {\n    readonly requestId: SessionRequestId;\n    readonly sessionId: SessionId;\n    readonly seq: number;\n    readonly text: string;\n}',
+  },
+  {
+    name: 'SessionEditMessageValue',
+    declaration: 'export interface SessionEditMessageValue {\n    readonly accepted: true;\n}',
   },
   {
     name: 'SessionEndInput',
@@ -9401,6 +9640,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SessionStateRequest {\n    readonly sessionId: SessionId;\n}',
   },
   {
+    name: 'SessionStopMode',
+    declaration: 'export type SessionStopMode = \'graceful\' | \'immediate\';',
+  },
+  {
     name: 'SessionStorageMetadata',
     declaration: 'export interface SessionStorageMetadata {\n    readonly meta: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n}',
   },
@@ -9549,6 +9792,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SettingsSecretView {\n    path: string[];\n    set: boolean;\n}',
   },
   {
+    name: 'SettingsSection',
+    declaration: 'export interface SettingsSection {\n    package: string;\n    label: string;\n}',
+  },
+  {
     name: 'ShareAccess',
     declaration: 'export interface ShareAccess {\n    readonly mode: \'open\' | \'selected\';\n    readonly selected: readonly ShareAccessSelection[];\n    readonly deploymentAllowedSubjectIds: readonly string[];\n    readonly shareAllowedSubjectIds: readonly string[];\n    readonly broadenedByDeploymentSubjects: boolean;\n    readonly identityKeyAcl: true;\n}',
   },
@@ -9649,16 +9896,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SkillCatalogSnapshot {\n    readonly skills: SkillSummary[];\n    readonly complete: boolean;\n}',
   },
   {
+    name: 'SkillCategory',
+    declaration: 'export interface SkillCategory {\n    readonly id: string;\n    readonly title: string;\n    readonly prefixes?: string[];\n    readonly namespaces?: string[];\n}',
+  },
+  {
     name: 'SkillDefinition',
     declaration: 'export interface SkillDefinition extends SkillSummary {\n    readonly content: string;\n    readonly metadata?: Readonly<Record<string, unknown>>;\n}',
   },
   {
     name: 'SkillEntry',
     declaration: 'export interface SkillEntry {\n    readonly path?: string;\n    readonly name: string;\n    readonly description: string;\n    readonly whenToUse?: string;\n    readonly modelInvocable: boolean;\n}',
-  },
-  {
-    name: 'SkillFolder',
-    declaration: 'export interface SkillFolder {\n    readonly dir: string;\n}',
   },
   {
     name: 'SkillFolderSource',
@@ -9714,7 +9961,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SkillVisibility',
-    declaration: 'export interface SkillVisibility {\n    readonly applications: readonly SkillApplication[];\n    readonly folders: readonly SkillFolderSource[];\n    sourceEnabled(source: string): boolean;\n    skillEnabled(source: string, name: string): boolean;\n}',
+    declaration: 'export interface SkillVisibility {\n    readonly applications: readonly SkillApplication[];\n    readonly folders: readonly SkillFolderSource[];\n    readonly categories: readonly SkillCategory[];\n    sourceEnabled(source: string): boolean;\n    skillEnabled(source: string, name: string): boolean;\n}',
   },
   {
     name: 'SkillVisibilityState',
@@ -10422,7 +10669,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TurnEndReasonMap',
-    declaration: 'export interface TurnEndReasonMap {\n    completed: {\n        kind: \'completed\';\n    };\n    aborted: {\n        kind: \'aborted\';\n        reason: TurnEndCancelCause;\n    };\n    blocked: {\n        kind: \'blocked\';\n    };\n    error: {\n        kind: \'error\';\n        error: LlmFailure;\n    };\n    \'max-tokens\': {\n        kind: \'max-tokens\';\n    };\n    interrupted: {\n        kind: \'interrupted\';\n    };\n    forked: {\n        kind: \'forked\';\n    };\n}',
+    declaration: 'export interface TurnEndReasonMap {\n    completed: {\n        kind: \'completed\';\n    };\n    aborted: {\n        kind: \'aborted\';\n        reason: TurnEndCancelCause;\n    };\n    blocked: {\n        kind: \'blocked\';\n    };\n    error: {\n        kind: \'error\';\n        error: LlmFailure;\n    };\n    \'max-tokens\': {\n        kind: \'max-tokens\';\n    };\n    \'reasoning-limit\': {\n        kind: \'reasoning-limit\';\n        limit: \'seconds\' | \'tokens\';\n        value: number;\n    };\n    stopped: {\n        kind: \'stopped\';\n    };\n    interrupted: {\n        kind: \'interrupted\';\n    };\n    forked: {\n        kind: \'forked\';\n    };\n}',
   },
   {
     name: 'TurnStartInput',
@@ -10599,6 +10846,30 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'UpdateTeamTaskRequest',
     declaration: 'export interface UpdateTeamTaskRequest {\n    readonly taskId: TeamTaskId;\n    readonly expectedRevision: number;\n    readonly action: TeamTaskAction;\n    readonly subject?: string;\n    readonly description?: string;\n    readonly blockedBy?: readonly TeamTaskId[];\n    readonly writeScopes?: readonly string[];\n    readonly owner?: SessionId;\n}',
+  },
+  {
+    name: 'UsageBalance',
+    declaration: 'export type UsageBalance = {\n    readonly status: \'available\';\n    readonly sufficient: boolean;\n    readonly entries: readonly UsageBalanceEntry[];\n} | {\n    readonly status: \'unconfigured\';\n} | {\n    readonly status: \'failed\';\n    readonly reason: string;\n};',
+  },
+  {
+    name: 'UsageBalanceEntry',
+    declaration: 'export interface UsageBalanceEntry {\n    readonly currency: string;\n    readonly total: string;\n    readonly granted: string;\n    readonly toppedUp: string;\n}',
+  },
+  {
+    name: 'UsageSlotRow',
+    declaration: 'export interface UsageSlotRow extends UsageTokens {\n    readonly slot: number;\n    readonly provider: string;\n    readonly model: string;\n    readonly calls: number;\n}',
+  },
+  {
+    name: 'UsageTokens',
+    declaration: 'export interface UsageTokens {\n    readonly input: number;\n    readonly cacheRead: number;\n    readonly cacheWrite: number;\n    readonly output: number;\n}',
+  },
+  {
+    name: 'UsageView',
+    declaration: 'export interface UsageView {\n    readonly rows: readonly UsageSlotRow[];\n    readonly windows: readonly UsageWindowTotals[];\n    readonly scannedAt: number;\n}',
+  },
+  {
+    name: 'UsageWindowTotals',
+    declaration: 'export interface UsageWindowTotals {\n    readonly provider: string;\n    readonly fiveHours: number;\n    readonly week: number;\n    readonly month: number;\n}',
   },
   {
     name: 'UserMessage',

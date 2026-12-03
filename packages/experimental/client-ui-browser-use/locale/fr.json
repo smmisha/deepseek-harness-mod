@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Autorisations du navigateur",
+    "description": "Autorisations par site pour les actions qui modifient une page, envoient ou téléchargent des fichiers ou exécutent des scripts."
+  }
+}

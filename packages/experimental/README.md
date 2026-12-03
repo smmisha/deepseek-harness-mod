@@ -39,7 +39,9 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`action-cards`](action-cards/README.md) | Optional action cards below answers: the proposal tool, card state, user actions and status notices | `ctx.actionCards` |
 | [`client-ui-action-cards`](client-ui-action-cards/README.md) | Card frame below completed answers, kind bodies and the proposal process row | — |
 | [`client-ui-connectors`](client-ui-connectors/README.md) | Plugins-page card listing MCP servers, their live state, and add/delete/restart/probe/enable actions | — |
+| [`client-ui-im`](client-ui-im/README.md) | Plugins-page card for platform connections, sender approvals, and the IM workspace | — |
 | [`mcp-oauth`](mcp-oauth/README.md) | OAuth sign-in for MCP connectors: PKCE and device flows, durable grants, and a local token gateway | `ctx.mcpOAuth` |
+| [`im`](im/README.md) | Bridge messenger chats to harness Sessions with per-chat queues and owner-approved senders | `ctx.im` |
 | [`creation-recommendations`](creation-recommendations/README.md) | Explicit-need creation of persistent removable interface plugins | — |
 | [`client-ui-creation-recommendations`](client-ui-creation-recommendations/README.md) | Personalized page card body with location selection and undo | — |
 | [`plugin-recommendations`](plugin-recommendations/README.md) | Explicit-need official plugin recommendations in conversations | `ctx.pluginRecommendations` |
@@ -82,7 +84,11 @@ Promotion requires a named product role, documented public behavior and limitati
 | [CUA](cua/README.md) | Application/window objects, authorized execution, and permission controls. | `ctx.cuaAccess` |
 | [macOS CUA](cua-macos/README.md) | Swift native execution and platform preparation. | `ctx.computerUse` |
 | [`cua-bundle`](cua-bundle/README.md) | Optional Computer Use switch for PTC sessions | — |
+| [`browser-use-bundle`](browser-use-bundle/README.md) | Optional browser control switch: the Chrome DevTools MCP provider with one visible browser per Session | — |
+| [`usage-bundle`](usage-bundle/README.md) | Optional Token usage Settings page: daily and per-model statistics, rolling budgets, and the DeepSeek balance | — |
 | [`connectors-bundle`](connectors-bundle/README.md) | Optional MCP connectors card on the Plugins page: server list, state, add, delete, restart, probe, and enablement | — |
+| [`im-bundle`](im-bundle/README.md) | Optional IM card and bridge: Telegram connection, sender approvals, and per-chat Sessions | — |
+| [`freechat-bundle`](freechat-bundle/README.md) | Optional free DeepSeek web chat: the local proxy and the `openai-completions` route over it | — |
 | [`computer-use-cua-driver-mcp`](computer-use-cua-driver-mcp/README.md) | Use an installed Cua Driver through MCP | `ctx.computerUse` |
 | [`computer-use-cua-driver-native`](computer-use-cua-driver-native/README.md) | Embed the Cua Driver native npm runtime | `ctx.computerUse` |
 | [`browser-use-playwright-mcp`](browser-use-playwright-mcp/README.md) | Playwright browser tools over MCP | `ctx.browserUse` |

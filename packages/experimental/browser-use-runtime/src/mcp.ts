@@ -8,6 +8,8 @@ import * as McpClient from '@deepseek-ai/dsh-mcp-client'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope } from '@deepseek-ai/dsh-scope'
 import { SessionResources } from './index.ts'
+import { authorizeBrowserAction } from './permissions.ts'
+import type { BrowserPermissionPort } from './permissions.ts'
 import type {} from '@deepseek-ai/dsh-browser-use'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-system-prompt'
@@ -104,6 +106,7 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
   if (workingDirectory === undefined) throw new Error(`${options.name}: browser MCP requires a working-directory provider`)
   let resources!: SessionResources<Scope>
   const clients = new Map<Agent, ClientState>()
+  const hosts = new Map<Agent, string>()
   const toolPrefix = `mcp__${options.name}__`
   const resourceTools = new Set(['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'])
   let stopping = false
@@ -161,6 +164,7 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
             value: scope,
             close() {
               clients.delete(agent)
+              hosts.delete(agent)
               return scope.dispose()
             },
           }
@@ -176,12 +180,14 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
       stopping = true
       await resources.dispose()
       clients.clear()
+      hosts.clear()
     }
   }, `${options.name}.sessions`)
   ctx.on('agent/created', async ({ agent, signal }) => {
     const state: ClientState = { status: resources.available(agent) ? 'ready' : 'blocked' }
     agent.ctx.effect(() => async () => {
       clients.delete(agent)
+      hosts.delete(agent)
       await state.mask?.dispose()
     }, `${options.name}.activation`)
     if (state.status === 'blocked') {
@@ -206,6 +212,17 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
       const original = exec.signal
       exec.signal = combined
       try {
+        if (exec.name.startsWith(toolPrefix)) {
+          const service = ctx.get('browserPermissions') as BrowserPermissionPort | undefined
+          await authorizeBrowserAction({
+            ctx,
+            agent,
+            exec,
+            service,
+            hostFor: owner => hosts.get(owner),
+            rememberHost: (owner, host) => { hosts.set(owner, host) },
+          })
+        }
         return await next()
       } finally {
         exec.signal = original

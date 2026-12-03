@@ -13,18 +13,26 @@ import {
 export const AGENT_LOOP_NS = 'agent-loop'
 
 /**
- * The agent-loop fields this page edits. The Host section carries only this
- * field — the composed `agents` array is deliberately not part of it.
+ * The agent-loop fields this page edits. The Host section carries these
+ * fields; the composed `agents` array is deliberately not part of it.
  */
 export interface AgentLoopSettings {
   /** Upper bound on parallel-safe tool calls in flight per step. */
   maxParallelToolCalls?: number
+  /** Reasoning-phase time ceiling per model call in seconds; 0 disables it. */
+  maxReasoningSeconds?: number
+  /** Estimated reasoning-token ceiling per model call; 0 disables it. */
+  maxReasoningTokens?: number
 }
 
 /** What the agent-loop page renders. */
 export interface AgentLoopCardState extends SettingsFormShell {
   /** Parallel tool-call cap. */
   maxParallelToolCalls: SettingsFieldState
+  /** Reasoning seconds ceiling. */
+  maxReasoningSeconds: SettingsFieldState
+  /** Estimated reasoning-token ceiling. */
+  maxReasoningTokens: SettingsFieldState
 }
 
 /** The registration-side face the agent-loop page's slot entry injects. */
@@ -42,12 +50,21 @@ export class AgentLoopCardController {
 
   /** @param scope - the bound settings scope for the `agent-loop` namespace. */
   constructor(scope: SettingsFormScope<AgentLoopSettings>) {
-    this.form = new SettingsFormModel(scope, [settingsNumberField('maxParallelToolCalls')])
+    this.form = new SettingsFormModel(scope, [
+      settingsNumberField('maxParallelToolCalls'),
+      settingsNumberField('maxReasoningSeconds'),
+      settingsNumberField('maxReasoningTokens'),
+    ])
     this.store = this.form.bind(() => this.projection())
   }
 
   private projection(): AgentLoopCardState {
-    return { ...this.form.shell(), maxParallelToolCalls: this.form.field('maxParallelToolCalls') }
+    return {
+      ...this.form.shell(),
+      maxParallelToolCalls: this.form.field('maxParallelToolCalls'),
+      maxReasoningSeconds: this.form.field('maxReasoningSeconds'),
+      maxReasoningTokens: this.form.field('maxReasoningTokens'),
+    }
   }
 
   /**

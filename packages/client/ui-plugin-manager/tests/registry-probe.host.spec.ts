@@ -63,6 +63,12 @@ it('performs no request when disabled', async () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it('serves the configured settings sections', async () => {
+  const settingsSections = [{ package: 'ds-harness-remote', label: 'Remote' }]
+  const { probe } = await mount({ settingsSections })
+  expect(await probe.settingsSections()).toEqual(settingsSections)
+})
+
 it('ignores a faster HTTP failure and releases both response bodies', async () => {
   const { request } = transport()
   const { probe } = await mount()

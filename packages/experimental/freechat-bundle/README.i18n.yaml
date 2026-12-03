@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/freechat-bundle/README.md
+/:
+  en: 1ea798d910130035
+  zh: 48460d41ba5ec048
+/deepseek-ai-dsh-freechat-bundle:
+  en: ad1e39479024a392
+  zh: 1408b43f49b148bc
+/deepseek-ai-dsh-freechat-bundle/summary:
+  en: 8d3b3856790537da
+  zh: 59da156eb9503dbd
+/deepseek-ai-dsh-freechat-bundle/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 988e839059414d27
+/deepseek-ai-dsh-freechat-bundle/use-this-package:
+  en: 64c518ca505fe691
+  zh: 56d534c8113f2f3a
+/deepseek-ai-dsh-freechat-bundle/understand-the-implementation:
+  en: 7e125f48591e38cb
+  zh: b4f1a98b7728f492
+/deepseek-ai-dsh-freechat-bundle/further-exploration:
+  en: a85621959072ee48
+  zh: 4348ccaf5fad5eb5
+/deepseek-ai-dsh-freechat-bundle/model-experience:
+  en: cb4ed79a0ed23c8d
+  zh: 070e826982e2d2a5
+/deepseek-ai-dsh-freechat-bundle/model-experience/kv-cache-effect:
+  en: 782060a027aabd70
+  zh: 0b3057b4753e7e59
+/deepseek-ai-dsh-freechat-bundle/known-limitations-and-deferred-work:
+  en: 5d17be0d00e3f9b8
+  zh: 3ce2278f48827781
+/deepseek-ai-dsh-freechat-bundle/known-limitations-and-deferred-work/dev-note:
+  en: 279d01435256cd2a
+  zh: 01f6e7a1b1e782b8
