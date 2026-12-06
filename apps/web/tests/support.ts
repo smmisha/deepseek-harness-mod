@@ -483,6 +483,16 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
   if (!await trigger.isVisible()) {
     await page.getByRole('button', { name: { en: 'Open sidebar', zh: '打开侧边栏', ja: 'サイドバーを開く' }[locale], exact: true }).click()
   }
+  const signedOut = await trigger.getAttribute('data-signed-out') === 'true'
   await trigger.click()
   await page.getByRole('menuitem', { name: settings[locale], exact: true }).click()
+  // The Account section leads the nav whenever the account stream is reachable, so the dialog opens
+  // there. A signed-in test reads that page; a signed-out one exercises General and selects it like a user.
+  if (!signedOut) return
+  const general = page.getByRole('dialog', { name: settings[locale], exact: true })
+    .getByRole('navigation').getByRole('button', { name: GENERAL_SECTION[locale], exact: true })
+  await general.waitFor()
+  if (await general.getAttribute('aria-current') !== 'true') await general.click()
 }
+
+const GENERAL_SECTION = { en: 'General', zh: '通用设置', ja: '一般' } as const

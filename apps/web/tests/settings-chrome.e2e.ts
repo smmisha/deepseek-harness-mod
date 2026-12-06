@@ -95,8 +95,11 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(await dialog.getByRole('button', { name: '打开配置文件' }).evaluate(el => el === document.activeElement)).toBe(true)
     await page.keyboard.press('Tab')
     expect(await dialog.getByRole('button', { name: '关闭', exact: true }).evaluate(el => el === document.activeElement)).toBe(true)
-    // General is active by default; Permission, Language and Appearance are functional.
-    expect(await dialog.getByRole('button', { name: '通用设置' }).getAttribute('aria-current')).toBe('true')
+    // The Account section leads the rail and is active on open, signed in or not; selecting General
+    // shows Permission, Language and Appearance, which are functional.
+    expect(await dialog.getByRole('button', { name: '账号与余额', exact: true }).getAttribute('aria-current')).toBe('true')
+    await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
+    await expect.poll(() => dialog.getByRole('button', { name: '通用设置' }).getAttribute('aria-current')).toBe('true')
     await dialog.getByRole('button', { name: '工作区内修改' }).waitFor({ timeout: 10_000 })
     await expect.poll(() => dialog.getByText('语言', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
     await expect.poll(() => dialog.getByText('外观', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
@@ -281,7 +284,8 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(phone, 'zh')
     const dialog = phone.getByRole('dialog', { name: '设置', exact: true })
     await dialog.waitFor({ timeout: 10_000 })
-    await dialog.getByRole('button', { name: '通用设置', exact: true }).waitFor({ timeout: 10_000 })
+    const general = dialog.getByRole('button', { name: '通用设置', exact: true })
+    await general.waitFor({ timeout: 10_000 })
 
     // The panel is the viewport: no centered card, no side margins, no rail.
     await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
@@ -312,10 +316,11 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // Tapping a cell swaps the page, and a General row keeps its label and
     // control on one line rather than stacking.
-    await cells.nth(1).click()
-    await expect.poll(() => cells.nth(1).getAttribute('aria-current')).toBe('true')
+    // Account leads the strip and General follows it, so the cell after General is another page.
+    await cells.nth(2).click()
+    await expect.poll(() => cells.nth(2).getAttribute('aria-current')).toBe('true')
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
-    await cells.first().click()
+    await general.click()
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
     const permissionRow = dialog.getByText('权限', { exact: true }).locator('..')
     const permissionBox = await permissionRow.boundingBox()
