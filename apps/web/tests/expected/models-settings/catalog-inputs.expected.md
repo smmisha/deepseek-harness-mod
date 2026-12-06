@@ -12,6 +12,11 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
+      - heading "minimax-cn" [level=3]
+      - text: API 密钥已配置
+      - button "编辑 minimax-cn": 编辑
+      - button "删除 minimax-cn": 删除
+    - listitem:
       - heading "openai" [level=3]
       - button "编辑 openai": 编辑
       - button "删除 openai": 删除
@@ -61,10 +66,6 @@
           - button "添加模型"
       - button "取消"
       - button "保存"
-    - listitem:
-      - heading "openai-codex" [level=3]
-      - button "编辑 openai-codex": 编辑
-      - button "删除 openai-codex": 删除
     - listitem:
       - heading "Acme Gateway" [level=3]
       - text: 自定义 acme-gateway

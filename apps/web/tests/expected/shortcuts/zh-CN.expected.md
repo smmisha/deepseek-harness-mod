@@ -54,6 +54,9 @@
       - listitem:
         - button "修改关闭当前页面／窗口快捷键"
         - text: 关闭当前页面／窗口 ⌥ ⌘ W
+      - listitem:
+        - button "修改切换推理等级快捷键"
+        - text: 切换推理等级 ⇧ ⌘ E
   - region "消息输入":
     - heading "消息输入" [level=3]
     - list:
@@ -62,7 +65,7 @@
       - listitem: 换行 ⇧ Enter
       - listitem: 发送消息 Enter
       - listitem: 打开命令菜单 /
-      - listitem: 停止生成 Esc Esc
+      - listitem: 完成当前步骤后停止 Esc Esc
   - region "菜单与弹层":
     - heading "菜单与弹层" [level=3]
     - list:
