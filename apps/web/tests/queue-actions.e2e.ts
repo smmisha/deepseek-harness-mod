@@ -16,7 +16,7 @@ import {
   assertFixtureInventory, captureExpandedTurnProcessAria, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, expectTooltipOnTop, newEnglishPage, saveFailureShot } from './support.ts'
+import { connectFreshWorkspace, expectTooltipOnTop, newEnglishPage, saveFailureShot, stopImmediately } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/queue-actions', import.meta.url))
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/live-interactions/session.v3.jsonl', import.meta.url))
@@ -288,12 +288,8 @@ describe('web e2e: queue row actions', () => {
     const stopButton = page.getByRole('button', { name: 'Finish step, then stop' })
     await stopButton.hover()
     await page.getByRole('tooltip', { name: 'Finish step, then stop Esc Esc', exact: true }).waitFor()
-    if (method === 'button') await stopButton.click()
-    else {
-      await input.focus()
-      await page.keyboard.press('Escape')
-      await page.keyboard.press('Escape')
-    }
+    // Esc Esc and the main button finish the step first; the held stream needs the immediate stop.
+    await stopImmediately(page, method === 'button' ? 'pointer' : 'keyboard')
     await firstSettled
     await expect.poll(() => page.getByRole('button', { name: 'Finish step, then stop' }).count())
       .toBe(0)
@@ -411,7 +407,7 @@ describe('web e2e: queue row actions', () => {
     await expect.poll(() => page.locator('[data-queue-dock]').count(), { timeout: 10_000 }).toBe(0)
     await page.getByRole('button', { name: 'Clear goal' }).click()
     await expect.poll(() => page.locator('[data-goal-bar]').count(), { timeout: 10_000 }).toBe(0)
-    await page.getByRole('button', { name: 'Finish step, then stop' }).click()
+    await stopImmediately(page)
     await settled
 
     expect(turnEndReasons(sessionEvents)).toEqual(['aborted'])
@@ -455,7 +451,7 @@ describe('web e2e: queue row actions', () => {
     await input.fill(REMOVE)
     await input.press('Enter')
     await page.getByRole('button', { name: 'Remove queued message', disabled: false }).waitFor({ timeout: 10_000 })
-    await stop.click()
+    await stopImmediately(page)
     await page.getByRole('button', { name: 'Resume goal' }).waitFor({ timeout: 10_000 })
 
     // Resuming queues the next round behind that human prompt, which runs first.
@@ -463,7 +459,7 @@ describe('web e2e: queue row actions', () => {
     await expect.poll(() => existsSync(humanReady), { timeout: 15_000 }).toBe(true)
     await expect.poll(() => page.locator('[data-queue-dock] li', { hasText: '<goal_round>' }).count(), { timeout: 10_000 })
       .toBe(1)
-    await stop.click()
+    await stopImmediately(page)
     await expect.poll(() => stop.count(), { timeout: 10_000 }).toBe(0)
     await expect.poll(() => page.locator('[data-queue-dock]').count(), { timeout: 10_000 }).toBe(0)
 

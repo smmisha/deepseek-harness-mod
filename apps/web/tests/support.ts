@@ -497,6 +497,30 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
 
 const GENERAL_SECTION = { en: 'General', zh: '通用设置', ja: '一般' } as const
 
+/**
+ * Abort the running turn now. The composer's main stop button finishes the current step first, which
+ * never happens for a held or hanging model stream, so this picks "Stop immediately" from the caret menu.
+ * @param page - English page with a running turn.
+ * @param via - press the caret and item with the pointer, or open and choose them from the keyboard.
+ */
+export async function stopImmediately(page: Page, via: 'pointer' | 'keyboard' = 'pointer'): Promise<void> {
+  const options = page.getByRole('button', { name: 'Stop options', exact: true }).first()
+  const item = page.getByRole('menuitem', { name: 'Stop immediately', exact: true })
+  if (via === 'pointer') {
+    await options.click()
+    await item.click()
+    return
+  }
+  await options.focus()
+  await page.keyboard.press('Enter')
+  await item.waitFor()
+  for (let step = 0; step < 3 && !await item.evaluate(element => element === document.activeElement); step += 1) {
+    await page.keyboard.press('ArrowDown')
+  }
+  expect(await item.evaluate(element => element === document.activeElement)).toBe(true)
+  await page.keyboard.press('Enter')
+}
+
 const APPEARANCE_TITLE = { en: 'Appearance', zh: '外观' } as const
 
 /**
