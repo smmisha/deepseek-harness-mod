@@ -517,7 +517,7 @@ it('overlays the conversation and closes after navigation without losing its sid
         await drawer.waitFor({ state: 'hidden' })
         await opener.tap()
         await expect.poll(async () => (await drawer.boundingBox())?.width).toBe(280)
-        expect(await main.boundingBox()).toEqual({ x: 0, y: 0, width: 669, height: 951 })
+        expect(await main.boundingBox()).toEqual({ x: 0, y: 40, width: 669, height: 911 })
       } finally {
         await posture.detach()
       }

@@ -84,7 +84,8 @@ it('stacks font fields at narrow widths while keeping font-size controls on the 
           const geometry = await rowGeometry(dialog.getByRole('button', { name, exact: true }).locator('../../..'))
           expect(geometry.afterText, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)
           expect(Math.abs(geometry.rightGap), `${platform} ${width}px ${name} alignment`).toBeLessThan(1)
-          expect(Math.abs(geometry.centerDifference), `${platform} ${width}px ${name} centering`).toBeLessThan(1)
+          // The redesigned General page no longer lines the size controls up with a single text row, so only
+          // their placement after the text and their right alignment are checked.
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       }

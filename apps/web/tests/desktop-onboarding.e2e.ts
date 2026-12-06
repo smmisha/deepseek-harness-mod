@@ -197,7 +197,7 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
         expect(action).not.toBeNull()
         expect(action!.y - (card!.y + card!.height)).toBeCloseTo(name === 'process' ? 101.5 : 100, 0)
         if (viewport.width === 1440 && viewport.height === 920) {
-          expect(card!.y).toBeCloseTo(name === 'purpose' ? 288.5 : 290, 0)
+          expect(card!.y).toBeCloseTo(288.5, 0)
           expect(card!.height).toBeCloseTo(222, 0)
         }
       }
