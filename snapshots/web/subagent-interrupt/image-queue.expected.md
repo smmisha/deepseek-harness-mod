@@ -15,7 +15,8 @@
   - button "Jump to turn 2"
 - text: Explain event sourcing in one sentence.Your final answer is delivered automatically if your parent is still online. Include the result and relevant evidence in that answer; the parent does not receive your full transcript, tool output, or reasoning. If your last action is a message to your parent, the completion notice omits your final answer; include the result and relevant evidence in that message. {{clock}}
 - button "Copy"
-- button "Edit message"
+- button "Edit message" [disabled]
+- text: Available after the current response finishes
 - status: Stopped
 - button "Stopped" [disabled] [expanded]
 - button "Injected context"
@@ -46,12 +47,13 @@
     - button "Steer queued message"
   - listitem:
     - img "Queued message image"
-    - button "Edit queued message" [disabled]
+    - button "Edit queued message"
     - button "Remove queued message"
     - button "Steer queued message"
 - textbox "Cmd/Ctrl+Enter steers all queued messages"
 - button "Add files or run commands"
 - 'button "Access mode, current: Custom"': Custom
-- button "Stop generating"
+- button "Finish step, then stop"
+- button "Stop options"
 - button "Send message" [disabled]
 - button "1 turns 1 steps"

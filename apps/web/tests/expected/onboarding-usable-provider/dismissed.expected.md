@@ -1,6 +1,7 @@
 - dialog "设置":
   - text: 设置
   - navigation:
+    - button "账号与余额"
     - button "通用设置"
     - button "模型"
     - button "内置插件"
@@ -11,8 +12,9 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: DeepSeek
-      - img "API 密钥缺失"
+      - heading "DeepSeek" [level=3]
+      - text: API 密钥缺失 deepseek-official
+      - button "刷新 DeepSeek (deepseek-official) 的模型": 刷新模型
       - button "编辑 DeepSeek (deepseek-official)": 编辑
   - tablist "添加方式":
     - tab "第三方模型提供商" [selected]

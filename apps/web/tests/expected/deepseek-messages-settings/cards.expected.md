@@ -1,6 +1,7 @@
 - dialog "设置":
   - text: 设置
   - navigation:
+    - button "账号与余额"
     - button "通用设置"
     - button "模型"
     - button "内置插件"
@@ -11,8 +12,9 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: DeepSeek
-      - img "API 密钥已配置"
+      - heading "DeepSeek" [level=3]
+      - text: API 密钥已配置 deepseek-official
+      - button "刷新 DeepSeek (deepseek-official) 的模型": 刷新模型
       - button "编辑 DeepSeek (deepseek-official)": 编辑
       - text: DeepSeek deepseek-official API 密钥
       - button "认证说明": "?"
@@ -38,18 +40,12 @@
             - text: deepseek-flash
           - button "模型选项 1"
           - button "删除模型 1"
-          - textbox "显示名称 1":
-            - /placeholder: 显示名称
-            - text: DeepSeek-V4.1-Flash
           - button "调整模型顺序 2"
           - textbox "模型 ID 2":
             - /placeholder: 模型 ID
             - text: deepseek-v4-pro
           - button "模型选项 2"
           - button "删除模型 2"
-          - textbox "显示名称 2":
-            - /placeholder: 显示名称
-            - text: DeepSeek-V4-Pro
           - button "添加模型"
       - button "取消"
       - button "保存"

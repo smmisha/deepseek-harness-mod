@@ -41,6 +41,7 @@
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write
-- button "Select model, current DeepSeek-V4-Flash-Vision-Exp, reasoning effort high": DeepSeek-V4-Flash-Vision-Exp high
+- button "Select model, current DeepSeek-V4-Flash-Vision-Exp": DeepSeek-V4-Flash-Vision-Exp
+- button "Choose reasoning effort, currently high": high
 - button "Send message" [disabled]
 - button "1 turns 3 steps"

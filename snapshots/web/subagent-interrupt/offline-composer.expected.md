@@ -29,5 +29,6 @@
 - textbox "Cmd/Ctrl+Enter steers all queued messages"
 - button "Add files or run commands"
 - 'button "Access mode, current: Custom"': Custom
-- button "Stop generating"
+- button "Finish step, then stop"
+- button "Stop options"
 - button "Send message" [disabled]

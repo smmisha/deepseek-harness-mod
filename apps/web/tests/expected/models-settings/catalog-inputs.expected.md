@@ -1,6 +1,7 @@
 - dialog "设置":
   - text: 设置
   - navigation:
+    - button "账号与余额"
     - button "通用设置"
     - button "模型"
     - button "内置插件"
@@ -11,12 +12,7 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: minimax-cn
-      - img "API 密钥已配置"
-      - button "编辑 minimax-cn": 编辑
-      - button "删除 minimax-cn": 删除
-    - listitem:
-      - text: openai
+      - heading "openai" [level=3]
       - button "编辑 openai": 编辑
       - button "删除 openai": 删除
       - text: openai API 密钥
@@ -44,6 +40,7 @@
             - text: gpt-6-astra
           - button "模型选项 1" [expanded]
           - button "删除模型 1"
+          - text: 显示名称
           - textbox "显示名称 1":
             - /placeholder: 显示名称
             - text: GPT-6 Astra
@@ -65,7 +62,12 @@
       - button "取消"
       - button "保存"
     - listitem:
-      - text: Acme 网关 自定义
-      - button "编辑 Acme 网关 (acme-gateway)": 编辑
-      - button "删除 Acme 网关 (acme-gateway)": 删除
+      - heading "openai-codex" [level=3]
+      - button "编辑 openai-codex": 编辑
+      - button "删除 openai-codex": 删除
+    - listitem:
+      - heading "Acme Gateway" [level=3]
+      - text: 自定义 acme-gateway
+      - button "编辑 Acme Gateway (acme-gateway)": 编辑
+      - button "删除 Acme Gateway (acme-gateway)": 删除
   - button "添加模型提供商"
