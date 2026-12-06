@@ -17,7 +17,9 @@ import {
   WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_COPY, WELCOME_NOTICE_SETTINGS_NAMESPACE,
   WELCOME_NOTICE_VERSION,
 } from './scaffold.ts'
-import { openSettings, ZH_BROWSER_LOCALE, connectFreshWorkspaceZh, saveFailureShot } from './support.ts'
+import {
+  openSettings, ZH_BROWSER_LOCALE, connectFreshWorkspaceZh, saveFailureShot, waitForEmptyModelSeat,
+} from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/onboarding-deepseek-config', import.meta.url))
 const WELCOME_EXPECTED = join(SNAPSHOT_DIR, 'welcome.expected.md')
@@ -298,8 +300,7 @@ describe.skipIf(MODE === 'record')('web e2e: first-run DeepSeek credential setup
     await page.keyboard.press('Escape')
     const selection = scaffold.ctx.agentDefaultModel.currentSelection()
     await scaffold.ctx.credentials.unset(credentialRef('DEEPSEEK_API_KEY'))
-    const seat = page.getByRole('button', { name: '请选择模型', exact: true })
-    await seat.waitFor()
+    const seat = await waitForEmptyModelSeat(page)
     await seat.click()
     const picker = page.getByRole('group', { name: '模型与推理等级' })
     await picker.getByText('暂无可用模型', { exact: true }).waitFor()

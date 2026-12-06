@@ -521,6 +521,25 @@ export async function stopImmediately(page: Page, via: 'pointer' | 'keyboard' = 
   await page.keyboard.press('Enter')
 }
 
+/**
+ * Wait for the composer's empty model seat and, when it never shows, name the model buttons
+ * the page has instead, so a remote run says what the seat became.
+ * @param page - page with a connected Workspace composer.
+ * @returns the seat button.
+ */
+export async function waitForEmptyModelSeat(page: Page): Promise<Locator> {
+  const seat = page.getByRole('button', { name: '请选择模型', exact: true })
+  try {
+    await seat.waitFor()
+  } catch (error) {
+    const names = await page.getByRole('button').evaluateAll(nodes => nodes
+      .map(node => node.getAttribute('aria-label') ?? node.textContent ?? '')
+      .filter(name => /模型|加载|model/iu.test(name)))
+    throw new Error(`empty model seat never showed; model buttons: ${JSON.stringify(names)}`, { cause: error })
+  }
+  return seat
+}
+
 const APPEARANCE_TITLE = { en: 'Appearance', zh: '外观' } as const
 
 /**

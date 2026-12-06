@@ -639,9 +639,10 @@
   display: none;
 }
 
-/* 436px: the provider card's 16px inline padding leaves a desktop model row 437px wide,
-   which keeps the display name beside the id there. */
-@container model-row (max-width: 436px) {
+/* 420px: with the provider card's 16px inline padding a desktop model row is 432-437px
+   wide (432 where the settings panel shows a classic scrollbar), and the display name
+   stays beside the id there. */
+@container model-row (max-width: 420px) {
   .modelRow {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
