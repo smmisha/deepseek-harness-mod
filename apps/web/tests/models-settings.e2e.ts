@@ -692,9 +692,21 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
         await id.hover()
         await tooltip.waitFor({ state: 'hidden' })
         await toggle.click()
+        // A collapsed row keeps its display name beside the id only while the entry is wide. How wide it is at this
+        // viewport depends on the scrollbar the engine draws (WebKit's classic one leaves a 432px entry, which is the
+        // narrow layout), so pin the entry wide here and let the viewport narrowing below be the only way out of it.
+        const entry = dialog.locator('[data-row-key]').first()
+        await entry.evaluate((element) => {
+          element.style.boxSizing = 'content-box'
+          element.style.width = '440px'
+        })
         await name.fill('缩窄后继续编辑')
         const input = await name.elementHandle()
         if (input === null) throw new Error('Model name input is missing')
+        await entry.evaluate((element) => {
+          element.style.removeProperty('box-sizing')
+          element.style.removeProperty('width')
+        })
         await mobilePage.setViewportSize({ width: 390, height: 844 })
         expect(await input.evaluate(element => element.isConnected && element.ownerDocument.activeElement === element)).toBe(true)
         await nextToggle.click()

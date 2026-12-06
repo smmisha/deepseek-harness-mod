@@ -68,7 +68,12 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
     await page.setViewportSize({ width: 1680, height: 1000 })
     for (const width of [431, 433]) {
       await entry.evaluate((element, width) => {
+        // The forced width is the entry's content width, which is what its container query reads. Its own padding and
+        // border are dropped so the entry still fits the narrowest column: a classic scrollbar leaves WebKit's column
+        // 445px wide, 2px short of a 433px content width plus that decoration.
         element.style.boxSizing = 'content-box'
+        element.style.padding = '0'
+        element.style.borderWidth = '0'
         element.style.width = `${String(width)}px`
       }, width)
       await check()

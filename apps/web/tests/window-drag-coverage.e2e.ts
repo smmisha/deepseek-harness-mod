@@ -532,7 +532,7 @@ describe('web e2e: macOS window drag coverage', () => {
         await page.waitForFunction(() => !document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact'))
         const before = await toolbarGeometry()
         const footprint = (await bar.boundingBox())!.height
-        expect(before.top).toBe(40)
+        expect(before.top).toBe(platform === 'darwin' ? 0 : 40)
         expect(before.headingTop).toBe(platform === 'darwin' ? 76 : 28)
         expect(before.buttons).toHaveLength(2)
         // macOS header travel exceeds the first 120px; scroll past the compact distance.
@@ -541,9 +541,10 @@ describe('web e2e: macOS window drag coverage', () => {
         const after = await toolbarGeometry()
         // macOS only needs the top strip cleared while the sidebar is collapsed; with it open the
         // native controls live in the sidebar, so the compact bar keeps its own 16px spacing.
-        // The compact bar reserves one more painted pixel than the bare spacing token.
-        const compactTop = platform === 'darwin' && collapsed ? 57 : 17
-        expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(compactTop + 49)
+        // Without a contributed tab strip the compact row is the 32px actions, so the bar is the spacing, the row and the
+        // 16px below it. The Skills tab, when mounted, makes that row 34px and moves the actions down one pixel.
+        const compactTop = platform === 'darwin' && collapsed ? 56 : 16
+        expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(compactTop + 48)
         expect(after.buttons).toEqual(before.buttons.map(button => ({ ...button, y: button.y - (before.headingTop - compactTop) })))
         expect(after.buttons.every(button => button.y >= compactTop)).toBe(true)
         expect(await body.evaluate(element => element.getBoundingClientRect().top))
@@ -890,7 +891,7 @@ describe('web e2e: macOS window drag coverage', () => {
       const { regions } = surface
       // The row starts at the window's top edge: a page inset above it would be a strip
       // no drag region covers, which is the dead band at the very top of this page.
-      expect(rect.y, 'the page head starts at the window’s top edge').toBeLessThanOrEqual(40.5)
+      expect(rect.y, 'the page head starts at the window’s top edge').toBeLessThanOrEqual(0.5)
       // The page head owns its run, clearance included: that is the entry page's
       // window strip, with no frame band behind it.
       expect(
@@ -945,7 +946,7 @@ describe('web e2e: macOS window drag coverage', () => {
       // The head's top inset is the window clearance above the crumb: blank, so
       // it drags like the entry page's head. The row also starts at the window's top
       // edge, or the strip above it belongs to no drag region.
-      expect(headRect.y, 'the detail head row starts at the window’s top edge').toBeLessThanOrEqual(40.5)
+      expect(headRect.y, 'the detail head row starts at the window’s top edge').toBeLessThanOrEqual(0.5)
       expect(
         isDraggableAt(regions, headRect.x + headRect.width / 2, headRect.y + 4),
         'the detail head row’s top inset',

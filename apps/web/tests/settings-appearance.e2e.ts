@@ -26,18 +26,19 @@ function appearance(element: Locator) {
 function rowGeometry(control: Locator) {
   return control.evaluate((node) => {
     const row = node.parentElement!
-    const text = row.firstElementChild!
-    const description = text.lastElementChild!.getBoundingClientRect()
+    // The General column dissolves a row's text block into the row's grid (`display: contents`), so
+    // the block has no box of its own: its label and description are measured where the grid puts them.
+    const [label, description] = Array.from(row.firstElementChild!.children, child => child.getBoundingClientRect()) as [DOMRect, DOMRect]
     const rowBox = row.getBoundingClientRect()
-    const textBox = text.getBoundingClientRect()
     const controlBox = node.getBoundingClientRect()
     return {
       widthDifference: rowBox.width - controlBox.width,
-      leftDifference: controlBox.left - textBox.left,
+      leftDifference: controlBox.left - Math.min(label.left, description.left),
       rightGap: rowBox.right - controlBox.right,
-      afterText: controlBox.left - textBox.right,
+      afterText: controlBox.left - Math.max(label.right, description.right),
       belowDescription: controlBox.top - description.bottom,
-      centerDifference: (controlBox.top + controlBox.bottom - textBox.top - textBox.bottom) / 2,
+      // A side-by-side control shares the label's centre on the row's control line; the description hangs below.
+      centerDifference: (controlBox.top + controlBox.bottom - label.top - label.bottom) / 2,
       height: controlBox.height,
     }
   })

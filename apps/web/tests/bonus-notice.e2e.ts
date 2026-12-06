@@ -382,6 +382,8 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const settings = page.getByRole('dialog', { name: '设置', exact: true })
     await settings.waitFor()
+    // `openSettings` lands on General; the balance rows and the usage link live in the account section.
+    await settings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     await expect.poll(() => platform.gets.length, { timeout: 30_000 }).toBe(getsBefore + 1)
     // One open, one read: no control in the panel drives a second one.
     expect(await settings.getByRole('button', { name: '刷新余额', exact: true }).count()).toBe(0)
@@ -479,12 +481,15 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const topUpSettings = page.getByRole('dialog', { name: '设置', exact: true })
     await topUpSettings.waitFor()
+    // Every entry lands on General again; the top-up link lives in the account section.
+    await topUpSettings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     await expect.poll(() => platform.gets.length, { timeout: 30_000 }).toBe(topUpGetsBefore + 1)
     await expect.poll(() => platform.summaries.length, { timeout: 30_000 }).toBe(topUpSummariesBefore + 1)
     observations.push(`topup.open gets=${String(platform.gets.length - topUpGetsBefore)} summaries=${String(platform.summaries.length - topUpSummariesBefore)}`)
     const callsBefore = (await platformCalls(page)).length
     await topUpSettings.getByRole('link', { name: '充值', exact: true }).click()
-    const topUpOverlay = page.getByRole('dialog', { name: '返回 DeepSeek Harness', exact: true })
+    // The native container is named for the page it shows; its Back action keeps the product name.
+    const topUpOverlay = page.getByRole('dialog', { name: '充值', exact: true })
     await topUpOverlay.waitFor()
     // Opening the native view reads nothing by itself.
     expect(platform.gets.length).toBe(topUpGetsBefore + 1)
@@ -585,6 +590,8 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const failedSettings = page.getByRole('dialog', { name: '设置', exact: true })
     await failedSettings.waitFor()
+    // Every entry lands on General; the Platform entry links live in the account section.
+    await failedSettings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     const failedLinks = failedSettings.getByRole('link', { name: '前往开放平台查看', exact: true })
     await expect.poll(() => failedLinks.count(), { timeout: 30_000 }).toBe(2)
     await expect.poll(() => platform.summaries.length, { timeout: 30_000 }).toBe(failedSummariesBefore + 1)
@@ -595,7 +602,7 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     // Returning from usage refreshes nothing, because only a payment changes the account.
     for (const index of [0, 1]) {
       await failedLinks.nth(index).click()
-      const usageOverlay = page.getByRole('dialog', { name: '返回 DeepSeek Harness', exact: true })
+      const usageOverlay = page.getByRole('dialog', { name: '查询用量', exact: true })
       await usageOverlay.waitFor()
       await usageOverlay.getByRole('button', { name: '返回 DeepSeek Harness', exact: true }).click()
       await usageOverlay.waitFor({ state: 'detached', timeout: 30_000 })

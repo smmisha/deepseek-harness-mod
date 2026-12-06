@@ -71,6 +71,17 @@ const INSPECTOR_BUNDLE = '@deepseek-ai/dsh-experimental-inspector-profile'
 const INSPECTOR_MODULE = '@deepseek-ai/dsh-experimental-inspector'
 const SESSION_INSPECTOR_MODULE = '@deepseek-ai/dsh-experimental-session-inspector'
 
+/**
+ * Optional bundles with a row that needs a Node capability the worker Host cannot provide, each with the row that cannot
+ * start: a spawned Chrome DevTools server (the image carries no such server), and the `pi-ai` OpenAI transport that
+ * Freechat's free-web model row calls (the worker's `pi-ai` face refuses it by design). Enabling one reports that row as
+ * not activated instead of failing the Host, and switching the bundle off restores the previous rows.
+ */
+const NODE_ONLY_BUNDLES: ReadonlyMap<string, string> = new Map([
+  ['@deepseek-ai/dsh-browser-use-bundle', 'browser-use-chrome-devtools-mcp'],
+  ['@deepseek-ai/dsh-freechat-bundle', 'llm-pi-ai-free-web'],
+])
+
 /** Package whose terminal chunk the page requests through `require.async`. */
 const TERMINAL_PACKAGE = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
 const TERMINAL_CHUNK = `node_modules/${TERMINAL_PACKAGE}/lib/client.terminal.js`
@@ -723,8 +734,15 @@ async function toggleOptionalBundles(page: Page): Promise<void> {
     enable: 'failed', disable: 'applied', error: { code: 'unsupported-platform' },
     changed: 0, inactive: [], restored: true,
   })
-  // Computer Use refuses enablement on this non-macOS worker Host, as asserted above, so the generic check omits it.
-  const supported = result.toggles.filter(toggle => toggle.name !== '@deepseek-ai/dsh-cua-bundle')
+  // A Node-only bundle names the row that cannot start, and switching it off leaves the prior rows as they were.
+  for (const [name, row] of NODE_ONLY_BUNDLES) {
+    const toggle = result.toggles.find(candidate => candidate.name === name)
+    expect(toggle, name).toMatchObject({ enable: 'failed', disable: 'applied', restored: true, error: { code: 'operation-error' } })
+    expect(JSON.stringify(toggle?.error), name).toContain(row)
+  }
+  // Computer Use refuses enablement on this non-macOS worker Host, as asserted above, and the Node-only bundles start
+  // only part of their rows here, so the generic check omits them.
+  const supported = result.toggles.filter(toggle => toggle.name !== '@deepseek-ai/dsh-cua-bundle' && !NODE_ONLY_BUNDLES.has(toggle.name))
   expect(supported.filter(toggle => toggle.enable !== 'applied' || toggle.disable !== 'applied')
     .map(({ name, enable, disable }) => ({ name, enable, disable }))).toEqual([])
   // Each bundle changes Loader rows, every enabled row it changes runs, and switching it off restores the prior rows.

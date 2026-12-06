@@ -361,8 +361,7 @@ describe('web e2e: plugin manager', () => {
       await page.waitForFunction(() => document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact') === true)
       expect(await barHeight()).toBe(restingHeight)
       expect(await bar.evaluate(element => getComputedStyle(element, '::after').borderBottomWidth)).not.toBe('0px')
-      // The brand lockup row sets the header paint two pixels taller than upstream.
-      expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(66)
+      expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(64)
       expect(await body.evaluate(element => element.getBoundingClientRect().top)).toBe(resting)
       expect(await Promise.all([refreshButton.boundingBox(), addButton.boundingBox()]))
         .toEqual(restingActions.map((bounds) => {
@@ -821,18 +820,23 @@ describe('web e2e: plugin manager', () => {
     await page.keyboard.press('Shift+Tab')
     expect(await open.evaluate(element => element.matches(':focus-visible'))).toBe(true)
     const focusRing = await open.evaluate((element) => {
-      const style = getComputedStyle(element, '::after')
+      const style = getComputedStyle(element)
+      const stretch = getComputedStyle(element, '::after')
       return {
-        radius: style.borderRadius,
-        cardRadius: style.getPropertyValue('--dsw-radius-xl').trim(),
+        radius: stretch.borderRadius,
+        cardRadius: stretch.getPropertyValue('--dsw-radius-xl').trim(),
         outlineStyle: style.outlineStyle,
         outlineWidth: Number.parseFloat(style.outlineWidth),
+        stretchOutlineStyle: stretch.outlineStyle,
       }
     })
+    // The click stretch follows the card's rounded corners, as the hover surface does.
     expect(focusRing.radius).toBe(hoverRadius)
     expect(focusRing.radius).toBe(focusRing.cardRadius)
+    // The keyboard ring names the control: it sits on the title button, not on the invisible stretch.
     expect(focusRing.outlineStyle).toBe('solid')
     expect(focusRing.outlineWidth).toBeGreaterThan(0)
+    expect(focusRing.stretchOutlineStyle).toBe('none')
     // Profile bundles stay in Installed; configuration pages and offered bundles have their own groups.
     expect(await panel.locator('[data-plugin-group="bundles"] [data-plugin-package]').count()).toBe(2)
     expect(await panel.locator('[data-plugin-group="basic"] [data-plugin-item]').count()).toBe(4)
@@ -880,6 +884,11 @@ describe('web e2e: plugin manager', () => {
       ['@deepseek-ai/dsh-personalized-recommendations', 1],
       ['@deepseek-ai/dsh-experimental-inspector-profile', 1],
       ...cuaSupported ? [['@deepseek-ai/dsh-cua-bundle', 1]] : [],
+      ['@deepseek-ai/dsh-browser-use-bundle', 1],
+      ['@deepseek-ai/dsh-usage-bundle', 1],
+      ['@deepseek-ai/dsh-freechat-bundle', 1],
+      ['@deepseek-ai/dsh-connectors-bundle', 1],
+      ['@deepseek-ai/dsh-im-bundle', 1],
       ['@deepseek-ai/dsh-experimental-cot-translation-bundle', 1],
       ['@deepseek-ai/dsh-experimental-session-titles-bundle', 1],
       ['@deepseek-ai/dsh-experimental-badge-skill-bundle', 1],

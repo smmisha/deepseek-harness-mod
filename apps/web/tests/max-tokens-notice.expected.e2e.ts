@@ -25,7 +25,7 @@ function noticeShape(row: Element): string {
     [...row.querySelectorAll('*')].filter(el => hasClass(el, name))[0]?.textContent?.trim() ?? '<absent>'
   return [
     `dot=${row.querySelector('[data-state]')?.getAttribute('data-state') ?? '<absent>'}`,
-    `title=${first('maxTokensTitle')}`,
+    `title=${first('turnNoticeTitle')}`,
     `hint=${first('turnErrorMessage')}`,
   ].join('\n')
 }
@@ -41,7 +41,7 @@ describe('assembled max-tokens turn-end notice', () => {
     await screen.findByText(/条目 3：这一条写到一半被/, undefined, { timeout: 10_000 })
     const row = await waitFor(() => {
       const found = [...document.querySelectorAll('[role="status"]')]
-        .find(candidate => [...candidate.querySelectorAll('*')].some(el => hasClass(el, 'maxTokensTitle')))
+        .find(candidate => [...candidate.querySelectorAll('*')].some(el => hasClass(el, 'turnNoticeTitle')))
       expect(found).not.toBeUndefined()
       return found!
     }, { timeout: 10_000 })
