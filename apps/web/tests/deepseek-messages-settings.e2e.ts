@@ -258,10 +258,7 @@ describe.skipIf(webSnapshotMode() === 'record')('web e2e: DeepSeek Messages sett
     await messages.getByLabel('API 密钥', { exact: true }).fill('sk-e2e-messages')
     await messages.getByLabel('API 地址', { exact: true }).fill('https://messages.example/anthropic')
     expect(await messages.getByLabel('模型 ID 1').inputValue()).toBe('deepseek-flash')
-    // A narrow model row keeps the display name in its expanded area.
-    const displayName = messages.getByLabel('显示名称 1', { exact: true })
-    if (!await displayName.isVisible()) await messages.getByRole('button', { name: '模型选项 1' }).click()
-    await displayName.fill('Messages Flash')
+    await messages.getByLabel('显示名称 1', { exact: true }).fill('Messages Flash')
     await messages.getByRole('button', { name: '保存', exact: true }).click()
     await dialog.getByText('已保存 DeepSeek (deepseek-official)。', { exact: true }).waitFor()
 

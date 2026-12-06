@@ -785,6 +785,10 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
 
   it('matches the settled addressed-conversation aria golden and stays clean', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-subagent-aria'))
+    // A pointer left over the subagent count from the previous step keeps its hover card open.
+    await page.mouse.move(1, 1)
+    await expect.poll(() => page.getByRole('button', { name: '1 subagent', exact: true }).getAttribute('aria-expanded'))
+      .not.toBe('true')
     const snapshot = await captureStableAria(page, '[class*="centerCol"]', scaffold.workspaceCwd)
     await compareOrRefreshGolden(AVAILABLE_CHILD_EXPECTED, snapshot, MODE)
     const expanded = await captureExpandedTurnProcessAria(

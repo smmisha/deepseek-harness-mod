@@ -14,8 +14,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
   const drawerCount = await page.locator('[data-sidebar-drawer]').count()
   const entry = editor.locator('[data-row-key]').first()
   const originalStyle = await entry.getAttribute('style')
-  // `contained` is false while the test pins the entry's own width, which may overhang its column on purpose.
-  const check = async (contained = true): Promise<void> => {
+  const check = async (): Promise<void> => {
     const id = await editor.getByLabel('模型 ID 1', { exact: true }).boundingBox()
     const name = await editor.getByRole('textbox', { name: '显示名称 1', exact: true }).boundingBox()
     const context = await editor.getByLabel('上下文窗口 1', { exact: true }).boundingBox()
@@ -38,7 +37,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
     expect(Math.abs(context.y - output.y)).toBeLessThan(1)
     expect(types.y).toBeGreaterThanOrEqual(Math.max(context.y + context.height, output.y + output.height))
     expect(types.width).toBeGreaterThan(context.width)
-    if (geometry.contentWidth <= 440) {
+    if (geometry.contentWidth <= 436) {
       expect(name.y).toBeGreaterThanOrEqual(id.y + id.height)
       expect(name.width).toBeGreaterThan(id.width)
       expect(context.y).toBeGreaterThanOrEqual(name.y + name.height)
@@ -49,7 +48,6 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       expect(Math.abs(id.y - name.y)).toBeLessThan(1)
       expect(name.x).toBeGreaterThanOrEqual(id.x + id.width)
     }
-    if (!contained) return
     const overflowing = await editor.getByRole('region', { name: '模型目录', exact: true }).evaluate((region) => {
       const widths = []
       for (let element: Element | null = region; element !== null; element = element.parentElement) {
@@ -80,12 +78,12 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       await check()
     }
     await page.setViewportSize({ width: 1680, height: 1000 })
-    for (const width of [440, 441]) {
+    for (const width of [436, 437]) {
       await entry.evaluate((element, width) => {
         element.style.boxSizing = 'content-box'
         element.style.width = `${String(width)}px`
       }, width)
-      await check(false)
+      await check()
     }
   } finally {
     try {
