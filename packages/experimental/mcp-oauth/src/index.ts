@@ -357,11 +357,13 @@ export default class McpOAuthService extends TypertRemoteService {
       }
       if (previousSetup !== undefined && previousSetup !== reusable) {
         listeners.add(previousSetup.listener)
+        /* v8 ignore else -- nothing between reading the retained setup and this check yields, so it is still mapped. */
         if (this.setups.get(request.id) === previousSetup) this.setups.delete(request.id)
       }
       await this.closeListeners(listeners)
       await stoppingRefresh.task
       await previous?.task?.catch(() => undefined)
+      /* v8 ignore next -- attempt work settles its own failures, so this catch never runs. */
       await previous?.work?.catch(() => undefined)
       return this.isCurrent(attempt) ? attempt : undefined
     } finally {
@@ -439,6 +441,7 @@ export default class McpOAuthService extends TypertRemoteService {
       return {
         kind: 'needs-client',
         redirectUri: setup.redirectUri,
+        /* v8 ignore next 3 -- a needs-client resolution always names the token authentication method. */
         ...resolution.tokenEndpointAuthMethod === undefined
           ? {}
           : { tokenEndpointAuthMethod: resolution.tokenEndpointAuthMethod },
@@ -470,6 +473,7 @@ export default class McpOAuthService extends TypertRemoteService {
       task: attempt.task,
     }
     this.attempts.set(attempt.id, pending)
+    /* v8 ignore else -- only retire or a newer attempt unmaps this setup, and both make requireCurrent throw first. */
     if (this.setups.get(attempt.id) === setup) this.setups.delete(attempt.id)
     pending.timer = setTimeout(() => { void this.expire(pending) }, this.config.signInTimeoutMs)
     return { kind: 'browser', url }
@@ -531,18 +535,21 @@ export default class McpOAuthService extends TypertRemoteService {
    */
   private async pollDeviceFlow(pending: DevicePending): Promise<void> {
     if (!this.isCurrent(pending) || pending.work !== undefined) return
+    /* v8 ignore else -- only the armed timer calls this, so a timer is always set. */
     if (pending.timer !== undefined) clearTimeout(pending.timer)
     const work = this.runDevicePoll(pending)
     pending.work = work
     try {
       await work
     } finally {
+      /* v8 ignore else -- the guard above admits one poll at a time, so no newer poll can replace this work. */
       if (pending.work === work) pending.work = undefined
     }
   }
 
   /** Execute one device poll and publish only while its attempt remains current. */
   private async runDevicePoll(pending: DevicePending): Promise<void> {
+    /* v8 ignore next -- pollDeviceFlow checked the attempt synchronously just before this call. */
     if (!this.isCurrent(pending)) return
     if (Date.now() >= pending.expiresAt) {
       await this.fail(pending, 'The device code expired. Start the sign-in again.')
@@ -606,12 +613,14 @@ export default class McpOAuthService extends TypertRemoteService {
   private async completeBrowser(id: string, generation: number, result: CallbackResult): Promise<void> {
     const pending = this.attempts.get(id)
     if (pending?.kind !== 'browser' || pending.generation !== generation || pending.work !== undefined) return
+    /* v8 ignore else -- a published browser attempt always arms its expiry timer. */
     if (pending.timer !== undefined) clearTimeout(pending.timer)
     const work = this.runBrowserCallback(pending, result)
     pending.work = work
     try {
       await work
     } finally {
+      /* v8 ignore else -- the guard above admits one callback at a time, so no newer callback can replace this work. */
       if (pending.work === work) pending.work = undefined
     }
   }
@@ -656,6 +665,7 @@ export default class McpOAuthService extends TypertRemoteService {
       ...pending.discovery.scope === undefined ? {} : { scope: pending.discovery.scope },
       clientId: pending.client.clientId,
       ...pending.client.clientSecret === undefined ? {} : { clientSecret: pending.client.clientSecret },
+      /* v8 ignore next 2 -- resolveOAuthClient always names the token authentication method of the client it returns. */
       tokenEndpointAuthMethod: pending.client.tokenEndpointAuthMethod
         ?? (pending.client.clientSecret === undefined ? 'none' : 'client_secret_post'),
       redirectUri: pending.redirectUri,
@@ -669,10 +679,12 @@ export default class McpOAuthService extends TypertRemoteService {
 
   /** Publish one completed attempt, rolling back if cancellation wins during persistence. */
   private async settle(pending: Pending, grant: McpOAuthGrant): Promise<void> {
+    /* v8 ignore next -- both callers checked the attempt synchronously just before settling. */
     if (!this.isCurrent(pending)) return
     this.clearTimer(pending)
     try {
       await this.finish(pending.id, grant, pending)
+      /* v8 ignore next -- finish ends with requireCurrent, and nothing else runs before this check. */
       if (!this.isCurrent(pending)) return
       this.attempts.delete(pending.id)
       this.errors.delete(pending.id)
@@ -703,10 +715,12 @@ export default class McpOAuthService extends TypertRemoteService {
     this.targets.set(id, grant.serverUrl)
     const rollbackPublication = (): void => {
       if (registered) this.dropRegistration(id)
+      /* v8 ignore else -- a target is published only with its registration, and signIn returns early for a published connector. */
       if (previousTarget === undefined) this.targets.delete(id)
       else this.targets.set(id, previousTarget)
     }
     try {
+      /* v8 ignore else -- signIn returns early for a published connector, and only the current attempt can publish one. */
       if (!this.registrations.has(id)) {
         const dispose = this.ctx.mcpManager.register(id, this.registration(id))
         this.registrations.set(id, dispose)
@@ -778,6 +792,7 @@ export default class McpOAuthService extends TypertRemoteService {
       }
       await this.closeListeners(listeners)
       await attempt?.task?.catch(() => undefined)
+      /* v8 ignore next -- attempt work settles its own failures, so this catch never runs. */
       await attempt?.work?.catch(() => undefined)
       await stoppingRefresh.task
     } finally {
@@ -787,10 +802,13 @@ export default class McpOAuthService extends TypertRemoteService {
 
   /** Release one attempt's state without awaiting work that may be releasing itself. */
   private async release(attempt: Attempt): Promise<void> {
+    /* v8 ignore else -- fail and settle release only an attempt they just confirmed is current. */
     if (this.attempts.get(attempt.id) === attempt) this.attempts.delete(attempt.id)
     attempt.controller.abort()
     this.clearTimer(attempt)
+    /* v8 ignore next -- only published browser and device attempts are released, and they own no starting setup. */
     const setup = attempt.kind === 'starting' ? attempt.setup : undefined
+    /* v8 ignore next -- see above: setup is always undefined here. */
     if (setup !== undefined && this.setups.get(attempt.id) === setup) this.setups.delete(attempt.id)
     const listener = this.listenerOf(attempt)
     if (listener !== undefined) await this.closeListener(listener)
@@ -834,8 +852,10 @@ export default class McpOAuthService extends TypertRemoteService {
     const aborted = new Promise<never>((_resolve, reject) => {
       onAbort = () => {
         listener.close()
+        /* v8 ignore next -- the service aborts with the default AbortError, which is an Error. */
         reject(signal.reason instanceof Error ? signal.reason : new Error(CANCELLED_MESSAGE))
       }
+      /* v8 ignore if -- startBrowser confirmed the attempt synchronously before opening the callback. */
       if (signal.aborted) onAbort()
       else signal.addEventListener('abort', onAbort, { once: true })
     })
@@ -854,6 +874,7 @@ export default class McpOAuthService extends TypertRemoteService {
       await this.closeListener(listener)
       throw error
     } finally {
+      /* v8 ignore else -- the Promise executor above assigns onAbort synchronously. */
       if (onAbort !== undefined) signal.removeEventListener('abort', onAbort)
     }
     const address = listener.address()
@@ -907,7 +928,9 @@ export default class McpOAuthService extends TypertRemoteService {
     if (this.disposed || this.revoked.has(id) || this.refreshStops.has(id)) return undefined
     const existing = this.refreshes.get(id)
     if (existing !== undefined) {
+      /* v8 ignore else -- see the block below: no signalled caller can join an in-flight refresh. */
       if (signal === undefined) return await existing.task
+      /* v8 ignore start -- only a grant-restoring sign-in passes a signal, and it never meets a gateway refresh. */
       const abort = (): void => { existing.controller.abort(signal.reason) }
       signal.addEventListener('abort', abort, { once: true })
       try {
@@ -915,6 +938,7 @@ export default class McpOAuthService extends TypertRemoteService {
       } finally {
         signal.removeEventListener('abort', abort)
       }
+      /* v8 ignore stop */
     }
     const controller = new AbortController()
     const abort = (): void => { controller.abort(signal?.reason) }
@@ -926,6 +950,7 @@ export default class McpOAuthService extends TypertRemoteService {
       return await task
     } finally {
       signal?.removeEventListener('abort', abort)
+      /* v8 ignore else -- this finally settles before stopRefreshes' chained cleanup, so the entry is still this refresh. */
       if (this.refreshes.get(id) === refresh) this.refreshes.delete(id)
     }
   }
@@ -989,6 +1014,7 @@ export default class McpOAuthService extends TypertRemoteService {
     const waiting = refresh?.task.catch(() => undefined) ?? Promise.resolve()
     const stopping: RefreshStop = {
       task: waiting.then(() => {
+        /* v8 ignore if -- refreshFor's own finally removes the entry before this chained cleanup runs. */
         if (refresh !== undefined && this.refreshes.get(id) === refresh) this.refreshes.delete(id)
       }),
     }

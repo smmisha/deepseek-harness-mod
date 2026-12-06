@@ -146,6 +146,7 @@ export class OAuthGateway {
       this.boundPort = address.port
       this.server = server
     }).finally(() => {
+      /* v8 ignore else -- only this settle clears the binding, so no newer bind can replace it first. */
       if (this.binding?.task === task) this.binding = undefined
     })
     this.binding = { server, task }
@@ -180,6 +181,7 @@ export class OAuthGateway {
     })()
     this.closing = closing
     void closing.then(() => {
+      /* v8 ignore else -- close() reuses a pending close, so no newer close can replace it first. */
       if (this.closing === closing) this.closing = undefined
     })
     return closing

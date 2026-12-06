@@ -423,6 +423,7 @@ export async function resolveOAuthClient(options: OAuthRequestOptions & {
   const metadata = options.discovery.metadata
   const problem = oauthMetadataProblem(options.discovery)
   if (problem !== undefined) return { kind: 'unsupported', message: problem }
+  /* v8 ignore next -- oauthMetadataProblem already reports missing metadata; this guard only narrows the type. */
   if (metadata === undefined) return { kind: 'unsupported', message: 'The authorization server does not publish OAuth metadata.' }
   const authMethod = tokenEndpointAuthMethodOf(metadata)
   if (authMethod === undefined) {

@@ -1,5 +1,5 @@
 /** Local token gateway: nonce routing, token substitution, refresh retry, and streaming relay. */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, Server, type ServerResponse } from 'node:http'
 import { expect, it, vi } from 'vitest'
 import { OAuthGateway, type OAuthGatewayOptions } from '../src/gateway.ts'
 
@@ -331,5 +331,47 @@ it('closes active gateway connections within its teardown budget', async () => {
   } finally {
     await gw.close()
     await stop(server)
+  }
+})
+
+it('waits for an ongoing close before a new listen rebinds', async () => {
+  const { gw } = await gateway()
+  await gw.listen()
+  const closing = gw.close()
+  const relisten = gw.listen()
+  await closing
+  await relisten
+  expect(gw.port).toBeGreaterThan(0)
+  await gw.close()
+})
+
+it('lets close finish while a bind fails underneath it', async () => {
+  const server = await upstream((_req, res) => { res.end() })
+  const address = server.server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
+  const { gw } = await gateway({ port })
+  try {
+    const binding = gw.listen()
+    const closing = gw.close()
+    await expect(binding).rejects.toThrow()
+    await closing
+    expect(gw.port).toBe(0)
+  } finally { await stop(server) }
+})
+
+it('stops waiting for a stuck listener close after its teardown budget', async () => {
+  const { gw } = await gateway()
+  await gw.listen()
+  const close = vi.spyOn(Server.prototype, 'close')
+  close.mockImplementationOnce(function (this: Server) { return this.close() })
+  const closeAll = vi.spyOn(Server.prototype, 'closeAllConnections')
+  try {
+    const started = Date.now()
+    await gw.close()
+    expect(Date.now() - started).toBeGreaterThanOrEqual(900)
+    expect(closeAll).toHaveBeenCalledTimes(2)
+  } finally {
+    close.mockRestore()
+    closeAll.mockRestore()
   }
 })
