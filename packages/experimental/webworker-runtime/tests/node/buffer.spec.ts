@@ -54,6 +54,28 @@ it('decodes UTF-8 bytes to the string Node produces', () => {
   }
 })
 
+it('reads, writes and sizes base64url the way Node does', () => {
+  const samples = [[], [0xFB], [0xFB, 0xFF], [0xFB, 0xFF, 0xFE], [0, 1, 2, 3, 4], Array.from({ length: 256 }, (_, index) => index)]
+  for (const bytes of samples) {
+    const text = NodeBuffer.from(bytes).toString('base64url')
+    expect(WorkerBuffer.from(bytes).toString('base64url')).toBe(text)
+    expect([...WorkerBuffer.from(text, 'base64url')]).toEqual([...NodeBuffer.from(text, 'base64url')])
+    expect(WorkerBuffer.byteLength(text, 'base64url')).toBe(NodeBuffer.byteLength(text, 'base64url'))
+  }
+  // Decoding accepts either alphabet and padding, and the encoding name is case-insensitive.
+  expect([...WorkerBuffer.from('+/8=', 'base64url')]).toEqual([...NodeBuffer.from('+/8=', 'base64url')])
+  expect([...WorkerBuffer.from('-_8', 'BASE64URL' as BufferEncoding)]).toEqual([...NodeBuffer.from('-_8', 'BASE64URL' as BufferEncoding)])
+  expect(WorkerBuffer.from([1, 2, 3, 4, 5]).toString('base64url', 1, 4)).toBe(NodeBuffer.from([1, 2, 3, 4, 5]).toString('base64url', 1, 4))
+  expect(WorkerBuffer.isEncoding('base64url')).toBe(true)
+  expect(WorkerBuffer.isEncoding('nope')).toBe(false)
+  const written = WorkerBuffer.alloc(5)
+  const reference = NodeBuffer.alloc(5)
+  expect(written.write('-_8', 1, 'base64url')).toBe(reference.write('-_8', 1, 'base64url'))
+  expect([...written]).toEqual([...reference])
+  // The text to write is not an encoding name, even when it spells one.
+  expect(WorkerBuffer.alloc(9).write('base64url')).toBe(NodeBuffer.alloc(9).write('base64url'))
+})
+
 it('keeps the package conversions for other encodings and ranges', () => {
   expect([...WorkerBuffer.from('ÿa', 'latin1')]).toEqual([0xFF, 0x61])
   expect([...WorkerBuffer.from('ff61', 'hex')]).toEqual([0xFF, 0x61])
