@@ -45,7 +45,6 @@
             - text: gpt-6-astra
           - button "模型选项 1" [expanded]
           - button "删除模型 1"
-          - text: 显示名称
           - textbox "显示名称 1":
             - /placeholder: 显示名称
             - text: GPT-6 Astra
@@ -67,8 +66,8 @@
       - button "取消"
       - button "保存"
     - listitem:
-      - heading "Acme Gateway" [level=3]
+      - heading "Acme 网关" [level=3]
       - text: 自定义 acme-gateway
-      - button "编辑 Acme Gateway (acme-gateway)": 编辑
-      - button "删除 Acme Gateway (acme-gateway)": 删除
+      - button "编辑 Acme 网关 (acme-gateway)": 编辑
+      - button "删除 Acme 网关 (acme-gateway)": 删除
   - button "添加模型提供商"

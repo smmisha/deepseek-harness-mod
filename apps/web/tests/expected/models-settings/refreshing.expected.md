@@ -12,12 +12,13 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: minimax-cn
-      - img "API 密钥已配置"
+      - heading "minimax-cn" [level=3]
+      - text: API 密钥已配置
       - button "编辑 minimax-cn" [disabled]: 编辑
       - button "删除 minimax-cn" [disabled]: 删除
     - listitem:
-      - text: Acme 网关 自定义
+      - heading "Acme 网关" [level=3]
+      - text: 自定义 acme-gateway
       - button "编辑 Acme 网关 (acme-gateway)" [disabled]: 编辑
       - button "删除 Acme 网关 (acme-gateway)" [disabled]: 删除
   - button "添加模型提供商" [disabled]
