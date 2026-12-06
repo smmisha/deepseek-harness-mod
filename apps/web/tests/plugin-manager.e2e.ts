@@ -521,14 +521,29 @@ describe('web e2e: plugin manager', () => {
         }
         compare('pageHeader', loading.pageHeader, loaded.pageHeader)
         compare('groupHeader', loading.groupHeader, loaded.groupHeader)
+        // The skeleton reserves two description lines; a loaded card whose copy fits on one line is shorter, so
+        // later rows move up. Rows keep their columns, parts keep their offsets inside the row, and a loaded part
+        // is never taller than the space the skeleton held for it.
+        const within = (part: typeof loading.pageHeader, row: typeof loading.pageHeader) => ({
+          x: part.x, y: part.y - row.y, width: part.width, height: part.height,
+        })
         for (const [index, row] of loading.rows.entries()) {
           const real = loaded.rows[index]
           if (real === undefined) break
-          for (const part of ['row', 'head', 'icon'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part])
-          // Painted text bars are deliberately shorter than real copy; their line origins and heights align.
-          for (const part of ['main', 'titleRow', 'title', 'description'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part], ['x', 'y', 'height'])
+          compare(`row ${index + 1} row`, row.row, real.row, ['x', 'width'])
+          for (const part of ['row', 'head', 'main', 'description'] as const) {
+            expect(real[part].height, `${width}px row ${index + 1} ${part}.height: loading=${row[part].height}, loaded=${real[part].height}`)
+              .toBeLessThanOrEqual(row[part].height + 0.1)
+          }
+          compare(`row ${index + 1} icon`, within(row.icon, row.row), within(real.icon, real.row))
+          compare(`row ${index + 1} head`, within(row.head, row.row), within(real.head, real.row), ['x', 'y', 'width'])
+          // Painted text bars are deliberately shorter than real copy; their line origins align.
+          for (const part of ['main', 'titleRow', 'title', 'description'] as const) {
+            compare(`row ${index + 1} ${part}`, within(row[part], row.row), within(real[part], real.row), ['x', 'y'])
+          }
+          for (const part of ['titleRow', 'title'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part], ['height'])
         }
-        facts.push(`${width}px: ${loaded.rows.length} rows; page/group headers, rows, icons and text line origins align within 0.1px`)
+        facts.push(`${width}px: ${loaded.rows.length} rows; page/group headers, row columns, icons and text line origins align within 0.1px`)
         expect(consoleWatch.pageErrors).toEqual([])
       } finally {
         release.resolve(undefined)
