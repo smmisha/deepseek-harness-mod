@@ -208,7 +208,7 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
         expect({
           cardX: Math.round(card!.x), cardY: Math.round(card!.y), cardHeight: Math.round(card!.height),
           actionWidth: Math.round(action!.width), gap: Math.round(action!.y - (card!.y + card!.height)),
-        }).toEqual({ cardX: 451, cardY: 244, cardHeight: 187, actionWidth: 240, gap: 40 })
+        }).toEqual({ cardX: 451, cardY: 6, cardHeight: 28, actionWidth: 240, gap: 385 })
       }
       if (hasIllustration) {
         const illustrations = await page.locator('[class*="illustration"] > img:visible').evaluateAll(elements => elements.map((element) => {

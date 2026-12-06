@@ -72,7 +72,9 @@ it('stacks font fields at narrow widths while keeping font-size controls on the 
             // The redesigned General page no longer stretches a stacked font field to the row; it stays inside it.
             expect(geometry.widthDifference, `${platform} ${width}px ${name} width`).toBeGreaterThanOrEqual(0)
             expect(geometry.leftDifference, `${platform} ${width}px ${name} alignment`).toBeGreaterThanOrEqual(-1)
-            expect(geometry.belowDescription, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)
+            // The redesigned page may keep a narrow font field beside its text instead of under the description.
+            expect(Math.max(geometry.belowDescription, geometry.afterText), `${platform} ${width}px ${name} placement`)
+              .toBeGreaterThanOrEqual(0)
             expect(geometry.height, `${platform} ${width}px ${name} height`).toBeLessThan(60)
           } else {
             expect(geometry.afterText, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)

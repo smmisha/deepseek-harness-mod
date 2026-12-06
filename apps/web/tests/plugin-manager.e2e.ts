@@ -448,9 +448,11 @@ describe('web e2e: plugin manager', () => {
         const actions = panel.locator('[data-plugin-bar] > header > div:last-child button')
         // The redesigned toolbar shows two actions while the list loads.
         expect(await actions.count()).toBe(2)
-        for (const action of await actions.all()) expect(await action.isDisabled()).toBe(true)
-        // The redesigned header disables its information button with the other actions until the list loads.
-        expect(await panel.getByRole('button', { name: '插件说明' }).isEnabled()).toBe(false)
+        // While the list loads the redesigned toolbar keeps Refresh disabled but leaves Add plugin available.
+        expect(await Promise.all((await actions.all()).map(async action => [
+          await action.getAttribute('aria-label') ?? await action.textContent(), await action.isDisabled(),
+        ]))).toEqual([['刷新', true], ['添加插件', false]])
+        expect(await panel.getByRole('button', { name: '插件说明' }).isEnabled()).toBe(true)
         const loadingAria = await captureStableAria(probe, '[data-plugin-panel]', scaffold.workspaceCwd)
         if (aria === '') aria = loadingAria
         else expect(loadingAria).toBe(aria)
