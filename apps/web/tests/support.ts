@@ -496,3 +496,14 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
 }
 
 const GENERAL_SECTION = { en: 'General', zh: '通用设置', ja: '一般' } as const
+
+const APPEARANCE_TITLE = { en: 'Appearance', zh: '外观' } as const
+
+/**
+ * One theme choice in the General section's Appearance radio group. The group is scoped by its title
+ * because the Interface animation group has its own "跟随系统" (System) radio.
+ */
+export function appearanceOption(scope: Locator, name: string, locale: 'en' | 'zh' = 'zh'): Locator {
+  return scope.getByRole('radiogroup', { name: APPEARANCE_TITLE[locale], exact: true })
+    .getByRole('radio', { name, exact: true })
+}

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
-import { openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { appearanceOption, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 it('keeps settings and expanded plugin dialogs clear of the Windows caption across fullscreen transitions', async () => {
   const scaffold = await launchWebScaffold({
@@ -29,8 +29,9 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       const settingsMask = settings.locator('..').locator(':scope > [aria-hidden="true"]')
       const permissionText = settings.getByText('权限', { exact: true }).locator('..')
       expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe('48px')
-      const cubes = settings.getByRole('button', { name: /浅色|深色|跟随系统/ })
-      expect(await cubes.first().evaluate(el => getComputedStyle(el).flexBasis)).toBe('180px')
+      // The Appearance tiles are equal flexible thirds (each tile is the label around its radio).
+      const tile = appearanceOption(settings, '浅色').locator('..')
+      expect(await tile.evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
       for (const fullscreen of [false, true, false]) {
         await page.evaluate(value => document.documentElement.toggleAttribute('data-fullscreen', value), fullscreen)
         const margin = fullscreen ? 24 : 60
@@ -96,7 +97,7 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
         await expect.poll(async () => (await settings.boundingBox())?.y).toBe(platform === 'darwin' ? 68 : 0)
         expect((await settingsMask.boundingBox())?.y).toBe(0)
         expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe(platform === 'darwin' ? '48px' : '16px')
-        expect(await cubes.first().evaluate(el => getComputedStyle(el).flexBasis)).toBe(platform === 'darwin' ? '180px' : '0px')
+        expect(await tile.evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
         await page.keyboard.press('Escape')
         await settings.waitFor({ state: 'hidden' })
       }

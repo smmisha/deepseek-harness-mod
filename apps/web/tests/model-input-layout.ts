@@ -52,7 +52,19 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       const widths = []
       for (let element: Element | null = region; element !== null; element = element.parentElement) {
         if (element === region || /auto|scroll/.test(getComputedStyle(element).overflowY)) {
-          widths.push({ width: element.clientWidth, scroll: element.scrollWidth })
+          // Name the widest overhanging descendant so a failure says what to fix, not only by how much.
+          const right = element.getBoundingClientRect().left + element.clientWidth
+          let culprit = ''
+          let reach = right
+          for (const child of element.querySelectorAll('*')) {
+            const edge = child.getBoundingClientRect().right
+            if (edge > reach + 0.5) {
+              reach = edge
+              culprit = `${child.tagName.toLowerCase()}.${child.getAttribute('class') ?? ''}`
+                + ` ${child.getAttribute('aria-label') ?? child.textContent?.slice(0, 24) ?? ''}`
+            }
+          }
+          widths.push({ width: element.clientWidth, scroll: element.scrollWidth, viewport: innerWidth, culprit })
         }
         if (element.getAttribute('role') === 'dialog') break
       }
