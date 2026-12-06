@@ -322,7 +322,8 @@ describe('web e2e: settings modal and General preferences', () => {
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
     await general.click()
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
-    const permissionRow = dialog.getByText('权限', { exact: true }).locator('..')
+    // The title itself: its wrapper may be a contents-only box with no geometry of its own.
+    const permissionRow = dialog.getByText('权限', { exact: true })
     const permissionBox = await permissionRow.boundingBox()
     const controlBox = await dialog.getByRole('button', { name: '工作区内修改' }).boundingBox()
     expect(controlBox).not.toBeNull()
@@ -435,7 +436,8 @@ describe('web e2e: settings modal and General preferences', () => {
         return args.ns === 'ui-theme' && args.ops.some(op => op.op === 'set'
           && op.path.length === 1 && op.path[0] === 'preference' && op.value === preference)
       }, { timeout: 5_000 }),
-      cube.click(),
+      // The radio is visually hidden inside its tile; a user presses the tile.
+      cube.locator('..').click(),
     ])
     expect(response.ok()).toBe(true)
     const outcome: unknown = await response.json()

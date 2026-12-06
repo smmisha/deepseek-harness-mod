@@ -17,7 +17,7 @@ import {
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
 import {
-  ZH_BROWSER_LOCALE, appearanceOption, connectFreshWorkspaceZh, experimentalBundleDescription, openSettings,
+  ZH_BROWSER_LOCALE, appearanceTile, connectFreshWorkspaceZh, experimentalBundleDescription, openSettings,
   PLUGIN_TOGGLE_SETTLE_MS, saveFailureShot,
 } from './support.ts'
 
@@ -940,7 +940,7 @@ describe('web e2e: plugin manager', () => {
       await openSettings(page, 'zh')
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       await settings.getByRole('button', { name: '通用设置', exact: true }).click()
-      await appearanceOption(settings, label).click()
+      await appearanceTile(settings, label).click()
       await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(theme === 'dark')
       const panel = await openPluginsPanel()
       const toggle = panel.getByRole('switch', { name: '启用 @fixture/bundle', exact: true })
@@ -967,7 +967,7 @@ describe('web e2e: plugin manager', () => {
     await openSettings(page, 'zh')
     const settings = page.getByRole('dialog', { name: '设置', exact: true })
     await settings.getByRole('button', { name: '通用设置', exact: true }).click()
-    await appearanceOption(settings, '浅色').click()
+    await appearanceTile(settings, '浅色').click()
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(false)
     await closeSettings()
   })

@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-deepseek-account'
 import {
   captureStableAria, compareOrRefreshGolden, launchWebScaffold, webSnapshotMode,
 } from './scaffold.ts'
-import { appearanceOption, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { appearanceTile, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 const EXPECTED = fileURLToPath(new URL('./expected/settings-appearance', import.meta.url))
 
@@ -165,7 +165,7 @@ it('shares settings card materials and control sizes in both palettes', async ()
 
   for (const [palette, label] of [['light', '浅色'], ['dark', '深色']] as const) {
     await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
-    await appearanceOption(dialog, label).click()
+    await appearanceTile(dialog, label).click()
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(palette === 'dark')
     const selector = await appearance(dialog.getByRole('button', { name: '工作区内修改', exact: true }))
     expect(selector.radius).toBe('12px')

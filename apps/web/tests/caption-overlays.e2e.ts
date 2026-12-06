@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
-import { appearanceOption, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { appearanceTile, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 it('keeps settings and expanded plugin dialogs clear of the Windows caption across fullscreen transitions', async () => {
   const scaffold = await launchWebScaffold({
@@ -30,7 +30,7 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       const permissionText = settings.getByText('权限', { exact: true }).locator('..')
       expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe('48px')
       // The Appearance tiles are equal flexible thirds (each tile is the label around its radio).
-      const tile = appearanceOption(settings, '浅色').locator('..')
+      const tile = appearanceTile(settings, '浅色')
       expect(await tile.evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
       for (const fullscreen of [false, true, false]) {
         await page.evaluate(value => document.documentElement.toggleAttribute('data-fullscreen', value), fullscreen)

@@ -507,3 +507,11 @@ export function appearanceOption(scope: Locator, name: string, locale: 'en' | 'z
   return scope.getByRole('radiogroup', { name: APPEARANCE_TITLE[locale], exact: true })
     .getByRole('radio', { name, exact: true })
 }
+
+/**
+ * The tile a user presses for one theme choice: the label wrapping its visually hidden radio. Its
+ * caption sits above the radio, so pressing the radio's own point lands on the label text.
+ */
+export function appearanceTile(scope: Locator, name: string, locale: 'en' | 'zh' = 'zh'): Locator {
+  return appearanceOption(scope, name, locale).locator('..')
+}

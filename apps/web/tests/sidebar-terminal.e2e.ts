@@ -9,7 +9,7 @@ import type {} from '@deepseek-ai/dsh-api-terminal-controller'
 import type { SubprocessTerminalHandle } from '@deepseek-ai/dsh-subprocess'
 import { createProcessInspector, type ProcessIdentity } from '@deepseek-ai/dsh-subprocess-local/src/process-inspector.ts'
 import { compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
-import { appearanceOption, openSettings, connectFreshWorkspace, saveFailureShot } from './support.ts'
+import { appearanceTile, openSettings, connectFreshWorkspace, saveFailureShot } from './support.ts'
 
 const expected = fileURLToPath(new URL('./expected/sidebar-terminal/running.expected.md', import.meta.url))
 const shots = fileURLToPath(new URL('../../../.artifacts/screenshots/sidebar-terminal/', import.meta.url))
@@ -52,7 +52,7 @@ async function selectTerminalTheme(page: Page, name: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   const [response] = await Promise.all([
     page.waitForResponse(candidate => new URL(candidate.url()).pathname === '/api/settings/mutate' && candidate.request().method() === 'POST'),
-    appearanceOption(dialog, name, 'en').click(),
+    appearanceTile(dialog, name, 'en').click(),
   ])
   expect(response.ok()).toBe(true)
   await page.keyboard.press('Escape')
