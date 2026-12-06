@@ -633,8 +633,10 @@
 
 .skeletonHeading { width: 48px; }
 .skeletonTitle { width: min(144px, 60%); }
-/* Two real description lines, so the cards do not grow taller when they land. */
-.skeletonDescription { width: min(280px, 85%); height: 2lh; }
+/* The skeleton stands in for the core configuration group, whose descriptions are one
+   line at ordinary widths: one painted line keeps the row at the icon's 64px, so the
+   cards do not shrink and the groups below do not jump when the real list lands. */
+.skeletonDescription { width: min(280px, 85%); }
 .skeletonIcon { border-color: transparent; }
 
 /* Switch.module.css owns the 36px switch; ongoing StateDot occupies the reserved progress size. */

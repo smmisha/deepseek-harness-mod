@@ -94,6 +94,13 @@ describe('FontFamilyRow', () => {
     expect(b.field.value).toBe('"Fira Code", monospace')
   })
 
+  it('declares its row a field row, so the General column stacks the field in a narrow panel', () => {
+    const { field } = mount()
+    const row = field.closest('[data-settings-field]')
+    expect(row).not.toBeNull()
+    expect(row?.lastElementChild?.contains(field)).toBe(true)
+  })
+
   it('ignores Enter while an input method is composing', () => {
     const b = mount()
     fireEvent.change(b.field, { target: { value: '思源' } })

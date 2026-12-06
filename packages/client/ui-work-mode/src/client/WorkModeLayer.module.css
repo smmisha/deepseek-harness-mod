@@ -75,12 +75,16 @@
   text-align: center;
 }
 
+/* The padding lives inside the 100% height. Outside it, the hidden page would
+ * overflow the frame by 64px, and the frame (overflow: hidden) can still be
+ * scrolled by focus and scrollIntoView, which shifts every column under it. */
 .centered {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  box-sizing: border-box;
   height: 100%;
   padding: 32px;
   text-align: center;
