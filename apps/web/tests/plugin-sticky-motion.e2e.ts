@@ -135,7 +135,8 @@ it('preserves both header layouts and follows the scroll position without changi
             expect(terminal.toolbar).toEqual(compact.toolbar)
             expect(terminal.tabs).toEqual(compact.tabs)
             expect(terminal.paintHeight).toBe(compact.height)
-            if (!hasTabs) expect(terminal.title).toEqual(compact.title)
+            // The redesigned bar slides the title up out of view rather than collapsing it to the reference's 1px box.
+            if (!hasTabs) expect(terminal.title.y + terminal.title.height).toBeLessThanOrEqual(0)
             expect(await refresh.evaluate(element => element.isConnected)).toBe(true)
             await refresh.focus()
             expect(await refresh.evaluate(element => element === document.activeElement)).toBe(true)

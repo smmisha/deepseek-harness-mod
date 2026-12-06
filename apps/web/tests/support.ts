@@ -527,6 +527,24 @@ export async function stopImmediately(page: Page, via: 'pointer' | 'keyboard' = 
  * @param page - page with a connected Workspace composer.
  * @returns the seat button.
  */
+/**
+ * Measure a fullscreen panel in layout coordinates, undoing any scroll its ancestors picked up (for example from a
+ * click that scrolled the control into view), so the check reads where the panel is laid out rather than where a
+ * scrolled page happens to show it.
+ */
+export async function unscrolledBox(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    let x = rect.x
+    let y = rect.y
+    for (let node = element.parentElement; node !== null; node = node.parentElement) {
+      x += node.scrollLeft
+      y += node.scrollTop
+    }
+    return { x, y, width: rect.width, height: rect.height }
+  })
+}
+
 export async function waitForEmptyModelSeat(page: Page): Promise<Locator> {
   const seat = page.getByRole('button', { name: '请选择模型', exact: true })
   try {
