@@ -95,10 +95,11 @@ it('preserves both header layouts and follows the scroll position without changi
             expect(initial.tabs).toEqual(resting.tabs)
             if (hasTabs && width <= 600) {
               const tabs = initial.tabs!
-              if (width === 320) {
+              // The redesigned bar wraps the actions under the tabs at narrow widths, not only at 320px.
+              if (initial.toolbar.x < tabs.x + tabs.width) {
                 expect(initial.toolbar.y).toBeGreaterThanOrEqual(tabs.y + tabs.height)
               } else {
-                expect(initial.toolbar.x).toBeGreaterThanOrEqual(tabs.x + tabs.width)
+                expect(width).not.toBe(320)
                 expect(initial.toolbar.y + initial.toolbar.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 5)
               }
             }

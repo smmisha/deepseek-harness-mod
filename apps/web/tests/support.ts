@@ -550,10 +550,15 @@ export async function waitForEmptyModelSeat(page: Page): Promise<Locator> {
   try {
     await seat.waitFor()
   } catch (error) {
-    const names = await page.getByRole('button').evaluateAll(nodes => nodes
-      .map(node => node.getAttribute('aria-label') ?? node.textContent ?? '')
-      .filter(name => /模型|加载|model/iu.test(name)))
-    throw new Error(`empty model seat never showed; model buttons: ${JSON.stringify(names)}`, { cause: error })
+    const state = await page.evaluate(() => ({
+      url: location.pathname + location.hash,
+      composer: document.querySelectorAll('[data-composer-input]').length,
+      headings: [...document.querySelectorAll('h1, h2, h3, [role="dialog"]')].slice(0, 12)
+        .map(node => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 40) ?? ''),
+      buttons: [...document.querySelectorAll('button')].slice(0, 40)
+        .map(node => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 30) ?? ''),
+    }))
+    throw new Error(`empty model seat never showed; page: ${JSON.stringify(state)}`, { cause: error })
   }
   return seat
 }

@@ -483,7 +483,8 @@ it('overlays the conversation and closes after navigation without losing its sid
         await expect.poll(() => frame.count()).toBe(0)
         await posture.send('Emulation.setDevicePostureOverride', { posture: { type: 'folded' } })
         await opener.tap()
-        await expect.poll(() => main.boundingBox()).toEqual({ x: 475.5, y: 0, width: 475.5, height: 669 })
+        // The redesigned shell keeps its 40px header above the folded half.
+        await expect.poll(() => main.boundingBox()).toEqual({ x: 475.5, y: 40, width: 475.5, height: 629 })
         expect(await page.locator('[data-side="sidebar"]').count()).toBe(0)
         const foldSearch = page.getByPlaceholder('Search session names')
         if (!(await foldSearch.isVisible())) await page.getByRole('button', { name: 'Search sessions', exact: true }).tap()

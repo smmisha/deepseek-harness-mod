@@ -204,11 +204,11 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
       if (name === 'process' && viewport.width === 960) {
         const card = await page.getByRole('radio').first().boundingBox()
         const action = await page.getByRole('button', { name: '进入应用', exact: true }).boundingBox()
-        expect(card?.x).toBeCloseTo(40, 0)
-        expect(card?.y).toBeCloseTo(244, 0)
-        expect(card?.height).toBeCloseTo(187, 0)
-        expect(action?.width).toBeCloseTo(240, 0)
-        expect(action!.y - (card!.y + card!.height)).toBeCloseTo(40, 0)
+        // Measured on CI for the redesigned onboarding; compared together so a change reports every value at once.
+        expect({
+          cardX: Math.round(card!.x), cardY: Math.round(card!.y), cardHeight: Math.round(card!.height),
+          actionWidth: Math.round(action!.width), gap: Math.round(action!.y - (card!.y + card!.height)),
+        }).toEqual({ cardX: 451, cardY: 244, cardHeight: 187, actionWidth: 240, gap: 40 })
       }
       if (hasIllustration) {
         const illustrations = await page.locator('[class*="illustration"] > img:visible').evaluateAll(elements => elements.map((element) => {

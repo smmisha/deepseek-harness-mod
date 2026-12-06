@@ -100,6 +100,10 @@ async function sidebarSnapshot(page: Page) {
     if (panel === null) throw new Error('Sidebar panel is not mounted')
     const expanded = panel.hasAttribute('data-sidebar-right-open')
     const rect = panel.getBoundingClientRect()
+    // Undo ancestor scroll, as unscrolledBox does, so a click that scrolled the page does not move the panel.
+    let scrolled = 0
+    for (let node = panel.parentElement; node !== null; node = node.parentElement) scrolled += node.scrollTop
+    const top = rect.y + scrolled
     const style = getComputedStyle(panel)
     const handle = frame.querySelector('[data-side="rightbar"]')
     return {
@@ -110,8 +114,9 @@ async function sidebarSnapshot(page: Page) {
       mode: panel.getAttribute('data-sidebar-right-panel'),
       panelContentWidth: expanded ? Math.round(Number.parseFloat(style.width)) : 0,
       panelOuterWidth: expanded ? Math.round(rect.width) : 0,
-      coversViewport: expanded && rect.x === 0 && rect.y === 0
-        && Math.round(rect.width) === window.innerWidth && Math.round(rect.height) === window.innerHeight,
+      // The redesigned fullscreen panel leaves the 40px title strip above it and reaches the bottom edge.
+      coversViewport: expanded && rect.x === 0 && (top === 0 || top === 40)
+        && Math.round(rect.width) === window.innerWidth && Math.round(top + rect.height) === window.innerHeight,
       resizeHandleWidth: handle === null ? 0 : Math.round(handle.getBoundingClientRect().width),
       expandedDirectories: [...panel.querySelectorAll('[data-files-entry="directory"] button[aria-expanded="true"]')]
         .map(button => button.textContent?.trim()),

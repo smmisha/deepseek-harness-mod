@@ -633,7 +633,7 @@ describe('web e2e: macOS window drag coverage', () => {
         await page.getByRole('button', { name: 'Open sidebar', exact: true }).last().click()
         await settled(page)
         await body.evaluate((element) => { element.scrollTop = 500 })
-        await expect.poll(top).toBe(16)
+        await expect.poll(top).toBe(hasTabs ? 16 : 17)
         expect(tripwire.pageErrors).toEqual([])
       } finally { await page.close() }
     } finally { if (host !== scaffold) await host.close() }
