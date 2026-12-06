@@ -6,6 +6,7 @@
  */
 
 import { randomBytes } from 'node:crypto'
+import { base64url } from './base64url.ts'
 import { createServer, type Server } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -447,7 +448,7 @@ export default class McpOAuthService extends TypertRemoteService {
           : { tokenEndpointAuthMethod: resolution.tokenEndpointAuthMethod },
       }
     }
-    const state = randomBytes(16).toString('base64url')
+    const state = base64url(randomBytes(16))
     const { url, codeVerifier } = await beginBrowser({
       discovery: setup.discovery,
       client: resolution.client,

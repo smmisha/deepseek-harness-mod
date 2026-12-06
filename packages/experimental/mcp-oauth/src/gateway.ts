@@ -7,6 +7,7 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { base64url } from './base64url.ts'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 
@@ -86,7 +87,7 @@ async function closeServer(server: Server): Promise<void> {
 /** One local gateway serving every signed-in OAuth connector. */
 export class OAuthGateway {
   /** Per-process Bearer value each manager entry sends to the gateway. */
-  readonly nonce = randomBytes(24).toString('base64url')
+  readonly nonce = base64url(randomBytes(24))
 
   private server: Server | undefined
   private binding: GatewayBinding | undefined

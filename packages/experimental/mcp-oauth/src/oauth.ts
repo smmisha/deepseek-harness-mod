@@ -9,6 +9,7 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto'
+import { base64url } from './base64url.ts'
 import {
   discoverAuthorizationServerMetadata,
   discoverOAuthProtectedResourceMetadata,
@@ -507,8 +508,8 @@ export async function beginBrowser(options: OAuthRequestOptions & {
   const metadata = options.discovery.metadata
   if (metadata?.authorization_endpoint === undefined) throw new Error('The authorization server does not publish an authorization endpoint')
   if (!supportsS256(metadata)) throw new Error('The authorization server does not support S256 PKCE')
-  const codeVerifier = randomBytes(32).toString('base64url')
-  const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
+  const codeVerifier = base64url(randomBytes(32))
+  const codeChallenge = base64url(createHash('sha256').update(codeVerifier).digest())
   const authorizationUrl = new URL(metadata.authorization_endpoint)
   authorizationUrl.searchParams.set('response_type', 'code')
   authorizationUrl.searchParams.set('client_id', options.client.clientId)
