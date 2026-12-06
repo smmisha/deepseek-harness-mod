@@ -70,6 +70,14 @@ const ASSET_GLOBS = [
   'node_modules/@deepseek-ai/dsh-sandbox-windows-acl/assets/**/*',
 ]
 
+/**
+ * The browser-use bundle rides in the CLI's dependencies and brings the Chrome DevTools MCP server with
+ * it: 13 MB of JavaScript, about 2.4 MB of the Brotli archive. No shipped profile mounts it by default,
+ * and with it the Linux runtime wheel is 0.3% over PyPI's 100 MB single-file limit, so the server stays
+ * out of the executable the way the Office kit does. Enabling the bundle there reports the missing package.
+ */
+const BROWSER_USE_ASSET_IGNORES = ['**/node_modules/chrome-devtools-mcp/**']
+
 /** Published source and documentation: types and maps already describe the runtime, so no load path needs them. */
 const PUBLISHED_PAYLOAD_IGNORES = [
   '**/node_modules/@deepseek-ai/dsh/src/**',
@@ -348,6 +356,7 @@ class SingleExeBuild {
     const sourceModules = join(root, 'node_modules').replaceAll('\\', '/')
     const patch = { bin: ENTRY_BIN, pkg: { assets: ASSET_GLOBS, ignore: [
       ...OFFICE_ASSET_IGNORES,
+      ...BROWSER_USE_ASSET_IGNORES,
       ...PUBLISHED_PAYLOAD_IGNORES,
       `${sourceModules}/**`, `${sourceModules}/.pnpm/**`,
       ...['packages', 'apps', 'vendor', 'native', 'scripts'].map(directory => `${join(root, directory).replaceAll('\\', '/')}/**`),

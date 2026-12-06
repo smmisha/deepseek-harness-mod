@@ -121,6 +121,23 @@ describe('Python runtime executable builder CLI', () => {
     expect(bootstrap).toContain('await runSelectedSubprocessRunner(selection)')
   })
 
+  it('keeps the Office kit and the Chrome DevTools MCP server out of the executable archive', () => {
+    const result = run(
+      { npm_execpath: 'C:\\tools\\pnpm.cjs' },
+      '--skip-build',
+      '--dry-run',
+      '--targets=node24-linux-x64',
+    )
+
+    expect(result.status, result.stderr).toBe(0)
+    const patch = result.stdout.split('\n').find(line => line.includes('[dry-run] patch '))
+    expect(patch).toBeDefined()
+    const { pkg } = JSON.parse(patch!.slice(patch!.indexOf(' with ') + ' with '.length)) as { pkg: { ignore: string[] } }
+    expect(pkg.ignore).toContain('**/node_modules/@deepseek-ai/libreoffice-kit/**')
+    // 13 MB of JavaScript that no shipped profile mounts by default: without the ignore the Linux wheel passes PyPI's 100 MB limit.
+    expect(pkg.ignore).toContain('**/node_modules/chrome-devtools-mcp/**')
+  })
+
   it('runs pnpm through its JavaScript entrypoint without a command shell', () => {
     const result = run(
       { npm_execpath: 'C:\\tools\\pnpm.cjs' },
