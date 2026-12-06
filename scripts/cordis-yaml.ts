@@ -29,6 +29,41 @@ export function loadCordisYaml(source: string): unknown {
   return yaml.load(source, { schema })
 }
 
+/** Own string tag that marks a `!!js` node in the key-detection parse. */
+const JS_EXPR_TAG = 'JsExpr'
+/** The key js-yaml stores for a mapping key whose node carries {@link JS_EXPR_TAG}. */
+const JS_EXPR_KEY = `[object ${JS_EXPR_TAG}]`
+const keyProbeSchema = yaml.JSON_SCHEMA.extend(new yaml.Type('tag:yaml.org,2002:js', {
+  kind: 'scalar',
+  resolve: data => typeof data === 'string',
+  construct: (data: unknown) => ({ [Symbol.toStringTag]: JS_EXPR_TAG, data }),
+}))
+
+/**
+ * Locate mappings that use a `!!js` expression as a key. YAML splits an unquoted
+ * expression that contains `: ` (for example the else branch of a ternary) into a
+ * key and a value, so the plugin config receives a mapping where it expects the
+ * expression's result. js-yaml names any plain-object key `[object Object]`, which
+ * hides the cause, so this parse gives each `!!js` node its own string tag and
+ * finds the keys that carry it.
+ * @param source - Cordis YAML source text.
+ * @returns the path of each mapping that holds such a key, for example `[0].config.kind`.
+ */
+export function jsExpressionKeyPaths(source: string): string[] {
+  return mappingsWithJsExpressionKey(yaml.load(source, { schema: keyProbeSchema }), '')
+}
+
+function mappingsWithJsExpressionKey(value: unknown, path: string): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => mappingsWithJsExpressionKey(item, `${path}[${index}]`))
+  }
+  if (typeof value !== 'object' || value === null || Object.prototype.toString.call(value) === JS_EXPR_KEY) return []
+  return [
+    ...(Object.hasOwn(value, JS_EXPR_KEY) ? [path] : []),
+    ...Object.entries(value).flatMap(([key, child]) => mappingsWithJsExpressionKey(child, `${path}.${key}`)),
+  ]
+}
+
 /**
  * Test whether a value is a preserved Loader `!!js` expression.
  * @param value - parsed YAML value.

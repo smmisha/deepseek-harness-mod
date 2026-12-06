@@ -5,7 +5,9 @@
  * activate, against that plugin context) and the entry `disabled` field (at
  * every mount decision, against the loader context). Every other entry
  * metadata field stays static, so an expression there remains truthy data and
- * silently changes composition. Shipped and test-only dsh overlays resolve
+ * silently changes composition. An expression that contains `: ` must be quoted,
+ * or YAML reads it as a mapping key and the plugin config receives a mapping
+ * instead of the expression's result. Shipped and test-only dsh overlays resolve
  * named plugins from the CLI application's owning manifest; package-owned
  * Loader fixtures resolve from their package manifest.
  */
@@ -17,7 +19,7 @@ import ts from 'typescript'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { bundlePatchFiles, bundlePatchPaths } from '../packages/boot/app-boot/src/profile.ts'
 import { cordisConfigFiles } from './cordis-config-files.ts'
-import { isAgentPresetEntry, presetDefinitions, isCordisGroupEntry, isJsExpr, loadCordisYaml } from './cordis-yaml.ts'
+import { isAgentPresetEntry, presetDefinitions, isCordisGroupEntry, isJsExpr, jsExpressionKeyPaths, loadCordisYaml } from './cordis-yaml.ts'
 
 export interface PackageManifest {
   name?: string
@@ -63,7 +65,9 @@ if (import.meta.main) {
   const files = cordisConfigFiles(root)
 
   for (const file of files) {
-    const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
+    const source = readFileSync(resolve(root, file), 'utf8')
+    errors.push(...jsExpressionKeyErrors(source, file))
+    const document = loadCordisYaml(source)
     if (!isUnknownArray(document)) {
       errors.push(`${file}: root must be a Loader entry array`)
       continue
@@ -544,6 +548,17 @@ export function metadataExpressionErrors(entry: Record<string, unknown>, path: s
     }
   }
   return problems
+}
+
+/**
+ * Diagnostics for `!!js` expressions that YAML read as a mapping key. An unquoted
+ * expression that contains `: ` splits there into a key and a value.
+ * @param source - Loader config source text.
+ * @param file - repository-relative path that prefixes each diagnostic.
+ * @returns one diagnostic per mapping that holds such a key.
+ */
+export function jsExpressionKeyErrors(source: string, file: string): string[] {
+  return jsExpressionKeyPaths(source).map(path => `${file}${path}: !!js expression was read as a mapping key; quote an expression that contains ": "`)
 }
 
 /**

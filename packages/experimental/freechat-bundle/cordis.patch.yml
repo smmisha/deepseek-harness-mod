@@ -9,7 +9,7 @@
           maxBodyBytes: 8388608
         transport:
           # Desktop drives its embedded signed-in Chat tab; other deployments use CDP.
-          kind: !!js ctx.get('profileContext')?.name === 'desktop' ? 'electron-guest' : 'cdp'
+          kind: !!js "ctx.get('profileContext')?.name === 'desktop' ? 'electron-guest' : 'cdp'"
           pollMs: 300
           idlePolls: 3
           readyTimeoutMs: 60000
