@@ -765,7 +765,8 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
         await mobileBrowser?.close()
         await scaffold.ctx.settings.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', provider] }])
       }
-    }, 60_000,
+      // WebKit on the shared CI runner has needed more than a minute for this walk through every mobile action.
+    }, 120_000,
   )
 
   it.each([{ name: 'Chromium', engine: chromium }, { name: 'WebKit', engine: webkit }])(
