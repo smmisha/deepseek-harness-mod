@@ -777,7 +777,9 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
         await mobileBrowser?.close()
         await scaffold.ctx.settings.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', provider] }])
       }
-    }, 60_000,
+      // WebKit takes several times Chromium's time for this flow on the shared 4-CPU CI runner: the part up to the
+      // forced-width checks alone took 51 s there, and the touch page loads the app a second time.
+    }, 300_000,
   )
 
   it.each([{ name: 'Chromium', engine: chromium }, { name: 'WebKit', engine: webkit }])(
