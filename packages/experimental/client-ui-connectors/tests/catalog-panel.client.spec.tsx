@@ -49,6 +49,11 @@ function renderPanel(catalog: Omit<CatalogPanelProps['catalog'], 'oauthAvailable
   return acts
 }
 
+/** One OAuth prompt in the given phase. */
+const prompt = (patch: Partial<OAuthPrompt> & Pick<OAuthPrompt, 'phase'>): OAuthPrompt => ({
+  id: 'github', name: 'GitHub', clientId: '', clientSecret: '', saving: false, ...patch,
+}) as OAuthPrompt
+
 describe('CatalogPanel', () => {
   it('renders the search, category chips, recommendations, and connect actions', () => {
     const acts = renderPanel({
@@ -218,9 +223,6 @@ describe('CatalogPanel', () => {
     expect(screen.queryByRole('button', { name: `${en.connect} Notion` })).toBeNull()
   })
 
-  const prompt = (patch: Partial<OAuthPrompt> & Pick<OAuthPrompt, 'phase'>): OAuthPrompt => ({
-    id: 'github', name: 'GitHub', clientId: '', clientSecret: '', saving: false, ...patch,
-  }) as OAuthPrompt
 
   it('renders the OAuth progress, device code, and client-id phases', () => {
     const acts = actions()
@@ -486,5 +488,81 @@ describe('CatalogPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
     await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledOnce() })
     expect(window.open).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CatalogPanel OAuth edges', () => {
+  const oauthTile = (): CatalogPanelProps['catalog']['sections'] => [{
+    category: 'dev', expanded: false, hidden: 0, tiles: [tile({ id: 'github', name: 'GitHub', auth: 'oauth' })],
+  }]
+
+  it('localizes temporary and expired OAuth failures', () => {
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'error', error: { kind: 'temporary', message: 'Try later.' } }),
+    })
+    expect(screen.getByRole('alert').textContent).toBe(en.oauthTemporaryFailed)
+    cleanup()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'error', error: { kind: 'expired', message: 'Code expired.' } }),
+    })
+    expect(screen.getByRole('alert').textContent).toBe(en.oauthExpired)
+  })
+
+  it('formats the device-code expiry in the runtime locale when the document names none', () => {
+    const expiresAt = new Date('2026-11-25T12:30:00Z').getTime()
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'device', userCode: 'ABCD-1234', verificationUri: 'https://example.test/device', interval: 5, expiresAt }),
+    })
+    expect(screen.getByText(en.oauthDeviceExpires.replace('{time}', new Date(expiresAt).toLocaleString()))).toBeDefined()
+  })
+
+  it('lets Desktop open a plain-http result and refuses an address that does not parse', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const startOAuth = vi.fn<CatalogActions['startOAuth']>()
+      .mockResolvedValueOnce({ kind: 'browser', url: 'http://127.0.0.1:4321/start' })
+      .mockResolvedValueOnce({ kind: 'browser', url: 'not a url' })
+    document.documentElement.dataset.platform = 'linux'
+    renderPanel({ query: '', filter: 'all', oauthAvailable: true, recommended: [], sections: oauthTile() }, { ...actions(), startOAuth })
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(open).toHaveBeenCalledWith('http://127.0.0.1:4321/start', '_blank') })
+    open.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(startOAuth).toHaveBeenCalledTimes(2) })
+    await Promise.resolve()
+    expect(open.mock.calls.map(call => call[0])).toEqual(['about:blank'])
+  })
+
+  it('starts the attempt when the browser throws while opening the placeholder tab', async () => {
+    vi.spyOn(window, 'open').mockImplementation(() => { throw new Error('popup blocked') })
+    const acts: CatalogActions = { ...actions(), startOAuth: vi.fn(async () => ({ kind: 'browser' as const, url: 'https://auth.example.test/start' })) }
+    renderPanel({ query: '', filter: 'all', oauthAvailable: true, recommended: [], sections: oauthTile() }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(acts.startOAuth).toHaveBeenCalledWith('github') })
+  })
+
+  it('closes the placeholder tab when the attempt fails to start', async () => {
+    const opened = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation(() => opened as never)
+    const acts: CatalogActions = { ...actions(), startOAuth: vi.fn(async () => { throw new Error('host offline') }) }
+    renderPanel({ query: '', filter: 'all', oauthAvailable: true, recommended: [], sections: oauthTile() }, acts)
+    fireEvent.click(screen.getByRole('button', { name: `${en.connect} GitHub` }))
+    await vi.waitFor(() => { expect(opened.close).toHaveBeenCalledOnce() })
+  })
+
+  it('reports a copy failure when no navigator is available', async () => {
+    renderPanel({
+      query: '', filter: 'all', recommended: [], sections: [],
+      oauth: prompt({ phase: 'needs-client', redirectUri: 'http://127.0.0.1/callback' }),
+    })
+    vi.stubGlobal('navigator', undefined)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: en.oauthCopyCallback }))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    await vi.waitFor(() => { expect(screen.getByRole('alert').textContent).toBe(en.oauthCopyFailed) })
   })
 })

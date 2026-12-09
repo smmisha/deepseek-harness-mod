@@ -2776,7 +2776,7 @@ export interface McpManagedServerEntry {
 ## `@deepseek-ai/dsh-mcp-oauth`
 
 - `inject`: `mcpManager` · `credentials`
-- `source`: [`packages/experimental/mcp-oauth/src/index.ts:57`](../packages/experimental/mcp-oauth/src/index.ts)
+- `source`: [`packages/experimental/mcp-oauth/src/index.ts:58`](../packages/experimental/mcp-oauth/src/index.ts)
 
 ```ts config-catalog
 /** Live plugin configuration. */
@@ -3674,7 +3674,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-skill-filesystem`
 
 - `inject`: `skills`
-- `source`: [`packages/skill/skill-filesystem/src/index.ts:74`](../packages/skill/skill-filesystem/src/index.ts)
+- `source`: [`packages/skill/skill-filesystem/src/index.ts:75`](../packages/skill/skill-filesystem/src/index.ts)
 
 ```ts config-catalog
 /** Local filesystem skill provider configuration. */

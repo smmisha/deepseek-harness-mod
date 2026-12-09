@@ -7,6 +7,7 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { base64url } from './base64url.ts'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 
@@ -70,12 +71,10 @@ function fail(res: ServerResponse, status: number, error: string): void {
 /** Close one server and its active connections within a fixed budget. */
 async function closeServer(server: Server): Promise<void> {
   await new Promise<void>((resolve) => {
-    /* v8 ignore start -- closeAllConnections below runs in the same tick; the timer only guards a connection the server cannot reap. */
     const timer = setTimeout(() => {
       server.closeAllConnections()
       resolve()
     }, LISTENER_CLOSE_TIMEOUT_MS)
-    /* v8 ignore stop */
     timer.unref()
     server.close(() => {
       clearTimeout(timer)
@@ -88,7 +87,7 @@ async function closeServer(server: Server): Promise<void> {
 /** One local gateway serving every signed-in OAuth connector. */
 export class OAuthGateway {
   /** Per-process Bearer value each manager entry sends to the gateway. */
-  readonly nonce = randomBytes(24).toString('base64url')
+  readonly nonce = base64url(randomBytes(24))
 
   private server: Server | undefined
   private binding: GatewayBinding | undefined
@@ -148,7 +147,7 @@ export class OAuthGateway {
       this.boundPort = address.port
       this.server = server
     }).finally(() => {
-      /* v8 ignore next -- a concurrent listen() reuses this binding; only this task can clear it. */
+      /* v8 ignore else -- only this settle clears the binding, so no newer bind can replace it first. */
       if (this.binding?.task === task) this.binding = undefined
     })
     this.binding = { server, task }
@@ -183,7 +182,7 @@ export class OAuthGateway {
     })()
     this.closing = closing
     void closing.then(() => {
-      /* v8 ignore next -- a close in flight is never replaced; only its own settlement clears it. */
+      /* v8 ignore else -- close() reuses a pending close, so no newer close can replace it first. */
       if (this.closing === closing) this.closing = undefined
     })
     return closing

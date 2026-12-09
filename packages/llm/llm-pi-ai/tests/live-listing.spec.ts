@@ -137,6 +137,57 @@ describe('served-model listing reading', () => {
     expect(reading.skipped).toEqual(['no-limits: limit.context and limit.output must be positive integers'])
   })
 
+  it('skips entries without a model id', () => {
+    const reading = readModelListing('opencode', listing([null, {}, { id: '' }]))
+    expect(reading.models.size).toBe(0)
+    expect(reading.skipped).toEqual(['an entry without a model id', 'an entry without a model id', 'an entry without a model id'])
+  })
+
+  it('skips an entry that names no endpoint, no base_url, or no limits object', () => {
+    const reading = readModelListing('opencode', listing([
+      { id: 'no-endpoint', api: 'none' },
+      { id: 'bare-endpoint', api: { 'chat-completions': 'https://gateway.example.test' } },
+      entry({ id: 'no-limits', limit: 'none' }),
+    ]))
+    expect(reading.models.size).toBe(0)
+    expect(reading.skipped).toEqual([
+      'no-endpoint: names no endpoint',
+      'bare-endpoint: endpoint "chat-completions" names no base_url',
+      'no-limits: limit.context and limit.output must be positive integers',
+    ])
+  })
+
+  it('describes a bare entry with defaults for every optional field', () => {
+    const model = readModelListing('opencode', listing([{
+      id: '42-model',
+      name: '',
+      api: { 'chat-completions': { base_url: 'https://gateway.example.test/openai/v1' } },
+      modalities: 'text',
+      capabilities: 'none',
+      limit: { context: 8_000, output: 1_000 },
+      cost: 'free',
+    }])).models.get('42-model')
+    expect(model).toMatchObject({
+      id: '42-model',
+      name: '42-model',
+      api: 'openai-completions',
+      reasoning: false,
+      input: ['text'],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    })
+    expect(model).not.toHaveProperty('thinkingLevelMap')
+  })
+
+  it('reads reasoning without listed efforts and text-only modalities', () => {
+    const model = readModelListing('opencode', listing([entry({
+      modalities: { input: ['text'] },
+      capabilities: { reasoning: { supported: true } },
+      cost: { text: { input: { price: 1 } } },
+    })])).models.get('deepseek-v5-preview')
+    expect(model).toMatchObject({ reasoning: true, input: ['text'], cost: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 } })
+    expect(model).not.toHaveProperty('thinkingLevelMap')
+  })
+
   it('rejects a document that is not a model list', () => {
     expect(() => readModelListing('opencode', { data: 'nope' })).toThrow('the listing is not a model list')
   })
@@ -269,6 +320,49 @@ describe('served-model listing cache', () => {
     await cache.ensure('opencode', SPEC)
     expect(cache.liveModels('opencode')).toBeUndefined()
     expect(failures).toEqual(['the listing names no model this build can serve'])
+  })
+
+  it('reports skipped entries once per distinct set of notes', async () => {
+    let now = 0
+    const notes: string[][] = []
+    const cache = new ModelListingCache({
+      fetch: () => Promise.resolve(jsonResponse(listing([entry(), { id: '' }]))),
+      now: () => now,
+      onSkipped: (_provider, skipped) => { notes.push([...skipped]) },
+    })
+    await cache.ensure('opencode', SPEC)
+    now = SPEC.maxAgeMs
+    await cache.ensure('opencode', SPEC)
+    await vi.waitFor(() => { expect(cache.version).toBe(2) })
+    expect(notes).toEqual([['an entry without a model id']])
+  })
+
+  it('reports a repeated failure once, including a rejection that is not an Error', async () => {
+    let now = 0
+    const failures: string[] = []
+    const cache = new ModelListingCache({
+      // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the non-Error rejection is the case under test.
+      fetch: () => Promise.reject('gateway down'),
+      now: () => now,
+      onFailure: (_provider, detail) => { failures.push(detail) },
+    })
+    await cache.ensure('opencode', SPEC)
+    now = 61_000
+    await cache.ensure('opencode', SPEC)
+    expect(failures).toEqual(['gateway down'])
+  })
+
+  it('uses the global fetch and clock when none is given', async () => {
+    const fetchStub = vi.fn(() => Promise.resolve(jsonResponse(listing([entry(), { id: '' }]))))
+    vi.stubGlobal('fetch', fetchStub)
+    try {
+      const cache = new ModelListingCache()
+      await cache.ensure('opencode', SPEC)
+      expect(fetchStub).toHaveBeenCalledOnce()
+      expect(cache.liveModels('opencode')?.has('deepseek-v5-preview')).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

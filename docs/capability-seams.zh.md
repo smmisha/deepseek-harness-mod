@@ -22,6 +22,11 @@ flowchart LR
   svc_cotTranslation["ctx.cotTranslation<br/>Reasoning translation Remote"]
   pkg_experimental_translator["experimental-translator"]
   svc_translator["ctx.translator<br/>Anonymous text translation"]
+  pkg_freechat["freechat"]
+  svc_freeChatGuestPort["ctx.freeChatGuestPort<br/>Free web chat guest port"]
+  svc_freechatAdmin["ctx.freechatAdmin<br/>Free web chat administration Remote"]
+  pkg_usage["usage"]
+  svc_usage["ctx.usage<br/>Token usage Remote"]
   pkg_hmr["hmr"]
   svc_hmr["ctx.hmr<br/>Serialized module and configuration reloads"]
   pkg_app_boot["app-boot"]
@@ -330,11 +335,6 @@ flowchart LR
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
   pkg_experimental_liveshare["experimental-liveshare"]
   svc_liveshareShares["ctx.liveshareShares<br/>Owner share management Remote"]
-  pkg_freechat["freechat"]
-  svc_freechatAdmin["ctx.freechatAdmin<br/>Free web chat administration Remote"]
-  svc_freeChatGuestPort["ctx.freeChatGuestPort<br/>Signed-in guest page port"]
-  pkg_usage["usage"]
-  svc_usage["ctx.usage<br/>Usage totals and account balance Remote"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -691,6 +691,9 @@ flowchart LR
 | `ctx.headlessStartup` | `core` | [`headless`](../packages/bundle/headless) | - | [`headless`](../packages/bundle/headless) | - | 将解析后的任务和运行选项提供给无界面运行器及其 sandbox-policy 配置。 |
 | `ctx.cotTranslation` | `service` | [`experimental-client-ui-cot-translation`](../packages/experimental/client-ui-cot-translation) | - | - | - | 为展开的思考内容提供有界的 Session 翻译请求，不改变模型可见历史。 |
 | `ctx.translator` | `service` | [`experimental-translator`](../packages/experimental/translator) | - | [`experimental-client-ui-cot-translation`](../packages/experimental/client-ui-cot-translation) | - | 解析 Google 或 Bing 请求，并可选保留统一的实验性 Session 记录。 |
+| `ctx.freeChatGuestPort` | `seam` | [`freechat`](../packages/experimental/freechat) | - | [`freechat`](../packages/experimental/freechat) | - | 桌面外壳提供 electron-guest 传输所驱动的访客网页视图；没有它，该传输拒绝启动。 |
+| `ctx.freechatAdmin` | `service` | [`freechat`](../packages/experimental/freechat) | - | - | - | 通过已认证的 Host 连接列出路由和会话行并重置单个会话，使代理 bearer 令牌留在 Host 上。 |
+| `ctx.usage` | `service` | [`usage`](../packages/experimental/usage) | - | - | - | 把会话日志中的模型调用汇总为每刻钟的行和滚动窗口总量，并为用量页面读取 DeepSeek 余额。 |
 | `ctx.hmr` | `core` | [`hmr`](../packages/boot/hmr) | - | [`app-boot`](../packages/boot/app-boot) | - | 负责模块和精确配置监听；应用修改共用其队列，自动重载等待应用文件锁。 |
 | `ctx.pluginRegistryProbe` | `core` | [`client-ui-plugin-manager`](../packages/client/ui-plugin-manager) | - | [`client-ui-plugin-manager`](../packages/client/ui-plugin-manager) | - | 在 Host 上并发比较公共安装源响应；初始安装源推荐由 Client 负责。 |
 | `ctx.pluginManager` | `core` | [`plugin-manager`](../packages/boot/plugin-manager) | - | [`plugin-manager`](../packages/boot/plugin-manager), `ui-settings-plugin-inventory` | - | 与 CLI 共享 profile 包操作，并向 Web 和 Agent 调用方分别报告持久状态与运行状态。 |

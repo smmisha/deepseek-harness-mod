@@ -229,6 +229,25 @@ describe('on-demand listing reload', () => {
     expect(requests).toEqual([])
   })
 
+  it('refuses when the stored key disappears between the check and the reload', async () => {
+    officialListing(listing(FLASH))
+    const { ctx } = await host()
+    let stored: string | undefined = 'fixture-api-key'
+    let removeAfterNextRead = false
+    ctx.provide('credentials', {
+      resolve: () => {
+        const value = stored
+        if (removeAfterNextRead) stored = undefined
+        return Promise.resolve(value === undefined ? undefined : { value })
+      },
+    } as never)
+    await ctx.plugin(ApiKey, {})
+    expect(await ids(ctx)).toEqual(['deepseek-flash'])
+    removeAfterNextRead = true
+    await expect(ctx.llm.refreshListing(namespaceOf(ctx), 'deepseek-official'))
+      .rejects.toMatchObject({ code: 'MISSING_CREDENTIAL' })
+  })
+
   it('reports a failed reload and falls back to the built-in catalog', async () => {
     const requests = officialListing((_request, index) => (index === 0 ? listing(FLASH)() : new Response('down', { status: 503 })))
     const { ctx } = await host()

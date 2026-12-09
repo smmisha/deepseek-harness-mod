@@ -1,5 +1,5 @@
 /** Local token gateway: nonce routing, token substitution, refresh retry, and streaming relay. */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, Server, type ServerResponse } from 'node:http'
 import { expect, it, vi } from 'vitest'
 import { OAuthGateway, type OAuthGatewayOptions } from '../src/gateway.ts'
 
@@ -334,31 +334,44 @@ it('closes active gateway connections within its teardown budget', async () => {
   }
 })
 
-it('rebinds after a close that is already in flight', async () => {
+it('waits for an ongoing close before a new listen rebinds', async () => {
   const { gw } = await gateway()
-  try {
-    await gw.listen()
-    const closing = gw.close()
-    const rebinding = gw.listen()
-    await closing
-    await rebinding
-    expect(gw.port).toBeGreaterThan(0)
-  } finally { await gw.close() }
+  await gw.listen()
+  const closing = gw.close()
+  const relisten = gw.listen()
+  await closing
+  await relisten
+  expect(gw.port).toBeGreaterThan(0)
+  await gw.close()
 })
 
-it('waits for a bind that failed before closing', async () => {
-  const blocker = createServer(() => {})
-  await new Promise<void>((resolve) => { blocker.listen(0, '127.0.0.1', resolve) })
-  const address = blocker.address()
+it('lets close finish while a bind fails underneath it', async () => {
+  const server = await upstream((_req, res) => { res.end() })
+  const address = server.server.address()
   const port = typeof address === 'object' && address !== null ? address.port : 0
   const { gw } = await gateway({ port })
   try {
     const binding = gw.listen()
-    binding.catch(() => undefined)
-    await gw.close()
+    const closing = gw.close()
     await expect(binding).rejects.toThrow()
-  } finally {
+    await closing
+    expect(gw.port).toBe(0)
+  } finally { await stop(server) }
+})
+
+it('stops waiting for a stuck listener close after its teardown budget', async () => {
+  const { gw } = await gateway()
+  await gw.listen()
+  const close = vi.spyOn(Server.prototype, 'close')
+  close.mockImplementationOnce(function (this: Server) { return this.close() })
+  const closeAll = vi.spyOn(Server.prototype, 'closeAllConnections')
+  try {
+    const started = Date.now()
     await gw.close()
-    await new Promise<void>((resolve) => { blocker.close(() => { resolve() }) })
+    expect(Date.now() - started).toBeGreaterThanOrEqual(900)
+    expect(closeAll).toHaveBeenCalledTimes(2)
+  } finally {
+    close.mockRestore()
+    closeAll.mockRestore()
   }
 })

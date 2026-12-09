@@ -13,9 +13,9 @@
 
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
+import { isScriptPath } from '@deepseek-ai/dsh-util-workspace-path'
 import { group } from './match.ts'
 import { SkillInstallError } from './errors.ts'
-import { isScriptPath } from './github.ts'
 
 /** One file of an imported bundle, before it is written. */
 export interface BundleFile {
@@ -146,13 +146,13 @@ export function declaredDescription(document: string): string | undefined {
 /**
  * Write the install record into one instruction file.
  * @param document - instruction file text as imported.
- * @param record - origin, commit, and install instant.
+ * @param installRecord - origin, commit, and install instant.
  * @returns the text to write, with `metadata.repository`, `metadata.commit`, and
  *   `metadata.installedAt` set and every other frontmatter entry preserved.
  * @throws {SkillInstallError} `SKILL_INSTALL_INVALID_SKILL` when the file carries
  *   no readable YAML frontmatter, so an unreadable skill is never installed.
  */
-export function withInstallRecord(document: string, record: InstallRecord): string {
+export function withInstallRecord(document: string, installRecord: InstallRecord): string {
   const parsed = parseDocument(document)
   const metadata = typeof parsed.data.metadata === 'object' && parsed.data.metadata !== null
     ? { ...parsed.data.metadata as Readonly<Record<string, unknown>> }
@@ -161,9 +161,9 @@ export function withInstallRecord(document: string, record: InstallRecord): stri
     ...parsed.data,
     metadata: {
       ...metadata,
-      repository: record.origin,
-      ...record.commit === undefined ? {} : { commit: record.commit },
-      installedAt: record.installedAt,
+      repository: installRecord.origin,
+      ...installRecord.commit === undefined ? {} : { commit: installRecord.commit },
+      installedAt: installRecord.installedAt,
     },
   }
   const text = stringifyYaml(merged).trimEnd()

@@ -1192,3 +1192,94 @@ describe('ConnectorsCardController OAuth', () => {
     expect(b.logger.warn).toHaveBeenCalledWith(expect.stringContaining('OAuth cancellation failed during disposal'))
   })
 })
+
+describe('ConnectorsCardController OAuth edges', () => {
+  it('drops a start failure that settles after cancellation and reports one without a message', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      const late = Promise.withResolvers<McpOAuthStart>()
+      b.oauthSignIn.mockImplementationOnce(async () => late.promise)
+      const first = face.startOAuth('github')
+      await face.cancelOAuth()
+      late.reject(new Error('late refusal'))
+      await expect(first).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthSignIn.mockRejectedValueOnce(new Error(''))
+      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'temporary' } })
+      expect(b.snapshot().catalog.oauth).not.toHaveProperty('error.message')
+    } finally { await b.controller.dispose() }
+  })
+
+  it('ignores a secret edit and a cancellation while no attempt is open', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.editOAuthClientSecret('secret')
+      await face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      expect(b.oauthCancel).not.toHaveBeenCalled()
+    } finally { await b.controller.dispose() }
+  })
+
+  it('reports a failed cancellation without a message', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('github')
+      b.oauthCancel.mockRejectedValueOnce(new Error(''))
+      await face.cancelOAuth()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'cancel-failed' } })
+      expect(b.snapshot().catalog.oauth).not.toHaveProperty('error.message')
+    } finally { await b.controller.dispose() }
+  })
+
+  it.each(['rejects', 'resolves'] as const)('drops a cancellation that %s after disposal', async (outcome) => {
+    const b = fixture()
+    const face = b.controller.inject()
+    await face.startOAuth('github')
+    const cancellation = Promise.withResolvers<undefined>()
+    b.oauthCancel.mockImplementationOnce(async () => cancellation.promise)
+    const cancelling = face.cancelOAuth()
+    await b.controller.dispose()
+    if (outcome === 'rejects') cancellation.reject(new Error('late cancel refusal'))
+    else cancellation.resolve(undefined)
+    await cancelling
+    expect(b.snapshot().catalog.oauth).toBeUndefined()
+  })
+
+  it('logs a cancellation the Host refuses during disposal', async () => {
+    const b = fixture()
+    await b.controller.inject().startOAuth('github')
+    b.oauthCancel.mockRejectedValueOnce(new Error('host gone'))
+    await b.controller.dispose()
+    expect(b.logger.warn).toHaveBeenCalledWith('connectors: OAuth cancellation failed during disposal: host gone')
+  })
+
+  it('re-arms a status poll whose timer fires while an earlier poll is still in flight', async () => {
+    vi.useFakeTimers()
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('github')
+      const earlier = Promise.withResolvers<McpOAuthStatus>()
+      b.oauthStatus.mockImplementationOnce(async () => earlier.promise)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.oauthStatus).toHaveBeenCalledOnce()
+      await face.startOAuth('github')
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.oauthStatus).toHaveBeenCalledOnce()
+      earlier.resolve({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'browser' })
+      b.oauthStatus.mockResolvedValueOnce({ state: 'connected' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(b.oauthStatus).toHaveBeenCalledTimes(2)
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+    } finally {
+      await b.controller.dispose()
+      vi.useRealTimers()
+    }
+  })
+})

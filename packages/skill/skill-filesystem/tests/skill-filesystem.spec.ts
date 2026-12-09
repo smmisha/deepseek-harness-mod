@@ -1409,7 +1409,7 @@ describe('FileSystemSkillProvider', () => {
 })
 
 describe('Skills tab detail rows', () => {
-  it('reports files, script marks, a one-line description, language, and the install record', async () => {
+  it('reports files, script marks, a one-line description, language, and install record', async () => {
     const home = await tempDir('detail-rows')
     const project = await tempDir('detail-rows-project')
     const root = join(home, '.dsh', 'skills')
@@ -1469,7 +1469,7 @@ describe('Skills tab detail rows', () => {
     expect(skill?.files?.[0]?.isScript).toBe(false)
   })
 
-  it('leaves language and the install record absent for metadata that declares neither', async () => {
+  it('leaves language and install record absent for metadata that declares neither', async () => {
     const home = await tempDir('detail-metadata')
     const root = join(home, '.dsh', 'skills')
     const write = async (name: string, frontmatter: string): Promise<void> => {

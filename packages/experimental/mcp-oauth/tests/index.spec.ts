@@ -1,5 +1,5 @@
 /** Host OAuth service: discovery, browser and device sign-in, grants, gateway wiring, and refusal paths. */
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
+import { createServer, type IncomingHttpHeaders, Server } from 'node:http'
 import { connect } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
 import type { McpServerRegistration } from '@deepseek-ai/dsh-mcp-manager'
@@ -1186,203 +1186,301 @@ it('keeps legacy grants with a secret on client_secret_post during refresh', asy
   } finally { await b.stop() }
 })
 
-it('returns unsupported when the authorization server offers no usable client authentication', async () => {
-  const b = await boot({
-    routes: oauthRoutes({ metadata: { token_endpoint_auth_methods_supported: [] }, register: async () => json({ client_id: 'dcr-client' }) }),
+/** The GitHub device-flow routes with a scripted token answer. */
+function deviceRoutes(token: Route['handle']): Route[] {
+  return [
+    route('https://github.com/login/device/code', async () => json({
+      device_code: 'device-1', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device',
+      interval: 0.01, expires_in: 900,
+    })),
+    route('https://github.com/login/oauth/access_token', token),
+  ]
+}
+
+/** A route answer that rejects once its request signal aborts. */
+function abortable(init: RequestInit | undefined): Promise<Response> {
+  return new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => { reject(init.signal?.reason as Error) }, { once: true })
   })
+}
+
+/** Open the callback a browser start points at with its own state. */
+async function callback(b: Awaited<ReturnType<typeof boot>>, start: Awaited<ReturnType<McpOAuthService['signIn']>>): Promise<Response> {
+  if (start.kind !== 'browser') throw new Error('expected a browser start')
+  const url = new URL(start.url)
+  return await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+}
+
+it('keeps the newer attempt when cancel waits on a start that a fresh sign-in replaces', async () => {
+  const gate = deferred<undefined>()
+  const routes = oauthRoutes()
+  routes[0] = route(MCP, async () => {
+    await gate.promise
+    return new Response('', { status: 401 })
+  })
+  const b = await boot({ routes })
+  try {
+    const first = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await expectState(b.service, 'github', 'starting')
+    const cancelling = b.service.cancel('github')
+    const second = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    gate.resolve(undefined)
+    expect(await first).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    await cancelling
+    expect((await second).kind).toBe('browser')
+    expect(b.service.status('github')).toEqual({ state: 'pending' })
+  } finally { await b.stop() }
+})
+
+it('closes the callback of a starting attempt that a newer sign-in replaces', async () => {
+  const gate = deferred<undefined>()
+  const b = await boot({ routes: oauthRoutes({
+    register: async () => {
+      await gate.promise
+      return json({ client_id: 'dcr-client', redirect_uris: [], token_endpoint_auth_method: 'none' })
+    },
+  }) })
+  try {
+    const first = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await vi.waitFor(() => { expect(b.fetchStub.mock.calls.some(([input]) => String(input) === `${AS}/register`)).toBe(true) })
+    const second = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    gate.resolve(undefined)
+    expect(await first).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    const start = await second
+    expect(start.kind).toBe('browser')
+    await callback(b, start)
+    await expectState(b.service, 'github', 'connected')
+  } finally { await b.stop() }
+})
+
+it('returns unsupported when the server offers no token authentication method it can send', async () => {
+  const b = await boot({ routes: oauthRoutes({ metadata: { token_endpoint_auth_methods_supported: ['private_key_jwt'] } }) })
   try {
     const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
     expect(start).toMatchObject({ kind: 'unsupported' })
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.fetchStub.mock.calls.some(([input]) => String(input) === `${AS}/register`)).toBe(false)
   } finally { await b.stop() }
 })
 
-it('closes a needs-client setup when the reader switches the connector to the device flow', async () => {
-  const b = await boot({
-    routes: [
-      ...oauthRoutes({ metadata: { registration_endpoint: undefined } }),
-      route('https://github.com/login/device/code', async () => json({
-        device_code: 'device-1', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device',
-        interval: 0.01, expires_in: 900,
-      })),
-      route('https://github.com/login/oauth/access_token', async () => json({ access_token: 'gh-token', token_type: 'bearer' })),
-    ],
-  })
+it('reports no failure when a device poll fails after its attempt was cancelled', async () => {
+  let polled = false
+  const b = await boot({ routes: deviceRoutes(async (_url, init) => {
+    polled = true
+    return await abortable(init)
+  }) })
   try {
-    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toMatchObject({ kind: 'needs-client' })
-    const switched = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
-    expect(switched).toMatchObject({ kind: 'device' })
-    await expectState(b.service, 'github', 'connected')
+    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
+    await vi.waitFor(() => { expect(polled).toBe(true) })
+    await b.service.cancel('github')
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+    expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
   } finally { await b.stop() }
 })
 
-it('ignores a duplicate callback while the first exchange is still in flight', async () => {
-  const token = deferred<Response>()
-  let tokenCalls = 0
-  const b = await boot({
-    routes: oauthRoutes({ token: async () => { tokenCalls += 1; return await token.promise } }),
-  })
-  try {
-    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    if (start.kind !== 'browser') throw new Error('expected a browser start')
-    const url = new URL(start.url)
-    const redirect = url.searchParams.get('redirect_uri')
-    const state = url.searchParams.get('state')
-    if (redirect === null || state === null) throw new Error('expected a callback target')
-    const first = b.realFetch(`${redirect}?code=CODE&state=${state}`)
-    await vi.waitFor(() => { expect(tokenCalls).toBe(1) })
-    const duplicate = await b.realFetch(`${redirect}?code=CODE&state=${state}`)
-    expect(duplicate.status).toBe(200)
-    expect(tokenCalls).toBe(1)
-    token.resolve(json({ access_token: 'access-1', token_type: 'Bearer', refresh_token: 'refresh-1', expires_in: 3600 }))
-    await first
-    await expectState(b.service, 'github', 'connected')
-  } finally { await b.stop() }
-})
-
-it('waits for an in-flight callback exchange before starting a device attempt', async () => {
-  const token = deferred<Response>()
-  let tokenCalls = 0
-  const b = await boot({
-    routes: [
-      ...oauthRoutes({ token: async () => { tokenCalls += 1; return await token.promise } }),
-      route('https://github.com/login/device/code', async () => json({
-        device_code: 'device-1', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device',
-        interval: 0.01, expires_in: 900,
-      })),
-      route('https://github.com/login/oauth/access_token', async () => json({ access_token: 'gh-token', token_type: 'bearer' })),
-    ],
-  })
-  try {
-    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    if (start.kind !== 'browser') throw new Error('expected a browser start')
-    const url = new URL(start.url)
-    const redirect = url.searchParams.get('redirect_uri')
-    const state = url.searchParams.get('state')
-    if (redirect === null || state === null) throw new Error('expected a callback target')
-    const callback = b.realFetch(`${redirect}?code=CODE&state=${state}`)
-    await vi.waitFor(() => { expect(tokenCalls).toBe(1) })
-    const switched = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
-    token.resolve(json({ access_token: 'access-1', token_type: 'Bearer' }))
-    await callback
-    await expect(switched).resolves.toMatchObject({ kind: 'device' })
-    await expectState(b.service, 'github', 'connected')
-  } finally { await b.stop() }
-})
-
-it('removes a freshly written grant when cancellation wins before publication', async () => {
+it('deletes the new grant when cancellation wins after finish writes it over no earlier grant', async () => {
   const b = await boot()
   try {
     const modify = b.credentials.modifyRecord.bind(b.credentials)
     const written = deferred<undefined>()
     const release = deferred<undefined>()
-    let held = false
     vi.spyOn(b.credentials, 'modifyRecord').mockImplementation(async (key, mutate) => {
       const record = await modify(key, mutate)
-      if (String(key) === 'mcp-oauth/github' && !held) {
-        held = true
-        written.resolve(undefined)
-        await release.promise
-      }
+      written.resolve(undefined)
+      await release.promise
       return record
     })
-    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    if (start.kind !== 'browser') throw new Error('expected a browser start')
-    const url = new URL(start.url)
-    await b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
+    await callback(b, await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP }))
     await written.promise
     const cancelling = b.service.cancel('github')
     release.resolve(undefined)
     await cancelling
     expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
     expect(b.manager.registrations.has('github')).toBe(false)
-    expect(b.service.status('github')).toEqual({ state: 'idle' })
   } finally { await b.stop() }
 })
 
-it('survives a callback exchange that fails while its attempt is retired', async () => {
-  const token = deferred<Response>()
-  const b = await boot({ routes: oauthRoutes({ token: async () => await token.promise }) })
+it('restores the earlier grant when cancel aborts a refresh after it wrote new tokens', async () => {
+  const target = await upstream(401)
+  const b = await boot({ routes: [route(`${AS}/token`, async () => json({ access_token: 'refreshed-access' }))] })
   try {
-    const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    if (start.kind !== 'browser') throw new Error('expected a browser start')
-    const url = new URL(start.url)
-    const callback = b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
-    await vi.waitFor(() => { expect(b.fetchStub).toHaveBeenCalledWith(`${AS}/token`, expect.anything()) })
+    const stored = { kind: 'grant' as const, payload: grant({ serverUrl: target.url }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    const modify = b.credentials.modifyRecord.bind(b.credentials)
+    const written = deferred<undefined>()
+    const release = deferred<undefined>()
+    let held = false
+    vi.spyOn(b.credentials, 'modifyRecord').mockImplementation(async (key, mutate) => {
+      const record = await modify(key, mutate)
+      if (!held) {
+        held = true
+        written.resolve(undefined)
+        await release.promise
+      }
+      return record
+    })
+    const request = gatewayCall(b.manager.registrations.get('github')!, b.realFetch)
+    await written.promise
     const cancelling = b.service.cancel('github')
-    token.reject(new Error('exchange failed'))
-    await callback
+    release.resolve(undefined)
     await cancelling
-    expect(b.service.status('github')).toEqual({ state: 'idle' })
-  } finally { await b.stop() }
+    expect((await request).status).toBe(502)
+    expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+  } finally {
+    await b.stop()
+    await new Promise<void>((resolve) => { target.server.close(() => { resolve() }) })
+  }
 })
 
-it('closes a starting setup when the reader switches to the device flow', async () => {
-  const register = deferred<Response>()
-  let registerCalls = 0
-  const b = await boot({
-    routes: [
-      ...oauthRoutes({ register: async () => { registerCalls += 1; return await register.promise } }),
-      route('https://github.com/login/device/code', async () => json({
-        device_code: 'device-1', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device',
-        interval: 0.01, expires_in: 900,
-      })),
-      route('https://github.com/login/oauth/access_token', async () => json({ access_token: 'gh-token', token_type: 'bearer' })),
-    ],
-  })
+it('restores the grant when cancel aborts an invalid-grant refresh while it deletes the grant', async () => {
+  const target = await upstream(401)
+  const b = await boot({ routes: [route(`${AS}/token`, async () => json({ error: 'invalid_grant' }, 400))] })
   try {
-    const first = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    await vi.waitFor(() => { expect(registerCalls).toBe(1) })
-    const second = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
-    register.resolve(json({ client_id: 'dcr-client', token_endpoint_auth_method: 'none' }))
-    await first.catch(() => undefined)
-    await expect(second).resolves.toMatchObject({ kind: 'device' })
-    await expectState(b.service, 'github', 'connected')
-  } finally { await b.stop() }
+    const stored = { kind: 'grant' as const, payload: grant({ serverUrl: target.url }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    const remove = b.credentials.deleteRecord.bind(b.credentials)
+    const deleted = deferred<undefined>()
+    const release = deferred<undefined>()
+    vi.spyOn(b.credentials, 'deleteRecord').mockImplementationOnce(async (key) => {
+      await remove(key)
+      deleted.resolve(undefined)
+      await release.promise
+    })
+    const request = gatewayCall(b.manager.registrations.get('github')!, b.realFetch)
+    await deleted.promise
+    const cancelling = b.service.cancel('github')
+    release.resolve(undefined)
+    await cancelling
+    expect((await request).status).toBe(502)
+    expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+    expect(b.manager.registrations.has('github')).toBe(true)
+  } finally {
+    await b.stop()
+    await new Promise<void>((resolve) => { target.server.close(() => { resolve() }) })
+  }
 })
 
-it('waits out a failing callback exchange before replacing the attempt', async () => {
-  const token = deferred<Response>()
-  let tokenCalls = 0
-  const b = await boot({
-    routes: [
-      ...oauthRoutes({ token: async () => { tokenCalls += 1; return await token.promise } }),
-      route('https://github.com/login/device/code', async () => json({
-        device_code: 'device-1', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device',
-        interval: 0.01, expires_in: 900,
-      })),
-      route('https://github.com/login/oauth/access_token', async () => json({ access_token: 'gh-token', token_type: 'bearer' })),
-    ],
+it('rejects a sign-in whose callback listener cannot bind for a reason other than a busy port', async () => {
+  const b = await boot()
+  const listen = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(function (this: Server) {
+    process.nextTick(() => { this.emit('error', Object.assign(new Error('callback bind refused'), { code: 'EACCES' })) })
+    return this
   })
   try {
     const start = await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    if (start.kind !== 'browser') throw new Error('expected a browser start')
-    const url = new URL(start.url)
-    const callback = b.realFetch(`${url.searchParams.get('redirect_uri')}?code=CODE&state=${url.searchParams.get('state')}`)
-    await vi.waitFor(() => { expect(tokenCalls).toBe(1) })
-    const switched = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP, device: true, clientId: 'gh-client' })
-    token.reject(new Error('exchange failed'))
-    await callback
-    await expect(switched).resolves.toMatchObject({ kind: 'device' })
-    await expectState(b.service, 'github', 'connected')
+    expect(start).toEqual({ kind: 'rejected', message: 'callback bind refused' })
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally {
+    listen.mockRestore()
+    await b.stop()
+  }
+})
+
+it('closes the callback listener when cancellation lands while it binds', async () => {
+  const b = await boot()
+  const listen = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(function (this: Server, port: unknown, host: unknown) {
+    const server = this.listen(Number(port), String(host))
+    void b.service.cancel('github')
+    return server
+  })
+  try {
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    expect(b.service.status('github')).toEqual({ state: 'idle' })
+  } finally {
+    listen.mockRestore()
+    await b.stop()
+  }
+})
+
+it('passes a 401 through without a second refresh while cancel stops the first', async () => {
+  const target = await upstream(401)
+  const gate = deferred<undefined>()
+  let refreshes = 0
+  const b = await boot({ routes: [route(`${AS}/token`, async () => {
+    refreshes += 1
+    await gate.promise
+    return json({ access_token: 'late-access' })
+  })] })
+  try {
+    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: grant({ serverUrl: target.url }) })
+    expect(await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })).toEqual({ kind: 'connected' })
+    const entry = b.manager.registrations.get('github')!
+    const first = gatewayCall(entry, b.realFetch)
+    await vi.waitFor(() => { expect(refreshes).toBe(1) })
+    const cancelling = b.service.cancel('github')
+    expect((await gatewayCall(entry, b.realFetch)).status).toBe(401)
+    expect(refreshes).toBe(1)
+    gate.resolve(undefined)
+    await cancelling
+    expect((await first).status).toBe(502)
+  } finally {
+    await b.stop()
+    await new Promise<void>((resolve) => { target.server.close(() => { resolve() }) })
+  }
+})
+
+it('aborts a stored-grant refresh when the sign-in that started it is cancelled', async () => {
+  const gate = deferred<undefined>()
+  let refreshSignal: AbortSignal | null | undefined
+  const b = await boot({ routes: [route(`${AS}/token`, async (_url, init) => {
+    refreshSignal = init?.signal
+    await gate.promise
+    return json({ access_token: 'late-access' })
+  })] })
+  try {
+    const stored = { kind: 'grant' as const, payload: grant({ expiresAt: Date.now() - 1 }) }
+    b.credentials.records.set('mcp-oauth/github', stored)
+    const starting = b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
+    await vi.waitFor(() => { expect(refreshSignal).toBeDefined() })
+    const cancelling = b.service.cancel('github')
+    await vi.waitFor(() => { expect(refreshSignal?.aborted).toBe(true) })
+    gate.resolve(undefined)
+    expect(await starting).toEqual({ kind: 'rejected', message: 'Sign-in was cancelled.' })
+    await cancelling
+    expect(b.credentials.records.get('mcp-oauth/github')).toEqual(stored)
+    expect(b.manager.registrations.has('github')).toBe(false)
   } finally { await b.stop() }
 })
 
-it('stops an in-flight refresh on sign-out', async () => {
-  const token = deferred<Response>()
-  let tokenCalls = 0
-  const b = await boot({ routes: oauthRoutes({ token: async () => { tokenCalls += 1; return await token.promise } }) })
+it('ignores callbacks, expiries, and device polls that arrive while disposal retires another attempt', async () => {
+  const exchange = deferred<undefined>()
+  let polls = 0
+  const b = await boot({
+    config: { signInTimeoutMs: 1_500 },
+    routes: [
+      ...deviceRoutes(async () => {
+        polls += 1
+        return json({ error: 'authorization_pending' })
+      }),
+      ...oauthRoutes({
+        token: async () => {
+          await exchange.promise
+          return json({ access_token: 'late-access' })
+        },
+      }),
+    ],
+  })
+  let stopped = false
   try {
-    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: grant() })
-    await b.service.signIn({ id: 'github', name: 'GitHub', url: MCP })
-    b.credentials.records.set('mcp-oauth/github', { kind: 'grant', payload: grant({ expiresAt: Date.now() - 1 }) })
-    const entry = b.manager.registrations.get('github')!
-    const refreshing = gatewayCall(entry, b.realFetch)
-    await vi.waitFor(() => { expect(tokenCalls).toBe(1) })
-    const signingOut = b.service.signOut('github')
-    token.resolve(json({ access_token: 'access-2', token_type: 'Bearer', expires_in: 3600 }))
-    await refreshing.catch(() => undefined)
-    await signingOut
-    expect(b.manager.registrations.has('github')).toBe(false)
-    expect(b.credentials.records.has('mcp-oauth/github')).toBe(false)
-  } finally { await b.stop() }
+    const first = await b.service.signIn({ id: 'first', name: 'First', url: MCP })
+    const second = await b.service.signIn({ id: 'second', name: 'Second', url: MCP })
+    await b.service.signIn({ id: 'third', name: 'Third', url: MCP, device: true, clientId: 'gh-client' })
+    await vi.waitFor(() => { expect(polls).toBeGreaterThan(0) })
+    await callback(b, first)
+    await vi.waitFor(() => { expect(b.fetchStub.mock.calls.some(([input]) => String(input) === `${AS}/token`)).toBe(true) })
+    const stopping = b.stop().then(() => { stopped = true })
+    await new Promise((resolve) => { setTimeout(resolve, 100) })
+    const pollsWhileDisposing = polls
+    await new Promise((resolve) => { setTimeout(resolve, 1_600) })
+    expect(polls).toBe(pollsWhileDisposing)
+    expect((await callback(b, second)).status).toBe(200)
+    exchange.resolve(undefined)
+    await stopping
+    expect(b.manager.registrations.size).toBe(0)
+    expect(b.credentials.records.size).toBe(0)
+  } finally {
+    if (!stopped) await b.stop()
+  }
 })

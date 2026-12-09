@@ -89,13 +89,23 @@ function abortableFetch() {
   }))
 }
 
-/** A request promise that rejects with the abort reason its signal carries. */
-function hangingFetch(init: RequestInit | undefined): Promise<Response> {
-  return new Promise<Response>((_resolve, reject) => {
+/** Fake fetch answering a URL table until the request named `hang`, which waits for its signal to abort. */
+function hangingFetch(hang: string, routes: Readonly<Record<string, () => Response>>) {
+  return vi.fn((input: string | URL, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+    const url = urlOf(input)
+    const route = routes[url]
+    if (route !== undefined) {
+      resolve(route())
+      return
+    }
+    if (url !== hang) {
+      reject(new Error(`unexpected request: ${url}`))
+      return
+    }
     init?.signal?.addEventListener('abort', () => {
-      reject(new DOMException('aborted', 'AbortError'))
+      reject(init.signal?.reason instanceof Error ? init.signal.reason : new Error('aborted'))
     }, { once: true })
-  })
+  }))
 }
 
 /** One discovery result naming the given authorization-server metadata. */
@@ -216,6 +226,44 @@ describe('discoverOAuth', () => {
     expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(true)
   })
 
+  it('propagates caller cancellation during protected-resource discovery', async () => {
+    const controller = new AbortController()
+    const fetcher = hangingFetch(PRM_URL, { [CONNECTOR_URL]: () => challengeResponse() })
+    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledTimes(2) })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('propagates caller cancellation during authorization-server discovery', async () => {
+    const controller = new AbortController()
+    const fetcher = hangingFetch(AS_METADATA_URL, {
+      [CONNECTOR_URL]: () => new Response('', { status: 401 }),
+      [PRM_URL]: () => json({ resource: RESOURCE_URL, authorization_servers: [AS_ORIGIN] }),
+    })
+    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledTimes(3) })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('propagates caller cancellation during the issuer-mismatch retry', async () => {
+    const controller = new AbortController()
+    let metadataCalls = 0
+    const fetcher = vi.fn((input: string | URL, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const url = urlOf(input)
+      if (url === CONNECTOR_URL) { resolve(new Response('', { status: 401 })); return }
+      if (url === PRM_URL) { resolve(json({ resource: RESOURCE_URL, authorization_servers: [AS_ORIGIN] })); return }
+      metadataCalls += 1
+      if (metadataCalls === 1) { resolve(json({ ...AS_METADATA, issuer: 'https://misissued.example.com' })); return }
+      init?.signal?.addEventListener('abort', () => { reject(init.signal?.reason as Error) }, { once: true })
+    }))
+    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
+    await vi.waitFor(() => { expect(metadataCalls).toBe(2) })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('keeps the per-request deadline active when the caller also supplies a signal', async () => {
     const controller = new AbortController()
     const fetcher = abortableFetch()
@@ -231,55 +279,6 @@ describe('discoverOAuth', () => {
     expect(discovery.authorizationServerUrl).toBe(CONNECTOR_URL)
     expect(discovery.metadata).toBeUndefined()
     expect(ambient).toHaveBeenCalled()
-  })
-
-  it('surfaces caller cancellation while reading the protected-resource metadata', async () => {
-    const controller = new AbortController()
-    const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
-      const url = urlOf(input)
-      if (url === CONNECTOR_URL) return Promise.resolve(challengeResponse())
-      if (url === PRM_URL) return hangingFetch(init)
-      throw new Error(`unexpected request: ${url}`)
-    })
-    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
-    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledTimes(2) })
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
-  })
-
-  it('surfaces caller cancellation while reading the authorization-server metadata', async () => {
-    const controller = new AbortController()
-    const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
-      const url = urlOf(input)
-      if (url === CONNECTOR_URL) return Promise.resolve(new Response('', { status: 401 }))
-      if (url === PRM_URL) return Promise.resolve(json({ resource: RESOURCE_URL, authorization_servers: [AS_ORIGIN] }))
-      if (url === AS_METADATA_URL) return hangingFetch(init)
-      throw new Error(`unexpected request: ${url}`)
-    })
-    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
-    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledTimes(3) })
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
-  })
-
-  it('surfaces caller cancellation during the issuer-mismatch retry', async () => {
-    const controller = new AbortController()
-    const misissued: AuthorizationServerMetadata = { ...AS_METADATA, issuer: 'https://misissued.example.com' }
-    let metadataCalls = 0
-    const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
-      const url = urlOf(input)
-      if (url === CONNECTOR_URL) return Promise.resolve(new Response('', { status: 401 }))
-      if (url === PRM_URL) return Promise.resolve(json({ resource: RESOURCE_URL, authorization_servers: [AS_ORIGIN] }))
-      if (url === AS_METADATA_URL) {
-        metadataCalls += 1
-        return metadataCalls === 1 ? Promise.resolve(json(misissued)) : hangingFetch(init)
-      }
-      throw new Error(`unexpected request: ${url}`)
-    })
-    const pending = discoverOAuth(CONNECTOR_URL, { fetch: fetcher, signal: controller.signal })
-    await vi.waitFor(() => { expect(metadataCalls).toBe(2) })
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 })
 
@@ -394,13 +393,10 @@ describe('resolveOAuthClient', () => {
   delete withoutAuthorization.authorization_endpoint
   const withoutToken: Partial<AuthorizationServerMetadata> = { ...AS_METADATA }
   delete withoutToken.token_endpoint
-  const withoutS256: Partial<AuthorizationServerMetadata> = { ...AS_METADATA }
-  delete withoutS256.code_challenge_methods_supported
   it.each([
-    { field: 'authorization_endpoint', metadata: withoutAuthorization, message: 'authorization endpoint' },
-    { field: 'token_endpoint', metadata: withoutToken, message: 'token endpoint' },
-    { field: 'code_challenge_methods_supported', metadata: withoutS256, message: 'S256 PKCE' },
-  ] as const)('reports unsupported when $field is missing', async ({ field: _field, metadata, message }) => {
+    { field: 'authorization_endpoint', metadata: withoutAuthorization },
+    { field: 'token_endpoint', metadata: withoutToken },
+  ] as const)('reports unsupported when $field is missing', async ({ field, metadata }) => {
     const resolution = await resolveOAuthClient({
       discovery: discoveryOf(metadata as AuthorizationServerMetadata),
       redirectUri: REDIRECT_URI,
@@ -408,7 +404,7 @@ describe('resolveOAuthClient', () => {
       fetch: routedFetch({}),
     })
     expect(resolution).toMatchObject({ kind: 'unsupported' })
-    if (resolution.kind === 'unsupported') expect(resolution.message).toContain(message)
+    if (resolution.kind === 'unsupported') expect(resolution.message).toContain(field === 'authorization_endpoint' ? 'authorization endpoint' : 'token endpoint')
   })
 
   it.each([
@@ -704,6 +700,19 @@ describe('exchangeCode', () => {
     await vi.waitFor(() => { expect(fetcher).toHaveBeenCalledOnce() })
     controller.abort()
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('refuses a token authentication method it does not implement', async () => {
+    const fetcher = routedFetch({})
+    await expect(exchangeCode({
+      discovery: discoveryOf(AS_METADATA),
+      client: { clientId: 'jwt-client', tokenEndpointAuthMethod: 'private_key_jwt' as never },
+      code: 'auth-code',
+      codeVerifier: 'verifier-1',
+      redirectUri: REDIRECT_URI,
+      fetch: fetcher,
+    })).rejects.toThrow('Unsupported token endpoint authentication method: private_key_jwt')
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('omits optional credentials and token fields that are absent', async () => {

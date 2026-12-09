@@ -29,6 +29,7 @@ import z from '@deepseek-ai/schemastery'
 import { parse as parseYaml } from 'yaml'
 import type { FileSystem, FsDirEntry, FsTarget } from '@deepseek-ai/dsh-fs'
 import { canonicalizeWatchPath, resolveAgentsHome, resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { isScriptPath } from '@deepseek-ai/dsh-util-workspace-path'
 import {
   BUNDLED_SKILL_RANK,
   isSkillName,
@@ -446,13 +447,6 @@ const MAX_SKILL_FILES = 100
 /** Directory levels listed inside one skill bundle. */
 const SKILL_FILE_DEPTH = 3
 
-/* jscpd:ignore-start -- listing and install preview classify the same paths; a plugin entry cannot export it. */
-/** Extensions whose files the agent may run instead of reading them as reference material. */
-const SCRIPT_EXTENSIONS = new Set([
-  'sh', 'bash', 'zsh', 'fish', 'ps1', 'psm1', 'bat', 'cmd', 'py', 'rb', 'pl', 'php', 'js', 'mjs', 'cjs', 'ts', 'lua', 'exe',
-  'com', 'jar',
-])
-
 /** A language tag a skill may declare, so the Skills tab can label author text it renders. */
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/u
 
@@ -613,19 +607,6 @@ function categoryOf(
   const rule = ruleForPrefix(dash < 0 ? local : local.slice(0, dash), rules)
   return rule === undefined ? undefined : { id: rule.id, title: rule.title }
 }
-
-/**
- * Whether a file is a script the agent could run, from its path inside the skill.
- * @param path - path relative to the skill's folder, with `/` separators.
- * @returns true for a `scripts` or `bin` file, or an interpreter/executable extension.
- */
-function isScriptPath(path: string): boolean {
-  const segments = path.split('/')
-  if (segments.slice(0, -1).some(segment => segment === 'scripts' || segment === 'bin')) return true
-  const dot = path.lastIndexOf('.')
-  return dot >= 0 && SCRIPT_EXTENSIONS.has(path.slice(dot + 1).toLowerCase())
-}
-/* jscpd:ignore-end */
 
 /**
  * List one skill's files for the Skills tab's detail panel. Metadata only: no

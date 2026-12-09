@@ -147,6 +147,28 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resolves Google or Bing requests and retains shared experimental records through the active Session writer.',
   },
   {
+    key: 'freeChatGuestPort',
+    pkg: 'freechat',
+    title: 'Free web chat guest port',
+    mode: 'seam',
+    consumers: ['freechat'],
+    note: 'The desktop shell supplies the guest web view that the electron-guest transport drives; without it that transport refuses to start.',
+  },
+  {
+    key: 'freechatAdmin',
+    pkg: 'freechat',
+    title: 'Free web chat administration Remote',
+    mode: 'service',
+    note: 'Lists routes and thread rows and resets one thread through the authenticated Host connection, so the proxy bearer token stays on the Host.',
+  },
+  {
+    key: 'usage',
+    pkg: 'usage',
+    title: 'Token usage Remote',
+    mode: 'service',
+    note: 'Sums model calls from the Session logs into quarter-hour rows and rolling-window totals and reads the DeepSeek balance for the Usage page.',
+  },
+  {
     key: 'hmr',
     pkg: 'hmr',
     title: 'Serialized module and configuration reloads',
