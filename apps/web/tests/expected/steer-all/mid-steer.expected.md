@@ -9,6 +9,8 @@
   - button "More conversation views"
 - text: Use the ask_user_question tool to ask me exactly one question with id "checkpoint", question "Ready to continue?", header "Checkpoint", and options labeled "Yes" and "No". After I answer, reply with one short sentence acknowledging my answer and stop. {{clock}}
 - button "Copy"
+- button "Edit message" [disabled]
+- text: Available after the current response finishes
 - button "Context injection runtime-context"
 - button "Context injection skill-catalog"
 - button "Context injection time-context"
@@ -16,10 +18,15 @@
 - status: Deep diving
 - text: "Deep diving for {{duration}} ··· Interjection: include the word BANANA in your final reply."
 - button "Copy"
+- button "Edit message"
+- button "Remove pending message"
 - text: "Interjection: include the word ORANGE in your final reply."
 - button "Copy"
+- button "Edit message"
+- button "Remove pending message"
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write
 - button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
-- button "Stop generating"
+- button "Finish step, then stop"
+- button "Stop options"

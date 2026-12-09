@@ -1,40 +1,79 @@
 - dialog "Settings":
   - text: Settings
   - navigation:
+    - button "Account"
     - button "General"
     - button "Models"
     - button "Built-in plugins"
     - button "Agent presets"
   - button "Open configuration file"
   - button "Close"
-  - text: Permission Choose the default permission mode for new sessions
-  - button "Workspace Write"
-  - text: Language
-  - button "English"
-  - text: Appearance
-  - button "Light"
-  - button "Dark"
-  - button "System" [pressed]
-  - text: Font size Only affects conversation content 14
-  - button "Increase font size"
-  - button "Decrease font size"
-  - text: px
-  - button "More font settings"
-  - text: Work details Choose how much detail to show for tool calls
-  - button "Detailed"
-  - text: When to Collapse Work Details Choose when to automatically collapse work details
-  - button "On completion"
-  - text: Replies After Collapse Choose which assistant replies stay visible when work details collapse
-  - button "All replies"
-  - text: Show coding view Shows trajectory, code diffs, and all Agent presets
-  - switch "Show coding view"
-  - text: Keyboard shortcuts
-  - paragraph: View and edit available shortcuts and input actions
-  - button "Edit shortcuts"
-  - text: Send behavior while busy What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior
-  - button "Queue"
-  - text: Performance & usage Choose how much performance and usage information to show
-  - button "Detailed"
-  - text: Upload Session Log when using the official model API Help improve DeepSeek models and products.
-  - switch "Upload Session Log when using the official model API"
-  - text: "Current version: {{version}}"
+  - region "Interface":
+    - heading "Interface" [level=2]
+    - text: Language
+    - button "English"
+    - text: Appearance
+    - radiogroup "Appearance":
+      - radio "Light"
+      - text: Light
+      - radio "Dark"
+      - text: Dark
+      - radio "System" [checked]
+      - text: System
+    - text: Color theme
+    - radiogroup "Color theme":
+      - radio "Default" [checked]
+      - text: Default
+      - radio "Moonlight"
+      - text: Moonlight
+    - text: Accent color
+    - radiogroup "Accent color":
+      - radio "Default accent" [checked]
+      - radio "Indigo"
+      - radio "Violet"
+      - radio "Pink"
+      - radio "Orange"
+      - radio "Amber"
+      - radio "Green"
+      - radio "Teal"
+      - radio "Graphite"
+      - textbox "Custom color": "#5b6bff"
+    - text: Font size Only affects conversation content 14
+    - button "Increase font size"
+    - button "Decrease font size"
+    - text: px
+    - button "More font settings"
+    - text: Message layout Show your messages as bubbles or as flat rows
+    - button "Bubbles"
+    - text: Bubble width How much of the conversation column your message bubbles may take
+    - button "Standard"
+    - text: Interface motion
+    - radiogroup "Interface motion":
+      - radio "Follow system" [checked]
+      - text: Follow system
+      - radio "Reduced"
+      - text: Reduced
+      - radio "Off"
+      - text: "Off"
+  - region "Working with the agent":
+    - heading "Working with the agent" [level=2]
+    - text: Permission Choose the default permission mode for new sessions
+    - button "Workspace Write"
+    - text: Work details Choose how much detail to show for tool calls
+    - button "Detailed"
+    - text: When to Collapse Work Details Choose when to automatically collapse work details
+    - button "On completion"
+    - text: Replies After Collapse Choose which assistant replies stay visible when work details collapse
+    - button "All replies"
+    - text: Show coding view Shows trajectory, code diffs, and all Agent presets
+    - switch "Show coding view"
+    - text: Keyboard shortcuts
+    - paragraph: View and edit available shortcuts and input actions
+    - button "Edit shortcuts"
+    - text: Send behavior while busy What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior
+    - button "Queue"
+    - text: Performance & usage Choose how much performance and usage information to show
+    - button "Detailed"
+    - text: Upload Session Log when using the official model API Help improve DeepSeek models and products.
+    - switch "Upload Session Log when using the official model API"
+    - text: "Current version: {{version}}"

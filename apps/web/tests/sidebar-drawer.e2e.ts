@@ -5,6 +5,7 @@ import type { Locator } from 'playwright'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { compareOrRefreshGolden, launchWebScaffold, seedSession, watchConsole, webSnapshotMode } from './scaffold.ts'
+import { ACCOUNT_MENU } from './support.ts'
 
 /** A returning rail uses its compact layout without wide-content or icon-entry animations. */
 async function assertCompactRail(sidebar: Locator): Promise<void> {
@@ -430,14 +431,15 @@ it('overlays the conversation and closes after navigation without losing its sid
         window.visualViewport!.dispatchEvent(new Event('scroll'))
       })
       await expect.poll(() => root.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
-      await expect.poll(async () => (await main.boundingBox())?.height).toBe(844)
+      await expect.poll(async () => (await main.boundingBox())?.height).toBe(804)
       await opener.tap()
+      // The redesigned drawer spans the full layout height; only the conversation sits below the 40px header.
       await expect.poll(async () => (await drawer.boundingBox())?.height).toBe(844)
       const searchWithKeyboard = drawer.getByPlaceholder('Search session names')
       await drawer.getByRole('button', { name: 'Search sessions', exact: true }).tap()
       await searchWithKeyboard.tap()
       await searchWithKeyboard.fill('retained search')
-      await drawer.getByRole('button', { name: 'Account menu', exact: true }).tap()
+      await drawer.getByRole('button', { name: ACCOUNT_MENU.en }).tap()
       await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap()
       const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
       await settings.waitFor()
@@ -481,7 +483,8 @@ it('overlays the conversation and closes after navigation without losing its sid
         await expect.poll(() => frame.count()).toBe(0)
         await posture.send('Emulation.setDevicePostureOverride', { posture: { type: 'folded' } })
         await opener.tap()
-        await expect.poll(() => main.boundingBox()).toEqual({ x: 475.5, y: 0, width: 475.5, height: 669 })
+        // The redesigned shell keeps its 40px header above the folded half.
+        await expect.poll(() => main.boundingBox()).toEqual({ x: 475.5, y: 40, width: 475.5, height: 629 })
         expect(await page.locator('[data-side="sidebar"]').count()).toBe(0)
         const foldSearch = page.getByPlaceholder('Search session names')
         if (!(await foldSearch.isVisible())) await page.getByRole('button', { name: 'Search sessions', exact: true }).tap()
@@ -491,7 +494,7 @@ it('overlays the conversation and closes after navigation without losing its sid
         await wideFrame.evaluate((el) => { el.style.setProperty('--ds-transition-duration-slow', '100s') })
         await posture.send('Emulation.clearDevicePostureOverride')
         await assertFoldResize(collapseSidebar, 475.5, 280)
-        await expect.poll(() => main.boundingBox()).toEqual({ x: 280, y: 0, width: 671, height: 669 })
+        await expect.poll(() => main.boundingBox()).toEqual({ x: 280, y: 40, width: 671, height: 629 })
         expect(await page.locator('[data-side="sidebar"]').count()).toBe(1)
         expect(await foldSearch.evaluate(el => el === document.activeElement)).toBe(true)
         expect(await foldSearch.inputValue()).toBe('fold search')
@@ -514,7 +517,7 @@ it('overlays the conversation and closes after navigation without losing its sid
         await drawer.waitFor({ state: 'hidden' })
         await opener.tap()
         await expect.poll(async () => (await drawer.boundingBox())?.width).toBe(280)
-        expect(await main.boundingBox()).toEqual({ x: 0, y: 0, width: 669, height: 951 })
+        expect(await main.boundingBox()).toEqual({ x: 0, y: 40, width: 669, height: 911 })
       } finally {
         await posture.detach()
       }

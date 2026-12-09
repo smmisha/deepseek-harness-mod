@@ -1,6 +1,7 @@
 - dialog "设置":
   - text: 设置
   - navigation:
+    - button "账号与余额"
     - button "通用设置"
     - button "模型"
     - button "内置插件"
@@ -11,12 +12,13 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: minimax-cn
-      - img "API 密钥已配置"
+      - heading "minimax-cn" [level=3]
+      - text: API 密钥已配置
       - button "编辑 minimax-cn": 编辑
       - button "删除 minimax-cn": 删除
     - listitem:
-      - text: Acme Gateway 自定义
+      - heading "Acme Gateway" [level=3]
+      - text: 自定义 acme-gateway
       - button "编辑 Acme Gateway (acme-gateway)": 编辑
       - button "删除 Acme Gateway (acme-gateway)": 删除
       - text: Acme Gateway acme-gateway API 密钥

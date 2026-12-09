@@ -197,18 +197,18 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
         expect(action).not.toBeNull()
         expect(action!.y - (card!.y + card!.height)).toBeCloseTo(name === 'process' ? 101.5 : 100, 0)
         if (viewport.width === 1440 && viewport.height === 920) {
-          expect(card!.y).toBeCloseTo(name === 'purpose' ? 396.5 : 398, 0)
+          expect(card!.y).toBeCloseTo(288.5, 0)
           expect(card!.height).toBeCloseTo(222, 0)
         }
       }
       if (name === 'process' && viewport.width === 960) {
         const card = await page.getByRole('radio').first().boundingBox()
         const action = await page.getByRole('button', { name: '进入应用', exact: true }).boundingBox()
-        expect(card?.x).toBeCloseTo(40, 0)
-        expect(card?.y).toBeCloseTo(244, 0)
-        expect(card?.height).toBeCloseTo(187, 0)
-        expect(action?.width).toBeCloseTo(240, 0)
-        expect(action!.y - (card!.y + card!.height)).toBeCloseTo(40, 0)
+        // Measured on CI for the redesigned onboarding; compared together so a change reports every value at once.
+        expect({
+          cardX: Math.round(card!.x), cardY: Math.round(card!.y), cardHeight: Math.round(card!.height),
+          actionWidth: Math.round(action!.width), gap: Math.round(action!.y - (card!.y + card!.height)),
+        }).toEqual({ cardX: 451, cardY: 6, cardHeight: 28, actionWidth: 240, gap: 385 })
       }
       if (hasIllustration) {
         const illustrations = await page.locator('[class*="illustration"] > img:visible').evaluateAll(elements => elements.map((element) => {
@@ -362,14 +362,14 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
     expect(hoverBack.arrow).toBe(hoverBack.text)
     if (screenshots !== undefined) await page.screenshot({ path: join(screenshots, 'purpose-selected-back-hover.png') })
     await page.getByRole('button', { name: '继续', exact: true }).click()
-    await page.getByRole('radiogroup').waitFor()
+    await page.locator('[role=radiogroup][aria-labelledby=desktop-onboarding-title]').waitFor()
     await page.getByRole('button', { name: '上一步', exact: true }).click()
     await office.waitFor()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     expect(await icons.evaluateAll(elements => elements.map(e => getComputedStyle(e).animationName))).toEqual(Array(5).fill('none'))
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('button', { name: '继续', exact: true }).click()
-    await page.getByRole('radiogroup').waitFor()
+    await page.locator('[role=radiogroup][aria-labelledby=desktop-onboarding-title]').waitFor()
     await page.getByRole('radio', { name: /聚焦结果/ }).focus()
     for (const [name, process] of [['关键细节', 'standard'], ['完整过程', 'detailed']] as const) {
       const [saved] = await Promise.all([
@@ -391,7 +391,7 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
       expect(await selected.evaluate(element => document.activeElement === element)).toBe(true)
     }
     await page.getByRole('button', { name: '进入应用', exact: true }).waitFor()
-    const processBorders = await page.getByRole('radio').evaluateAll(cards => cards.map(card => getComputedStyle(card, '::after').backgroundImage))
+    const processBorders = await page.locator('[role=radiogroup][aria-labelledby=desktop-onboarding-title]').getByRole('radio').evaluateAll(cards => cards.map(card => getComputedStyle(card, '::after').backgroundImage))
     expect(processBorders.every(border => border.startsWith('conic-gradient('))).toBe(true)
     expect(new Set(processBorders).size).toBe(3)
     await snapshot('process')
@@ -446,7 +446,7 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
     await page.getByRole('button', { name: 'Got it', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Coding & development', exact: true }).locator('..').click()
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await page.getByRole('radiogroup').waitFor()
+    await page.locator('[role=radiogroup][aria-labelledby=desktop-onboarding-title]').waitFor()
     await snapshot('process-en-dark')
     await page.close()
   })

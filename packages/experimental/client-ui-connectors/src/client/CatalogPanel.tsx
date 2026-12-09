@@ -116,6 +116,7 @@ function httpUrl(url: string): boolean {
 
 /** Open the gesture-owned placeholder tab, retaining null when the browser blocks it. */
 function placeholderWindow(): Window | null {
+  /* v8 ignore if -- the panel's buttons exist only in a browser document, where window is defined. */
   if (typeof window === 'undefined') return null
   try {
     return window.open('about:blank', '_blank')
@@ -154,7 +155,9 @@ async function beginOAuth(
     const start: McpOAuthStart | undefined = clientId === undefined
       ? clientSecret === undefined
         ? await actions.startOAuth(id)
+        /* v8 ignore start -- callers pass a secret only with a typed client id. */
         : await actions.startOAuth(id, undefined, clientSecret)
+        /* v8 ignore stop */
       : clientSecret === undefined
         ? await actions.startOAuth(id, clientId)
         : await actions.startOAuth(id, clientId, clientSecret)

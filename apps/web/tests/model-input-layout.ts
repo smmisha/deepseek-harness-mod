@@ -37,7 +37,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
     expect(Math.abs(context.y - output.y)).toBeLessThan(1)
     expect(types.y).toBeGreaterThanOrEqual(Math.max(context.y + context.height, output.y + output.height))
     expect(types.width).toBeGreaterThan(context.width)
-    if (geometry.contentWidth <= 440) {
+    if (geometry.contentWidth <= 420) {
       expect(name.y).toBeGreaterThanOrEqual(id.y + id.height)
       expect(name.width).toBeGreaterThan(id.width)
       expect(context.y).toBeGreaterThanOrEqual(name.y + name.height)
@@ -52,7 +52,19 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       const widths = []
       for (let element: Element | null = region; element !== null; element = element.parentElement) {
         if (element === region || /auto|scroll/.test(getComputedStyle(element).overflowY)) {
-          widths.push({ width: element.clientWidth, scroll: element.scrollWidth })
+          // Name the widest overhanging descendant so a failure says what to fix, not only by how much.
+          const right = element.getBoundingClientRect().left + element.clientWidth
+          let culprit = ''
+          let reach = right
+          for (const child of element.querySelectorAll('*')) {
+            const edge = child.getBoundingClientRect().right
+            if (edge > reach + 0.5) {
+              reach = edge
+              culprit = `${child.tagName.toLowerCase()}.${child.getAttribute('class') ?? ''}`
+                + ` ${child.getAttribute('aria-label') ?? child.textContent?.slice(0, 24) ?? ''}`
+            }
+          }
+          widths.push({ width: element.clientWidth, scroll: element.scrollWidth, viewport: innerWidth, culprit })
         }
         if (element.getAttribute('role') === 'dialog') break
       }
@@ -66,7 +78,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       await check()
     }
     await page.setViewportSize({ width: 1680, height: 1000 })
-    for (const width of [440, 441]) {
+    for (const width of [420, 421]) {
       await entry.evaluate((element, width) => {
         element.style.boxSizing = 'content-box'
         element.style.width = `${String(width)}px`

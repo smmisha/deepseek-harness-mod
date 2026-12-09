@@ -21,7 +21,9 @@ import {
   launchWebScaffold, recordFixture, seedSession, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
 import { createChatScrollFixture } from './chat-scroll-fixture.ts'
-import { openSettings, connectFreshWorkspace, expandOwningTurnProcess, newEnglishPage, saveFailureShot, WEB_FIXTURE_TIME } from './support.ts'
+import {
+  openSettings, connectFreshWorkspace, expandOwningTurnProcess, newEnglishPage, saveFailureShot, stopImmediately, WEB_FIXTURE_TIME,
+} from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/turn-tail-actions', import.meta.url))
 const FIXTURE = join(SNAPSHOT_DIR, 'session.v3.jsonl')
@@ -181,7 +183,7 @@ describe('web e2e: assistant IconActions wait for the turn to end', () => {
     // Closing the turn from the park is the state change under test: an
     // aborted turn is durably closed, so its transcript tail (the frozen
     // partial) takes the seat while the mid-turn narration keeps none.
-    await page.getByRole('button', { name: 'Stop generating' }).click()
+    await stopImmediately(page)
     await settled
     expect(sessionEvents.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind)).toEqual(['aborted'])
     await page.locator('[data-turn-process]').waitFor({ timeout: 10_000 })

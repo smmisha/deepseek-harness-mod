@@ -14,7 +14,7 @@
 - tree "会话":
   - treeitem "workspace" [expanded]
   - treeitem "新会话" [selected]
-- button "账号菜单": 更多
+- button "更多账号选项": 更多
 - banner:
   - button "打开右侧边栏"
 - text: 探索未至之境 预览版
@@ -26,3 +26,6 @@
 - button "计划模式已开启，按下关闭": 计划
 - button "选择模型，当前 DeepSeek-V4-Flash": DeepSeek-V4-Flash
 - button "发送消息" [disabled]
+- radiogroup "工作模式":
+  - radio "对话"
+  - radio "Harness" [checked]

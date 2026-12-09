@@ -1,9 +1,11 @@
-/** Folder-path validation shared by the local skill provider and its tests. */
-
+/**
+ * Folder-path admission for the local skill provider, kept out of the plugin entry so the entry
+ * exports only its plugin surface; the provider and this package's tests import it here.
+ */
 import { isAbsolute } from 'node:path'
 
 /** Why a folder path is refused; `invalid` covers network, device, and parent-segment spellings. */
-export type FolderPathProblem = 'relative' | 'invalid'
+type FolderPathProblem = 'relative' | 'invalid'
 
 /**
  * Classify a folder path before the provider opens it. Two leading separators reject the Win32

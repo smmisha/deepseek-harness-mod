@@ -1128,6 +1128,7 @@ export class ConnectorsCardController {
 
   /** Schedule the next non-overlapping status poll. */
   private scheduleOAuthPoll(id: string, generation: number, delay: number): void {
+    /* v8 ignore if -- every change that ends polling also clears the armed timer, so a scheduled poll is still wanted. */
     if (!this.canPollOAuth(id, generation)) return
     this.oauthTimer = setTimeout(() => {
       this.oauthTimer = undefined

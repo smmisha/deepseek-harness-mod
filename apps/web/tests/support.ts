@@ -462,20 +462,122 @@ export function conversationContextKey(kind: string, id: string): string {
   return `${kind.length}:${kind}${id}`
 }
 
+/** Accessible name of the sidebar account menu trigger: "More account options" while signed
+ * out, "{name} account menu" once an account is signed in.
+ */
+export const ACCOUNT_MENU = {
+  en: /^(?:More account options|.+ account menu)$/,
+  zh: /^(?:更多账号选项|.+ 账号菜单)$/,
+  ja: /^(?:その他のアカウント操作|.+ のアカウントメニュー)$/,
+} as const
+
 /** Open Settings through the sidebar account menu.
  * @param page - browser page with the mounted sidebar.
  * @param locale - current UI language.
  */
 export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Promise<void> {
-  const labels = { en: ['Account menu', 'Settings'], zh: ['账号菜单', '设置'], ja: ['アカウントメニュー', '設定'] } as const
-  const trigger = page.getByRole('button', {
-    name: labels[locale][0], exact: true, includeHidden: true,
-  })
+  const settings = { en: 'Settings', zh: '设置', ja: '設定' } as const
+  const trigger = page.getByRole('button', { name: ACCOUNT_MENU[locale], includeHidden: true })
   await trigger.waitFor({ state: 'attached' })
   await revealNavigationDrawer(page, locale)
   if (!await trigger.isVisible()) {
     await page.getByRole('button', { name: { en: 'Open sidebar', zh: '打开侧边栏', ja: 'サイドバーを開く' }[locale], exact: true }).click()
   }
+  const signedOut = await trigger.getAttribute('data-signed-out') === 'true'
   await trigger.click()
-  await page.getByRole('menuitem', { name: labels[locale][1], exact: true }).click()
+  await page.getByRole('menuitem', { name: settings[locale], exact: true }).click()
+  // The Account section leads the nav whenever the account stream is reachable, so the dialog opens
+  // there. A signed-in test reads that page; a signed-out one exercises General and selects it like a user.
+  if (!signedOut) return
+  const general = page.getByRole('dialog', { name: settings[locale], exact: true })
+    .getByRole('navigation').getByRole('button', { name: GENERAL_SECTION[locale], exact: true })
+  await general.waitFor()
+  if (await general.getAttribute('aria-current') !== 'true') await general.click()
+}
+
+const GENERAL_SECTION = { en: 'General', zh: '通用设置', ja: '一般' } as const
+
+/**
+ * Abort the running turn now. The composer's main stop button finishes the current step first, which
+ * never happens for a held or hanging model stream, so this picks "Stop immediately" from the caret menu.
+ * @param page - English page with a running turn.
+ * @param via - press the caret and item with the pointer, or open and choose them from the keyboard.
+ */
+export async function stopImmediately(page: Page, via: 'pointer' | 'keyboard' = 'pointer'): Promise<void> {
+  const options = page.getByRole('button', { name: 'Stop options', exact: true }).first()
+  const item = page.getByRole('menuitem', { name: 'Stop immediately', exact: true })
+  if (via === 'pointer') {
+    await options.click()
+    await item.click()
+    return
+  }
+  await options.focus()
+  await page.keyboard.press('Enter')
+  await item.waitFor()
+  for (let step = 0; step < 3 && !await item.evaluate(element => element === document.activeElement); step += 1) {
+    await page.keyboard.press('ArrowDown')
+  }
+  expect(await item.evaluate(element => element === document.activeElement)).toBe(true)
+  await page.keyboard.press('Enter')
+}
+
+/**
+ * Wait for the composer's empty model seat and, when it never shows, name the model buttons
+ * the page has instead, so a remote run says what the seat became.
+ * @param page - page with a connected Workspace composer.
+ * @returns the seat button.
+ */
+/**
+ * Measure a fullscreen panel in layout coordinates, undoing any scroll its ancestors picked up (for example from a
+ * click that scrolled the control into view), so the check reads where the panel is laid out rather than where a
+ * scrolled page happens to show it.
+ */
+export async function unscrolledBox(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    let x = rect.x
+    let y = rect.y
+    for (let node = element.parentElement; node !== null; node = node.parentElement) {
+      x += node.scrollLeft
+      y += node.scrollTop
+    }
+    return { x, y, width: rect.width, height: rect.height }
+  })
+}
+
+export async function waitForEmptyModelSeat(page: Page): Promise<Locator> {
+  const seat = page.getByRole('button', { name: '请选择模型', exact: true })
+  try {
+    await seat.waitFor()
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      url: location.pathname + location.hash,
+      composer: document.querySelectorAll('[data-composer-input]').length,
+      headings: [...document.querySelectorAll('h1, h2, h3, [role="dialog"]')].slice(0, 12)
+        .map(node => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 40) ?? ''),
+      buttons: [...document.querySelectorAll('button')].slice(0, 40)
+        .map(node => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 30) ?? ''),
+    }))
+    throw new Error(`empty model seat never showed; page: ${JSON.stringify(state)}`, { cause: error })
+  }
+  return seat
+}
+
+const APPEARANCE_TITLE = { en: 'Appearance', zh: '外观' } as const
+
+/**
+ * One theme choice in the General section's Appearance radio group. The group is scoped by its title
+ * because the Interface animation group has its own "跟随系统" (System) radio.
+ */
+export function appearanceOption(scope: Locator, name: string, locale: 'en' | 'zh' = 'zh'): Locator {
+  return scope.getByRole('radiogroup', { name: APPEARANCE_TITLE[locale], exact: true })
+    .getByRole('radio', { name, exact: true })
+}
+
+/**
+ * The tile a user presses for one theme choice: the label wrapping its visually hidden radio. Its
+ * caption sits above the radio, so pressing the radio's own point lands on the label text.
+ */
+export function appearanceTile(scope: Locator, name: string, locale: 'en' | 'zh' = 'zh'): Locator {
+  return appearanceOption(scope, name, locale).locator('..')
 }

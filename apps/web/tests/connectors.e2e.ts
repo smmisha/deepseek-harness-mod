@@ -170,7 +170,8 @@ it('adds, probes, disables, and deletes MCP servers through the real Host', asyn
       })
     })
     // Header names render; the secret value never reaches the page.
-    expect(await remoteRow.getByText(/请求头：Authorization/u).count()).toBe(1)
+    // The row can render from the status stream before the saved entry reaches it.
+    await remoteRow.getByText(/请求头：Authorization/u).waitFor()
     expect(await detail.textContent()).not.toContain('top-secret')
     // A duplicate name is refused before any write.
     await detail.getByRole('button', { name: '添加', exact: true }).click()

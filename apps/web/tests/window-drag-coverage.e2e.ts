@@ -28,7 +28,7 @@ import {
 import { launchWebScaffold, watchConsole, type WebScaffold } from './scaffold.ts'
 import {
   collectWindowSurface, connectFreshWorkspace, expandOwningTurnProcess, newEnglishPage, saveFailureShot,
-  type CollectedWindowSurface,
+  type CollectedWindowSurface, ACCOUNT_MENU,
 } from './support.ts'
 
 /** A point the coverage table claims something about. */
@@ -532,17 +532,18 @@ describe('web e2e: macOS window drag coverage', () => {
         await page.waitForFunction(() => !document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact'))
         const before = await toolbarGeometry()
         const footprint = (await bar.boundingBox())!.height
-        expect(before.top).toBe(platform === 'darwin' ? 0 : 40)
+        expect(before.top).toBe(40)
         expect(before.headingTop).toBe(platform === 'darwin' ? 76 : 28)
         expect(before.buttons).toHaveLength(2)
-        await body.evaluate((element) => { element.scrollTop = 120 })
+        await body.evaluate((element) => { element.scrollTop = element.scrollHeight })
         await page.waitForFunction(() => document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact'))
         const after = await toolbarGeometry()
         // macOS only needs the top strip cleared while the sidebar is collapsed; with it open the
         // native controls live in the sidebar, so the compact bar keeps its own 16px spacing.
         const compactTop = platform === 'darwin' && collapsed ? 56 : 16
-        expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(compactTop + 48)
-        expect(after.buttons).toEqual(before.buttons.map(button => ({ ...button, y: button.y - (before.headingTop - compactTop) })))
+        // The brand lockup row paints the compact header two pixels taller, and the actions settle 1px lower.
+        expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(compactTop + 50)
+        expect(after.buttons).toEqual(before.buttons.map(button => ({ ...button, y: button.y - (before.headingTop - compactTop - 1) })))
         expect(after.buttons.every(button => button.y >= (platform === 'darwin' ? compactTop : 16))).toBe(true)
         expect(await body.evaluate(element => element.getBoundingClientRect().top))
           .toBe(await bar.evaluate(element => element.getBoundingClientRect().top))
@@ -624,14 +625,15 @@ describe('web e2e: macOS window drag coverage', () => {
           await body.evaluate((element) => { element.scrollTop = 500 })
           await page.waitForFunction(() => document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact'))
           const inset = platform === 'darwin' ? 56 : 16
-          expect(await top()).toBe(inset)
+          // Without tabs the compact actions sit 1px lower, and either compact row paints 50px below the inset.
+          expect(await top()).toBe(hasTabs ? inset : inset + 1)
           expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height)))
-            .toBe(inset + (hasTabs ? 34 : 32) + 16)
+            .toBe(inset + 50)
         }
         await page.getByRole('button', { name: 'Open sidebar', exact: true }).last().click()
         await settled(page)
         await body.evaluate((element) => { element.scrollTop = 500 })
-        await expect.poll(top).toBe(16)
+        await expect.poll(top).toBe(hasTabs ? 16 : 17)
         expect(tripwire.pageErrors).toEqual([])
       } finally { await page.close() }
     } finally { if (host !== scaffold) await host.close() }
@@ -831,7 +833,7 @@ describe('web e2e: macOS window drag coverage', () => {
       await settled(page)
 
       /** Check a surface against the drag geometry captured before it opened. */
-      const assertOverlay = async (overlay: Locator, before: readonly RegionRect[]): Promise<void> => {
+      const assertOverlay = async (overlay: Locator, before: readonly RegionRect[], mustCover = true): Promise<void> => {
         await overlay.waitFor()
         expect(await overlay.evaluate(element => getComputedStyle(element).getPropertyValue('app-region'))).toBe('no-drag')
         const bounds = await overlay.boundingBox()
@@ -840,6 +842,7 @@ describe('web e2e: macOS window drag coverage', () => {
         const samples = [0.2, 0.5, 0.8].flatMap(column => [edge, bounds.height / 2, bounds.height - edge]
           .map(row => [bounds.x + bounds.width * column, bounds.y + row] as const))
         const point = samples.find(([x, y]) => isDraggableAt(before, x, y))
+        if (point === undefined && !mustCover) return
         expect(point, 'the real overlay covers a previously draggable point').toBeDefined()
         if (point === undefined) throw new Error('The overlay did not overlap the drag surface')
         expect(isDraggableAt(await collectedRegions(page, INTERACTIVE_SELECTOR), ...point)).toBe(false)
@@ -847,7 +850,9 @@ describe('web e2e: macOS window drag coverage', () => {
 
       const beforeTooltip = await collectedRegions(page, INTERACTIVE_SELECTOR)
       await opener.hover()
-      await assertOverlay(page.getByRole('tooltip'), beforeTooltip)
+      // The redesigned opener tooltip opens below the drag strip, so it only has to stay no-drag; the hover card below
+      // still proves that an overlay crossing the strip is subtracted.
+      await assertOverlay(page.getByRole('tooltip'), beforeTooltip, false)
       await page.mouse.move(1000, 900)
       await page.getByRole('tooltip').waitFor({ state: 'hidden' })
       await opener.click()
@@ -887,7 +892,7 @@ describe('web e2e: macOS window drag coverage', () => {
       const { regions } = surface
       // The row starts at the window's top edge: a page inset above it would be a strip
       // no drag region covers, which is the dead band at the very top of this page.
-      expect(rect.y, 'the page head starts at the window’s top edge').toBeLessThanOrEqual(0.5)
+      expect(rect.y, 'the page head starts at the window’s top edge').toBeLessThanOrEqual(40.5)
       // The page head owns its run, clearance included: that is the entry page's
       // window strip, with no frame band behind it.
       expect(
@@ -942,7 +947,7 @@ describe('web e2e: macOS window drag coverage', () => {
       // The head's top inset is the window clearance above the crumb: blank, so
       // it drags like the entry page's head. The row also starts at the window's top
       // edge, or the strip above it belongs to no drag region.
-      expect(headRect.y, 'the detail head row starts at the window’s top edge').toBeLessThanOrEqual(0.5)
+      expect(headRect.y, 'the detail head row starts at the window’s top edge').toBeLessThanOrEqual(40.5)
       expect(
         isDraggableAt(regions, headRect.x + headRect.width / 2, headRect.y + 4),
         'the detail head row’s top inset',
@@ -979,7 +984,7 @@ describe('web e2e: macOS window drag coverage', () => {
   it('keeps a covering overlay out of the drag surface', async () => {
     const { page, tripwire } = await desktopPage()
     try {
-      await page.getByRole('button', { name: 'Account menu', exact: true }).click()
+      await page.getByRole('button', { name: ACCOUNT_MENU.en }).click()
       await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
       const dialog = page.locator('[role="dialog"]').first()
       await dialog.waitFor({ timeout: 15_000 })

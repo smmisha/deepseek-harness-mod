@@ -13,7 +13,9 @@ import {
   captureStableAria, compareOrRefreshGolden, launchWebScaffold,
   watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { openSettings, connectFreshWorkspaceZh, saveFailureShot, ZH_BROWSER_LOCALE } from './support.ts'
+import {
+  openSettings, connectFreshWorkspaceZh, saveFailureShot, waitForEmptyModelSeat, ZH_BROWSER_LOCALE,
+} from './support.ts'
 
 const EXPECTED = fileURLToPath(new URL('./expected/deepseek-messages-settings/', import.meta.url))
 
@@ -94,7 +96,8 @@ it.skipIf(webSnapshotMode() === 'record').each(['deepseek-official', 'google', '
       await edit.click()
       await key.press('Delete')
       await dialog.getByRole('button', { name: '保存', exact: true }).click()
-      await expect.poll(() => key.count()).toBe(0)
+      // Saving clears the stored credential and reloads providers, which can be slow on a busy CI runner.
+      await expect.poll(() => key.count(), { timeout: 20_000 }).toBe(0)
       await generate()
       expect(calls).toHaveLength(2)
       expect(calls[0]?.key).toBe(messages || google ? 'fixture-saved-key' : 'Bearer fixture-saved-key')
@@ -155,7 +158,7 @@ it.each([{ name: 'Chromium', engine: chromium }, { name: 'WebKit', engine: webki
       await expect.poll(() => key.inputValue()).toBe('')
       await key.fill('fixture-new-key')
       await dialog.getByRole('button', { name: '保存', exact: true }).click()
-      await expect.poll(() => key.count()).toBe(0)
+      await expect.poll(() => key.count(), { timeout: 20_000 }).toBe(0)
       await edit.click()
       expect(await key.getAttribute('placeholder')).toBe('•'.repeat('fixture-new-key'.length))
       expect(await key.inputValue()).toBe('')
@@ -309,8 +312,7 @@ describe.skipIf(webSnapshotMode() === 'record')('web e2e: DeepSeek Messages sett
     expect(await readFile(patchPath, 'utf8')).toContain('model: deepseek-v4-flash')
     await page.reload({ waitUntil: 'load' })
     const input = page.locator('[data-composer-input]').first()
-    const trigger = page.getByRole('button', { name: '请选择模型', exact: true })
-    await trigger.waitFor()
+    const trigger = await waitForEmptyModelSeat(page)
     expect(scaffold.ctx.agentDefaultModel.currentSelection()).toEqual({
       provider: 'deepseek-official', model: 'deepseek-v4-flash',
     })
