@@ -15,7 +15,7 @@ import type {
   ChatNode, ChatNodeHookContext, ChatNodeOwnerProps, ChatSnapshot, UserBeforeOwnerProps,
   ChatViewSlotProps, CommandNode, CompactionSummaryNode, ContextMessageNode, ConversationNode,
   LegacyConversationSlice, ModelRetryNode, StartedToolCall, SteeringMessageNode,
-  ToolCallBlock, ToolResultNode, TurnErrorNode, TurnMaxTokensNode,
+  ToolCallBlock, ToolResultNode, TurnErrorNode, TurnMaxTokensNode, TurnReasoningLimitNode,
   TranscriptViewMode, UserContentInput, UserMessageNode,
 } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {
@@ -47,7 +47,7 @@ import { AssistantNodeView } from '../src/client/chat/AssistantNodeView.tsx'
 import { CommandNodeView, ManualCompactionNodeView } from '../src/client/chat/CommandNodeView.tsx'
 import {
   CompactionNodeView, ContextMessageNodeView, RetryNodeView, TurnErrorNodeView,
-  SteeringMessageNodeView, TurnMaxTokensNodeView, UnknownNodeView, UserMessageNodeView,
+  SteeringMessageNodeView, TurnMaxTokensNodeView, TurnReasoningLimitNodeView, UnknownNodeView, UserMessageNodeView,
 } from '../src/client/chat/MessageItem.tsx'
 import { TurnTailNodeView } from '../src/client/chat/TurnTailNodeView.tsx'
 import { TurnProcessNodeView } from '../src/client/chat/TurnProcessNodeView.tsx'
@@ -211,6 +211,9 @@ const turnError = (seq: number, code?: string): TurnErrorNode => ({
 const turnMaxTokens = (seq: number): TurnMaxTokensNode => ({
   kind: 'turn-max-tokens', seq, time: seq * 1_000, turn: 1, step: 0,
 })
+const turnReasoningLimit = (seq: number, limit: 'seconds' | 'tokens', value: number): TurnReasoningLimitNode => ({
+  kind: 'turn-reasoning-limit', seq, time: seq * 1_000, turn: 1, step: 0, limit, value,
+})
 const toolResult = (seq: number, callId: string, name = 'bash'): ToolResultNode => ({
   kind: 'tool-result', seq, time: seq * 1_000, callId,
   name, args: PartialArguments.fromText(`{"command":"cmd-${callId}","description":"run ${callId}"}`),
@@ -354,6 +357,8 @@ function HarnessChatNode({
       return <TurnErrorNodeView {...nodeProps} node={owner.node} />
     case 'turn-max-tokens':
       return <TurnMaxTokensNodeView {...nodeProps} node={owner.node} />
+    case 'turn-reasoning-limit':
+      return <TurnReasoningLimitNodeView {...nodeProps} node={owner.node} />
     case 'turn-process':
       return <TurnProcessNodeView {...nodeProps} node={owner.node} />
     case 'system-prompt':
@@ -2699,6 +2704,22 @@ describe('ChatView', () => {
       '已达到输出 token 上限回答被截断，已有输出保留在对话中。发送“继续”可让模型接着输出。',
     ])
     expect(view.queryByText('本轮运行失败')).toBeNull()
+  })
+
+  it('renders the reasoning-limit notice with the fired ceiling, distinct from turn errors', () => {
+    const seconds = makeHarness({ nodes: [user(1, 'try'), assistant(2, 'partial'), turnReasoningLimit(3, 'seconds', 30)] })
+    const secondsView = render(<seconds.ChatView {...seconds.props} />)
+    expect(secondsView.getAllByRole('status').map(status => status.textContent)).toEqual([
+      '推理已因上限停止模型推理时间超过 30 秒。请降低推理等级，或在「智能体循环」设置中提高上限。',
+    ])
+    cleanup()
+
+    const tokens = makeHarness({ nodes: [user(1, 'try'), assistant(2, 'partial'), turnReasoningLimit(3, 'tokens', 900)] })
+    const tokensView = render(<tokens.ChatView {...tokens.props} />)
+    expect(tokensView.getAllByRole('status').map(status => status.textContent)).toEqual([
+      '推理已因上限停止推理内容超过约 900 个 token。请降低推理等级，或在「智能体循环」设置中提高上限。',
+    ])
+    expect(tokensView.queryByText('本轮运行失败')).toBeNull()
   })
 
   it('removes Inspect when trajectory is unavailable and restores it with the view', () => {

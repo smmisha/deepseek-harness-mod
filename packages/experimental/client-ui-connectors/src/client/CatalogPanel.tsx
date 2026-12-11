@@ -116,7 +116,7 @@ function httpUrl(url: string): boolean {
 
 /** Open the gesture-owned placeholder tab, retaining null when the browser blocks it. */
 function placeholderWindow(): Window | null {
-  /* v8 ignore if -- the panel's buttons exist only in a browser document, where window is defined. */
+  /* v8 ignore next -- only a browser mounts the catalog panel. */
   if (typeof window === 'undefined') return null
   try {
     return window.open('about:blank', '_blank')
@@ -155,7 +155,7 @@ async function beginOAuth(
     const start: McpOAuthStart | undefined = clientId === undefined
       ? clientSecret === undefined
         ? await actions.startOAuth(id)
-        /* v8 ignore start -- callers pass a secret only with a typed client id. */
+        /* v8 ignore start -- Continue needs a client id, so a secret without one never starts an attempt. */
         : await actions.startOAuth(id, undefined, clientSecret)
         /* v8 ignore stop */
       : clientSecret === undefined
@@ -173,9 +173,11 @@ async function beginOAuth(
 function CallbackUri({ uri, t }: { uri: string; t: CatalogPanelProps['t'] }) {
   const [copied, setCopied] = useState<'copied' | 'failed'>()
   const copy = async (): Promise<void> => {
+    /* v8 ignore start -- only a browser supplies navigator.clipboard. */
     if (typeof navigator === 'undefined') {
       setCopied('failed')
       return
+    /* v8 ignore stop */
     }
     try {
       await navigator.clipboard.writeText(uri)

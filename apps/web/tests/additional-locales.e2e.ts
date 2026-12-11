@@ -9,7 +9,7 @@ import { saveFailureShot } from './support.ts'
 
 const languages = [
   ['es', 'es-MX', 'Más opciones de cuenta', 'Configuración', 'Complementos', 'Idioma', 'Español', 'General'],
-  ['fr', 'fr-CA', "Plus d'options de compte", 'Paramètres', 'Plugins', 'Langue', 'Français', 'Général'],
+  ['fr', 'fr-CA', 'Plus d\'options de compte', 'Paramètres', 'Plugins', 'Langue', 'Français', 'Général'],
   ['de', 'de-DE', 'Mehr Kontooptionen', 'Einstellungen', 'Plugins', 'Sprache', 'Deutsch', 'Allgemein'],
   ['ru', 'ru-RU', 'Ещё параметры аккаунта', 'Настройки', 'Плагины', 'Язык', 'Русский', 'Общие'],
   ['uk', 'uk-UA', 'Більше параметрів облікового запису', 'Налаштування', 'Плагіни', 'Мова', 'Українська', 'Загальні'],
@@ -40,8 +40,7 @@ it.each(languages)('selects %s from the browser, localizes metadata and persists
   await page.getByRole('button', { name: accountMenu, exact: true }).click()
   await page.getByRole('menuitem', { name: settings, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: settings, exact: true })
-  // The signed-out Account page leads the dialog; the language row lives in General.
-  await dialog.getByRole('navigation').getByRole('button', { name: general, exact: true }).click()
+  await dialog.getByRole('button', { name: general, exact: true }).click()
   await dialog.getByText(language, { exact: true }).waitFor()
   await dialog.getByRole('button', { name: label, exact: true }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })

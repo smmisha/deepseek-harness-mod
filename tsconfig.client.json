@@ -64,6 +64,8 @@
     { "path": "./packages/session/message-quotes" },
     { "path": "./packages/experimental/client-ui-cot-translation/tsconfig.client.json" },
     { "path": "./packages/experimental/client-ui-connectors" },
+    { "path": "./packages/experimental/client-ui-im" },
+    { "path": "./packages/experimental/client-ui-browser-use" },
     { "path": "./packages/client/product-analytics/tsconfig.client.json" },
     { "path": "./apps/desktop/tsconfig.client.json" },
     { "path": "./packages/util/atomic-write" },

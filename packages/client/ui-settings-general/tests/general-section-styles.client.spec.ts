@@ -29,6 +29,15 @@ function sectionProperty(name: string): string {
   return match[1]!
 }
 
+/** The declarations of the rule with this selector inside `source`, with all whitespace collapsed to single spaces. */
+function flatRuleBody(source: string, selector: string): string {
+  const flat = source.replace(/\s+/g, ' ')
+  const start = flat.indexOf(`${selector.replace(/\s+/g, ' ')} {`)
+  if (start === -1) throw new Error(`GeneralSection.module.css has no \`${selector}\` rule`)
+  const open = flat.indexOf('{', start)
+  return flat.slice(open + 1, flat.indexOf('}', open))
+}
+
 /** A row root: the item's own root, or a row inside an item-declared container. */
 const ROOT = `:is(
   .group > [data-slot='settings.general.item'] > *:not([data-settings-item]):not([data-settings-rows]),
@@ -37,6 +46,11 @@ const ROOT = `:is(
 const LABEL = `${ROOT} > :first-child > :first-child`
 const DESCRIPTION = `${ROOT} > :first-child > :nth-child(2)`
 const CONTROL = `${ROOT} > :last-child:not(:first-child)`
+/** The same control, in a row root that declares `data-settings-field`. */
+const FIELD_CONTROL = `:is(
+  .group > [data-slot='settings.general.item'] > *[data-settings-field]:not([data-settings-item]):not([data-settings-rows]),
+  .group > [data-slot='settings.general.item'] > [data-settings-rows] > *[data-settings-field]:not([data-settings-item])
+) > :last-child:not(:first-child)`
 
 describe('General section design rules', () => {
   it('gives every field row one control line and one right-hand column', () => {
@@ -120,5 +134,22 @@ describe('General section design rules', () => {
     // The narrow override re-declares the gutter on the section, so every row
     // inherits it without a per-row media query.
     expect(rules).toContain('--dsh-settings-control-gap: 16px')
+  })
+
+  it('drops the field of a `data-settings-field` row under its description in the narrow panel only', () => {
+    const narrowStart = rules.indexOf('@media (max-width: 767px)')
+    expect(narrowStart).toBeGreaterThan(-1)
+    const narrow = rules.slice(narrowStart)
+    const field = flatRuleBody(narrow, FIELD_CONTROL)
+    // A third grid row under the label and the description, across both columns, so the
+    // field spans the row and starts on the text's own left edge.
+    expect(field).toContain('grid-row: 3')
+    expect(field).toContain('grid-column: 1 / -1')
+    expect(field).toContain('justify-self: stretch')
+    // The wide panel's control rule is untouched: a field keeps the line and the edge there.
+    const control = ruleBody(CONTROL)
+    expect(control).toContain('grid-row: 1')
+    expect(control).toContain('grid-column: 2')
+    expect(rules.slice(0, narrowStart)).not.toContain('data-settings-field')
   })
 })

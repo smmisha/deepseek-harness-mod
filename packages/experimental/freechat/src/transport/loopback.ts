@@ -20,9 +20,9 @@ export type LoopbackScript = (prompt: string, sessionIndex: number) => LoopbackA
 /** One scripted conversation, keeping its prompts for assertions. */
 export class LoopbackSession implements WebChatSession {
   readonly id: string
-  /** Every prompt this conversation received, in order. */
+  /** Prompts this conversation received, in delivery order. */
   readonly prompts: string[] = []
-  /** Whether the conversation was closed. */
+  /** Whether the conversation was closed; a closed session refuses further prompts. */
   closed = false
 
   /**
@@ -58,7 +58,7 @@ export class LoopbackSession implements WebChatSession {
 
 /** Scripted transport that records every conversation it opened. */
 export class LoopbackTransport implements WebChatTransport {
-  /** Every conversation this transport opened, in order. */
+  /** Conversations this transport opened, in opening order. */
   readonly sessions: LoopbackSession[] = []
 
   /**

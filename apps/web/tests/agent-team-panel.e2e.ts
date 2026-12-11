@@ -13,7 +13,7 @@ import {
   acknowledgeReloadConnectionLoss, assertFixtureInventory, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { assertWarningDialogLayout, connectFreshWorkspace, connectFreshWorkspaceZh, newEnglishPage, saveFailureShot, writeComposerDraft, ACCOUNT_MENU } from './support.ts'
+import { assertWarningDialogLayout, connectFreshWorkspace, connectFreshWorkspaceZh, newEnglishPage, saveFailureShot, writeComposerDraft } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./snapshots/agent-team-panel', import.meta.url))
 const PANEL_EXPECTED = join(SNAPSHOT_DIR, 'task.expected.md')
@@ -217,7 +217,7 @@ describe('web e2e: agent teamwork panel', () => {
       await page.keyboard.press('Escape')
       await expect.poll(() => scaffold.ctx.agentTeams.isEnabled(agent)).toBe(enabled)
       await expect.poll(() => input.textContent()).toBe('')
-      await page.getByRole('button', { name: ACCOUNT_MENU.en }).focus()
+      await page.getByRole('button', { name: /account menu|more account options/iu }).focus()
       await input.click()
       await page.keyboard.insertText('asdas')
       await expect.poll(() => input.textContent()).toBe('asdas')
@@ -588,7 +588,7 @@ describe('web e2e: agent teamwork panel', () => {
       expect(await trigger.evaluate(element => element === document.activeElement)).toBe(true)
       await page.keyboard.press('Enter')
       await panel.waitFor()
-      const outside = page.getByRole('button', { name: ACCOUNT_MENU.en })
+      const outside = page.getByRole('button', { name: /account menu|more account options/iu })
       await outside.focus()
       expect(await panel.count()).toBe(1)
       await page.keyboard.press('Escape')

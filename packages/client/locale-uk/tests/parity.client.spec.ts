@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { UK_DICTIONARIES } from '../src/client/dictionaries.ts'
+import { UK_DICTIONARIES } from '../src/client/locales/dictionaries.ts'
 
 /** English dictionaries extracted from the package sources. */
 interface EnglishSource {

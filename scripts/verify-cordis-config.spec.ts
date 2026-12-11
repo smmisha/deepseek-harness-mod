@@ -12,6 +12,7 @@ import {
   bundleManifestPaths,
   bundlePluginDependencyErrors,
   exclusivePlaneRowIds,
+  jsExpressionKeyErrors,
   metadataExpressionErrors,
   packageTestFixtureDependencyErrors,
   packageTestPluginDependencyErrors,
@@ -45,6 +46,30 @@ describe('verify-cordis-config metadata expressions', () => {
       '[0]',
     )
     expect(problems.some(problem => problem.includes('[0].disabled: disabled expression does not parse'))).toBe(true)
+  })
+})
+
+describe('verify-cordis-config expression keys', () => {
+  const unquoted = [
+    '- insert:',
+    '    - id: freechat',
+    '      config:',
+    '        transport:',
+    "          kind: !!js ctx.get('profileContext')?.name === 'desktop' ? 'electron-guest' : 'cdp'",
+    '          pollMs: 300',
+    '',
+  ].join('\n')
+
+  it('rejects an unquoted expression that YAML splits at ": "', () => {
+    expect(jsExpressionKeyErrors(unquoted, 'bundle/cordis.patch.yml')).toEqual([
+      'bundle/cordis.patch.yml[0].insert[0].config.transport.kind: !!js expression was read as a mapping key; quote an expression that contains ": "',
+    ])
+  })
+
+  it('accepts the quoted expression and flow placeholders that are not expressions', () => {
+    const quoted = unquoted.replace(/!!js (.*)$/m, (_, expression: string) => `!!js "${expression}"`)
+    expect(jsExpressionKeyErrors(quoted, 'bundle/cordis.patch.yml')).toEqual([])
+    expect(jsExpressionKeyErrors('- config:\n    path: {{credentials}}\n', 'fixture.yml')).toEqual([])
   })
 })
 

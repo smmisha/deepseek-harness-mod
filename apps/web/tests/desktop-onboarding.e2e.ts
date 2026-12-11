@@ -197,6 +197,8 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
         expect(action).not.toBeNull()
         expect(action!.y - (card!.y + card!.height)).toBeCloseTo(name === 'process' ? 101.5 : 100, 0)
         if (viewport.width === 1440 && viewport.height === 920) {
+          // Copy, cards and the primary action are one block in normal flow, centred above the navigation
+          // band (32px buttons under a 70px bottom inset), so both steps put their cards at the same top.
           expect(card!.y).toBeCloseTo(288.5, 0)
           expect(card!.height).toBeCloseTo(222, 0)
         }
@@ -204,11 +206,13 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
       if (name === 'process' && viewport.width === 960) {
         const card = await page.getByRole('radio').first().boundingBox()
         const action = await page.getByRole('button', { name: '进入应用', exact: true }).boundingBox()
-        // Measured on CI for the redesigned onboarding; compared together so a change reports every value at once.
-        expect({
-          cardX: Math.round(card!.x), cardY: Math.round(card!.y), cardHeight: Math.round(card!.height),
-          actionWidth: Math.round(action!.width), gap: Math.round(action!.y - (card!.y + card!.height)),
-        }).toEqual({ cardX: 451, cardY: 6, cardHeight: 28, actionWidth: 240, gap: 385 })
+        expect(card?.x).toBeCloseTo(40, 0)
+        // 600px high: the 403px block (copy, cards, action) is centred in the 522px above the navigation band.
+        expect(card?.y).toBeCloseTo(183.7, 0)
+        expect(card?.height).toBeCloseTo(187, 0)
+        expect(action?.width).toBeCloseTo(240, 0)
+        // In a short page the action keeps only the block's 48px step below the cards.
+        expect(action!.y - (card!.y + card!.height)).toBeCloseTo(48, 0)
       }
       if (hasIllustration) {
         const illustrations = await page.locator('[class*="illustration"] > img:visible').evaluateAll(elements => elements.map((element) => {

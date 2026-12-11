@@ -76,4 +76,6 @@
     - button "详细"
     - text: 在使用官方模型 API 时上传 Session Log 帮助改进 DeepSeek 模型与产品
     - switch "在使用官方模型 API 时上传 Session Log"
-    - text: 当前版本：{{version}}
+    - text: 当前版本：{{version}} 支持这个项目 应用是免费的。如果它帮到了你，可以自愿支持开发。
+    - link "支持":
+      - /url: https://web.tribute.tg/d/NQl

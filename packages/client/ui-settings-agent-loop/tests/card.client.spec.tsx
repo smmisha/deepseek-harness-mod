@@ -21,7 +21,9 @@ function field(text: string, rest: Partial<SettingsFieldState> = {}): SettingsFi
 }
 
 function renderCard(state: Partial<AgentLoopCardState> = {}, view: 'summary' | 'page' = 'page') {
-  const store = createSnapshotStore<AgentLoopCardState>({ ...settled, maxParallelToolCalls: field('10'), ...state })
+  const store = createSnapshotStore<AgentLoopCardState>({
+    ...settled, maxParallelToolCalls: field('10'), maxReasoningSeconds: field('0'), maxReasoningTokens: field('0'), ...state,
+  })
   const actions = { edit: vi.fn(), resetField: vi.fn(), save: vi.fn(), discard: vi.fn() }
   const props = { ...actions, view, t, useAgentLoopCard: bindSnapshotSelector(store) } as AgentLoopCardProps
   render(<AgentLoopCard {...props} />)
@@ -29,32 +31,52 @@ function renderCard(state: Partial<AgentLoopCardState> = {}, view: 'summary' | '
 }
 
 describe('AgentLoopCard', () => {
-  it('renders its one-liner alone in the summary view', () => {
+  it('renders its fields only in the page view', () => {
     renderCard({}, 'summary')
 
     expect(document.body.textContent).toBe(en.description)
     expect(screen.queryByLabelText(en.maxParallel)).toBeNull()
+    expect(screen.queryByLabelText(en.maxReasoningSeconds)).toBeNull()
+    expect(screen.queryByLabelText(en.maxReasoningTokens)).toBeNull()
   })
 
-  it('stages and saves the only field it owns', () => {
+  it('stages and saves every field it owns', () => {
     const actions = renderCard({ dirty: true })
 
     fireEvent.change(screen.getByLabelText(en.maxParallel), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText(en.maxReasoningSeconds), { target: { value: '30' } })
+    fireEvent.change(screen.getByLabelText(en.maxReasoningTokens), { target: { value: '900' } })
     fireEvent.click(screen.getByRole('button', { name: en.save }))
 
     expect(actions.edit).toHaveBeenCalledWith('maxParallelToolCalls', '2')
+    expect(actions.edit).toHaveBeenCalledWith('maxReasoningSeconds', '30')
+    expect(actions.edit).toHaveBeenCalledWith('maxReasoningTokens', '900')
     expect(actions.save).toHaveBeenCalledOnce()
   })
 
-  it('stages a reset for the field it owns', () => {
-    const actions = renderCard({ maxParallelToolCalls: field('2', { overridden: true }) })
+  it('stages a reset for each field it owns', () => {
+    const actions = renderCard({
+      maxParallelToolCalls: field('2', { overridden: true }),
+      maxReasoningSeconds: field('30', { overridden: true }),
+      maxReasoningTokens: field('900', { overridden: true }),
+    })
 
-    fireEvent.click(screen.getByRole('button', { name: en.reset }))
+    const resets = screen.getAllByRole('button', { name: en.reset })
+    for (const reset of resets) fireEvent.click(reset)
 
     expect(actions.resetField).toHaveBeenCalledWith('maxParallelToolCalls')
+    expect(actions.resetField).toHaveBeenCalledWith('maxReasoningSeconds')
+    expect(actions.resetField).toHaveBeenCalledWith('maxReasoningTokens')
   })
 
-  it('says the plugin is not loaded while its namespace is unavailable, and disables the field while the document is read-only', () => {
+  it('shows the invalid hint under a ceiling and keeps the save unavailable', () => {
+    renderCard({ maxReasoningTokens: field('ten thousand', { invalid: true }) })
+
+    expect(screen.getByLabelText(en.maxReasoningTokens).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(en.invalidNumber)).toBeDefined()
+  })
+
+  it('says the plugin is not loaded while its namespace is unavailable, and disables the fields while the document is read-only', () => {
     renderCard({ available: false })
     expect(screen.getByRole('status').textContent).toBe(en.unavailable)
     cleanup()
@@ -62,5 +84,7 @@ describe('AgentLoopCard', () => {
     renderCard({ writable: false })
     expect(screen.getByRole('status').textContent).toBe(en.readOnly)
     expect(screen.getByLabelText(en.maxParallel)).toHaveProperty('disabled', true)
+    expect(screen.getByLabelText(en.maxReasoningSeconds)).toHaveProperty('disabled', true)
+    expect(screen.getByLabelText(en.maxReasoningTokens)).toHaveProperty('disabled', true)
   })
 })

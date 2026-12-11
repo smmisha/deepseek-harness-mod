@@ -172,4 +172,18 @@
   .section {
     --dsh-settings-control-gap: 16px;
   }
+
+  /* A row that declares `data-settings-field` carries a text field (the font
+     families) rather than a switch, selector or stepper. Beside its label a
+     field would leave the label a few characters wide, so in the narrow panel
+     it drops under the description and spans the row's full width, left-aligned
+     with the text. The extra attribute outranks the control rule above. */
+  :is(
+    .group > [data-slot='settings.general.item'] > *[data-settings-field]:not([data-settings-item]):not([data-settings-rows]),
+    .group > [data-slot='settings.general.item'] > [data-settings-rows] > *[data-settings-field]:not([data-settings-item])
+  ) > :last-child:not(:first-child) {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
 }

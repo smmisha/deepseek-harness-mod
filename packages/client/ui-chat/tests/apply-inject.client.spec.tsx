@@ -52,6 +52,7 @@ function sessionFakeFor() {
     })),
     prompt: vi.fn<ISession['prompt']>(() => Promise.resolve({ ok: true, value: { accepted: true } })),
     cancel: vi.fn<ISession['cancel']>(() => Promise.resolve({ ok: true, value: { accepted: true } })),
+    consumeOlder: vi.fn<ISession['consumeOlder']>(() => true),
   } satisfies SessionBehaviorOverrides
 }
 
@@ -594,3 +595,38 @@ describe('Chat inject API', () => {
 })
 
 const fileDrag = { prepare: vi.fn(async () => ({ start: () => true, release: () => {} })), reportFailure: vi.fn() }
+
+it('drives the message-layout, steer, history, and edit inject faces', async () => {
+  const b = await bench()
+  try {
+    const rows = b.runtime.slots.entries('settings.general.item')
+    const layoutRow = rows.find(entry => entry.options.id === 'message-layout')!
+    const widthRow = rows.find(entry => entry.options.id === 'bubble-width')!
+    const layout = layoutRow.inject!() as { layout: { getSnapshot(): string }; setLayout(value: string): void }
+    const width = widthRow.inject!() as { width: { getSnapshot(): string }; setWidth(value: string): void }
+    expect(layout.layout.getSnapshot()).toBe('bubble')
+    expect(width.width.getSnapshot()).toBe('standard')
+    layout.setLayout('flat')
+    width.setWidth('full')
+    expect(layout.layout.getSnapshot()).toBe('flat')
+    expect(width.width.getSnapshot()).toBe('full')
+    expect(b.chatSettings.set).toHaveBeenCalledWith('messageLayout', 'flat')
+    expect(b.chatSettings.set).toHaveBeenCalledWith('bubbleWidth', 'full')
+
+    const { injected } = b.chatViewApi(b.rootReference)
+    const updatePendingSteer = vi.spyOn(b.runtime.ctx.uiConversation, 'updatePendingSteer').mockResolvedValue(undefined)
+    const notifyPendingSteer = vi.spyOn(b.runtime.ctx.uiConversation, 'notifyPendingSteer').mockImplementation(() => {})
+    await injected.pendingSteer.update('item-1' as never, { kind: 'remove' })
+    expect(updatePendingSteer).toHaveBeenCalledWith(ROOT, 'item-1', { kind: 'remove' })
+    injected.pendingSteer.notify('queued')
+    expect(notifyPendingSteer).toHaveBeenCalledWith(ROOT, 'queued')
+
+    injected.consumeOlder()
+    expect(b.session.consumeOlder).toHaveBeenCalledOnce()
+    const editMessage = vi.spyOn(b.runtime.ctx.uiConversation, 'editMessage').mockResolvedValue(undefined)
+    await injected.editMessage(42, 'replacement')
+    expect(editMessage).toHaveBeenCalledWith(ROOT, 42, 'replacement')
+  } finally {
+    await b.runtime.dispose()
+  }
+})

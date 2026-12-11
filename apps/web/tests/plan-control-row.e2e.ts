@@ -226,8 +226,7 @@ describe('web e2e: plan chip click area at the narrow viewport', () => {
     const narrowRowWidth = collapsed.width
     expect(await trigger.getAttribute('aria-label')).toContain(LONG_MODEL)
     expect(await trigger.getAttribute('title')).toContain(LONG_MODEL)
-    // Reasoning effort is its own chip beside the model trigger; collapsing the model text keeps it named.
-    expect(await page.getByRole('button', { name: /^Choose reasoning effort, currently high$/i }).count()).toBe(1)
+    expect(await trigger.getAttribute('aria-label')).toMatch(/high/i)
 
     await selectModel(page, SHORT_MODEL)
     await expectControlLayout(page, false)

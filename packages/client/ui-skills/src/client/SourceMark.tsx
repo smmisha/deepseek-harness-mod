@@ -8,9 +8,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { IconFolderOpenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { LocalSourceView } from '@deepseek-ai/dsh-skill-filesystem/types'
-import codexMark from './assets/openai-codex.svg'
-import githubMark from './assets/github.svg'
-import opencodeMark from './assets/opencode.svg'
+import codexMark from './contract/assets/openai-codex.svg'
+import githubMark from './contract/assets/github.svg'
+import opencodeMark from './contract/assets/opencode.svg'
 import css from './SourceMark.module.css'
 
 /**

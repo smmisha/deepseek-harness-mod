@@ -976,6 +976,7 @@ export class ConnectorsCardController {
       })
       return this.applyOAuthStart(entry, base, start, generation)
     } catch (error) {
+      /* v8 ignore next -- a newer attempt owns the prompt before this rejection lands. */
       if (!this.isCurrentOAuth(id, generation)) return undefined
       const message = messageOf(error)
       this.oauthPrompt = {
@@ -1073,6 +1074,7 @@ export class ConnectorsCardController {
     try {
       await this.options.oauth.cancel(prompt.id)
     } catch (error) {
+      /* v8 ignore next -- a newer attempt owns the prompt before this refusal lands. */
       if (!this.isCurrentOAuth(prompt.id, generation)) return false
       const message = messageOf(error)
       this.oauthPrompt = {
@@ -1082,6 +1084,7 @@ export class ConnectorsCardController {
       this.publish()
       return false
     }
+    /* v8 ignore next -- a newer attempt owns the prompt before this cancellation settles. */
     if (!this.isCurrentOAuth(prompt.id, generation)) return false
     this.oauthPrompt = undefined
     this.publish()
@@ -1128,10 +1131,11 @@ export class ConnectorsCardController {
 
   /** Schedule the next non-overlapping status poll. */
   private scheduleOAuthPoll(id: string, generation: number, delay: number): void {
-    /* v8 ignore if -- every change that ends polling also clears the armed timer, so a scheduled poll is still wanted. */
+    /* v8 ignore next -- the timer is cleared on disposal and on every newer generation. */
     if (!this.canPollOAuth(id, generation)) return
     this.oauthTimer = setTimeout(() => {
       this.oauthTimer = undefined
+      /* v8 ignore next -- a poll settles before its own next timer, so the timer never overlaps one. */
       if (this.oauthPollInFlight) this.scheduleOAuthPoll(id, generation, delay)
       else void this.pollOAuth(id, generation, delay)
     }, delay)

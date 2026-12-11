@@ -178,7 +178,7 @@ export function apply(ctx: Context): void {
   const messageLayout = new MessageLayoutPolicy(chatSettings)
   ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose(); messageLayout.dispose() })
   // The layout reaches every user-style surface through one body attribute and two variables.
-  /* v8 ignore else -- needs a documentless run (node e2e booting the client tree), not constructible under jsdom */
+  /* v8 ignore next -- only a non-DOM host skips the layout attribute; a browser always has a document. */
   if (typeof document !== 'undefined') ctx.effect(() => messageLayout.present(document.body), 'ui-chat: message layout')
   const performanceUsage = performancePolicy.mode
   registerChatNodeRenderers(ctx, performanceUsage, presentation)

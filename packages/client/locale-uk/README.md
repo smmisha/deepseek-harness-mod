@@ -38,11 +38,11 @@ A key with no Ukrainian value resolves through the active language's fallback ch
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 
-`src/client/index.ts` calls `ctx.locale.addLanguage({ id: 'uk', label: 'Українська', fallback: 'en' })` and then, for every namespace in `src/client/dictionaries.ts`, `ctx.locale.register(namespace, 'uk', dictionary)`. The single-locale registration form exists for language packs and does not conflict with the built-in plugins that own the same namespaces: a namespace may hold one dictionary per locale. Every registration is an effect, so unmounting the pack removes exactly the language and dictionaries it added.
+`src/client/index.ts` calls `ctx.locale.addLanguage({ id: 'uk', label: 'Українська', fallback: 'en' })` and then, for every namespace in `src/client/locales/dictionaries.ts`, `ctx.locale.register(namespace, 'uk', dictionary)`. The single-locale registration form exists for language packs and does not conflict with the built-in plugins that own the same namespaces: a namespace may hold one dictionary per locale. Every registration is an effect, so unmounting the pack removes exactly the language and dictionaries it added.
 
 `scripts/extract-english.cjs` reads the package sources with the TypeScript parser and returns the English dictionary behind every `ctx.locale.register` call, including dictionaries built from spreads, imported constants and `Array.join()` text. The parity test compares that source with the tracked Ukrainian files: same namespaces, same keys in the same order, same placeholders and literal tokens.
 
-The dictionaries live in `src/client/locales/` as one generated-style module per namespace; `src/client/dictionaries.ts` is the map the plugin registers. The package carries its own `locale/*.json` display metadata so its plugin row has a local title and description in every shipped language including Ukrainian.
+The dictionaries live in `src/client/locales/` as one generated-style module per namespace; `src/client/locales/dictionaries.ts` is the map the plugin registers. The package carries its own `locale/*.json` display metadata so its plugin row has a local title and description in every shipped language including Ukrainian.
 
 <a id="further-exploration"></a>
 ## Further Exploration

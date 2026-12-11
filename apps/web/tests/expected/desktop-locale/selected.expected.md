@@ -76,4 +76,6 @@
     - button "Detailed"
     - text: Upload Session Log when using the official model API Help improve DeepSeek models and products.
     - switch "Upload Session Log when using the official model API"
-    - text: "Current version: {{version}}"
+    - text: "Current version: {{version}} Support the project The app is free. If it helps you, you can support development with an optional donation."
+    - link "Donate":
+      - /url: https://web.tribute.tg/d/NQl

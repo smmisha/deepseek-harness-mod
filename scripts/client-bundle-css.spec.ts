@@ -228,6 +228,28 @@ describe('client bundle package asset imports', () => {
     expect(context.emitted).toHaveLength(2)
   })
 
+  it('emits an asset imported from the contract root at the same publishable path', async () => {
+    const root = await assetPackage({ 'src/client/contract/assets/whale.png': WHALE })
+    const plugin = browserPlugins(root)('dsh-package-asset')
+    const { resolveId, load } = hooks(plugin)
+    const asset = join(root, 'src/client/contract/assets/whale.png')
+    const context = recordingContext()
+
+    const id = resolveId('./contract/assets/whale.png', join(root, 'src/client/OnboardingStep.tsx'))
+    if (id === null) throw new Error('contract asset import did not resolve')
+    const output = await load.call(context, id)
+
+    expect(id).toBe(asset)
+    expect(output).toBe(`export default ${resolverCall(output)}("${WHALE_URL}");`)
+    expect(emittedFiles(context)).toEqual([{
+      type: 'asset',
+      fileName: `assets/whale-${WHALE_REV}.png`,
+      source: Buffer.from(WHALE).toString('hex'),
+      originalFileName: asset,
+    }])
+    expect(context.watched).toEqual([asset])
+  })
+
   it('renders each resolver call as the module loader require.asset in the CommonJS bundle only', async () => {
     const root = await assetPackage({ 'src/client/assets/whale.png': WHALE })
     const plugin = browserPlugins(root)('dsh-package-asset')
@@ -296,7 +318,7 @@ describe('client bundle package asset imports', () => {
     const context = recordingContext()
 
     await expect(loadImport(plugin, context, './whale.png', importer))
-      .rejects.toThrow(`${join(root, 'src/client/whale.png')} is outside src/client/assets; move the asset there`)
+      .rejects.toThrow(`${join(root, 'src/client/whale.png')} is outside src/client/assets or src/client/contract/assets; move the asset there`)
     expect(() => load.call(context, join(other, 'src/client/assets/whale.png'))).toThrow('is outside src/client/assets')
     await expect(loadImport(plugin, context, 'dependency/whale.png', importer)).rejects.toThrow('is outside src/client/assets')
     expect(context.emitted).toEqual([])
@@ -486,7 +508,7 @@ describe('client bundle stylesheet url()', () => {
 
   it.each([
     ['./assets/font.woff2', 'is not a supported asset; supported extensions: .svg, .png, .webp, .jpg, .jpeg'],
-    ['./whale.png', 'is outside src/client/assets; move the asset there'],
+    ['./whale.png', 'is outside src/client/assets or src/client/contract/assets; move the asset there'],
     ['./assets/missing.png', 'cannot resolve asset'],
   ])('rejects url(%s)', async (url, message) => {
     const root = await assetPackage({

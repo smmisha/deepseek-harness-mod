@@ -11,7 +11,7 @@ import type {
   ChatNodeOwnerProps, ChatNodeViewProps, ChatViewSlotProps, PendingSteerActions, UserContentAttachment, UserContentData,
   UserContentInput,
 } from '../contract/slots.ts'
-import type { ModelRetryNode, TurnErrorNode, UserMessageNode } from '../contract/snapshot.ts'
+import type { ModelRetryNode, TurnErrorNode, TurnReasoningLimitNode, UserMessageNode } from '../contract/snapshot.ts'
 import { CompactionItem } from './CompactionItem.tsx'
 import { ContextInjectionRow } from './ContextInjectionRow.tsx'
 import { EditMessageEditor } from './EditMessageEditor.tsx'
@@ -158,18 +158,47 @@ function TurnErrorItem({ node, t }: {
   )
 }
 
-/** Persistent, turn-positioned notice for a turn ended at the output-token cap. */
-function TurnMaxTokensItem({ t }: {
-  t: ChatViewSlotProps['t']
+/** Persistent, turn-positioned notice shell shared by the cap and ceiling notices. */
+function TurnNoticeItem({ title, children }: {
+  title: string
+  children: ReactNode
 }) {
   return (
     <div className={css.turnErrorRow} role="status">
       <StateDot state="warning" className={css.turnErrorDot} />
       <div className={css.turnErrorCopy}>
-        <span className={css.maxTokensTitle}>{t('message.maxTokens')}</span>
-        <span className={css.turnErrorMessage}>{t('message.maxTokens.hint')}</span>
+        <span className={css.turnNoticeTitle}>{title}</span>
+        {children}
       </div>
     </div>
+  )
+}
+
+/** Persistent, turn-positioned notice for a turn ended at the output-token cap. */
+function TurnMaxTokensItem({ t }: {
+  t: ChatViewSlotProps['t']
+}) {
+  return (
+    <TurnNoticeItem title={t('message.maxTokens')}>
+      <span className={css.turnErrorMessage}>{t('message.maxTokens.hint')}</span>
+    </TurnNoticeItem>
+  )
+}
+
+/** Persistent, turn-positioned notice for a turn stopped by a reasoning ceiling. */
+function TurnReasoningLimitItem({ node, t }: {
+  node: TurnReasoningLimitNode
+  t: ChatViewSlotProps['t']
+}) {
+  return (
+    <TurnNoticeItem title={t('message.reasoningLimit')}>
+      <span className={css.turnErrorMessage}>
+        {node.limit === 'seconds'
+          ? t('message.reasoningLimit.seconds', { value: node.value })
+          : t('message.reasoningLimit.tokens', { value: node.value })}
+      </span>
+      <span className={css.turnErrorMessage}>{t('message.reasoningLimit.advice')}</span>
+    </TurnNoticeItem>
   )
 }
 
@@ -623,6 +652,11 @@ export const TurnErrorNodeView = memo(function TurnErrorNodeView({ node, t }: Ch
 /** Max-tokens turn-end notice keyed Chat renderer. */
 export const TurnMaxTokensNodeView = memo(function TurnMaxTokensNodeView({ t }: ChatNodeViewProps<'turn-max-tokens'>) {
   return <TurnMaxTokensItem t={t} />
+})
+
+/** Reasoning-limit turn-end notice keyed Chat renderer. */
+export const TurnReasoningLimitNodeView = memo(function TurnReasoningLimitNodeView({ node, t }: ChatNodeViewProps<'turn-reasoning-limit'>) {
+  return <TurnReasoningLimitItem node={node.data} t={t} />
 })
 
 /** Explicit unknown-surface keyed Chat renderer. */

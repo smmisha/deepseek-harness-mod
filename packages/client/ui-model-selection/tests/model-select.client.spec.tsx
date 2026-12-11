@@ -222,25 +222,82 @@ describe('ModelSelect reasoning effort', () => {
       t={t}
     />)
 
-    // More than one level gives the effort its own chip; the model trigger names the model alone.
-    const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash' })
-    expect(screen.getByRole('button', { name: '选择推理等级，当前 High' }).textContent).toBe('High')
+    const trigger = screen.getByRole('button', {
+      name: '选择模型，当前 DeepSeek-V4-Flash，推理等级 高',
+    })
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
     expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
-      .toEqual(['Off', 'High', 'Max'])
+      .toEqual(['关闭', '高', '最高'])
     expect(screen.queryByText('Largest budget')).toBeNull()
 
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Max/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /最高/ }))
     await waitFor(() => {
       expect(select).toHaveBeenCalledWith({
         provider: 'deepseek-official',
         model: 'deepseek-v4-flash',
         reasoningEffort: 'max',
       })
-      expect(screen.getByRole('button', { name: '选择推理等级，当前 Max' })).toBeTruthy()
+      expect(trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek-V4-Flash，推理等级 最高')
       expect(document.activeElement).toBe(trigger)
     })
+  })
+
+  it('localizes well-known effort ids in the caption and the list, and keeps an unknown adapter name', () => {
+    const levels = [
+      { id: 'off', name: 'Off' },
+      { id: 'minimal', name: 'Minimal' },
+      { id: 'low', name: 'Low' },
+      { id: 'medium', name: 'Medium' },
+      { id: 'high', name: 'High' },
+      { id: 'xhigh', name: 'Xhigh' },
+      { id: 'max', name: 'Max' },
+      { id: 'standard', name: 'Standard' },
+    ]
+    const directory = createSnapshotStore(state({
+      groups: [{
+        id: 'provider',
+        name: 'Provider',
+        models: [{ id: 'model', name: 'Model', reasoning: { efforts: levels, defaultEffort: 'high' } }],
+      }],
+      current: { provider: 'provider', model: 'model' },
+    }))
+    render(<ModelSelect renderSlot={renderLabel}
+      locked={false}
+      available
+      directory={directory}
+      load={vi.fn()} resolveText={resolveText}
+      select={vi.fn()}
+      t={t}
+    />)
+
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 Model，推理等级 高' })
+    expect(trigger.getAttribute('title')).toBe('Model · 高')
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
+    expect(screen.getAllByRole('menuitemradio').map(row => row.textContent))
+      .toEqual(['关闭', '最低', '低', '中', '高', '极高', '最高', 'Standard'])
+  })
+
+  it.each([
+    ['minimal', '最低'],
+    ['ultra', 'ultra'],
+  ])('names a saved effort that the model no longer advertises (%s)', (effort, expected) => {
+    const directory = createSnapshotStore(state({
+      current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: effort },
+    }))
+    render(<ModelSelect renderSlot={renderLabel}
+      locked={false}
+      available
+      directory={directory}
+      load={vi.fn()} resolveText={resolveText}
+      select={vi.fn()}
+      t={t}
+    />)
+
+    expect(screen.getByRole('button', {
+      name: `选择模型，当前 DeepSeek-V4-Flash，推理等级 ${expected}`,
+    })).toBeTruthy()
   })
 
   it('offers provider default only when the adapter does not configure a model default', () => {
@@ -266,7 +323,7 @@ describe('ModelSelect reasoning effort', () => {
     />)
 
     fireEvent.click(screen.getByRole('button', {
-      name: '选择模型，当前 Model',
+      name: '选择模型，当前 Model，推理等级 Default',
     }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
     expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
@@ -340,7 +397,7 @@ describe('ModelSelect reasoning effort', () => {
     directory.set(state())
     await waitFor(() => {
       expect(screen.getByRole('button', {
-        name: '选择模型，当前 DeepSeek-V4-Flash',
+        name: '选择模型，当前 DeepSeek-V4-Flash，推理等级 高',
       })).toBeTruthy()
     })
   })
@@ -371,7 +428,7 @@ describe('ModelSelect reasoning effort', () => {
       t={t}
     />)
 
-    const trigger = screen.getByRole('button', { name: /^选择模型/ })
+    const trigger = screen.getByRole('button', { name: /选择模型|当前/ })
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /模型/ }))
     const rejected = screen.getByRole('menuitemradio', { name: /DeepSeek-V4-Pro/ })
@@ -413,7 +470,7 @@ describe('ModelSelect reasoning effort', () => {
       resolveText={resolveText} select={select} t={t} />)
     const spinners = () => document.querySelectorAll('[data-state="ongoing"]')
 
-    const trigger = screen.getByRole('button', { name: /^选择模型/ })
+    const trigger = screen.getByRole('button', { name: /选择模型|当前/ })
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /模型/ }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /DeepSeek-V4-Pro/ }))
@@ -442,12 +499,12 @@ describe('ModelSelect reasoning effort', () => {
     render(<ModelSelect renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
       resolveText={resolveText} select={select} t={t} />)
 
-    fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
+    fireEvent.click(screen.getByRole('button', { name: /选择模型|当前/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Max/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /最高/ }))
     expect(screen.getAllByRole('menuitemradio')
       .filter(row => row.querySelector('[data-state="ongoing"]') !== null)
-      .map(row => row.textContent)).toEqual(['Max'])
+      .map(row => row.textContent)).toEqual(['最高'])
   })
 
   it('anchors the body portal with CSS and closes only on truly-outside mousedown', () => {
@@ -467,8 +524,7 @@ describe('ModelSelect reasoning effort', () => {
     // Outside the composer subtree — column overflow clips cannot crop it.
     expect(container.contains(menu)).toBe(false)
     expect(menu.parentElement).toBe(document.body)
-    // The seat around the trigger and the effort chip carries the anchor both open from.
-    const anchor = trigger.parentElement!.style.getPropertyValue('--dsh-model-anchor')
+    const anchor = trigger.style.getPropertyValue('--dsh-model-anchor')
     expect(anchor).toMatch(/^--dsh-model-/)
     expect(menu.style.getPropertyValue('--dsh-model-anchor')).toBe(anchor)
     expect(menu.style.left).toBe('')
@@ -499,88 +555,44 @@ describe('ModelSelect reasoning effort', () => {
   })
 })
 
-describe('ModelSelect effort chip', () => {
-  function renderSeat(directory = createSnapshotStore<ModelDirectoryState>(state())) {
-    const select = vi.fn((selection: ModelSelection) => {
+describe('ModelSelect effort in the trigger', () => {
+  function renderSeat() {
+    const directory = createSnapshotStore<ModelDirectoryState>(state())
+    const select = vi.fn(async (selection: ModelSelection) => {
       directory.set(state({ current: selection }))
-      return Promise.resolve({ ok: true as const, value: undefined })
+      return { ok: true as const, value: undefined }
     })
     render(<ModelSelect renderSlot={renderLabel} locked={false} available directory={directory}
       load={vi.fn()} resolveText={resolveText} select={select} t={t} />)
     return { directory, select }
   }
 
-  it('opens the levels in one click and returns the keyboard to the chip after choosing', async () => {
-    const { select } = renderSeat()
-    const chip = screen.getByRole('button', { name: '选择推理等级，当前 High' })
-    expect(chip.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(chip)
-    expect(chip.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash' }).getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('menuitem')).toBeNull()
-    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent)).toEqual(['Off', 'High', 'Max'])
-    await waitFor(() => { expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /High/ })) })
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Off/ }))
-    await waitFor(() => {
-      expect(select).toHaveBeenCalledWith({ provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'off' })
-      expect(screen.queryByRole('menuitemradio')).toBeNull()
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: '选择推理等级，当前 Off' }))
-    })
-  })
-
-  it('closes from the levels it opened instead of backing into the root pane', async () => {
+  it('captions the trigger with the model and its effort, and keeps both in the accessible name', () => {
     renderSeat()
-    const chip = screen.getByRole('button', { name: '选择推理等级，当前 High' })
-    fireEvent.click(chip)
-    fireEvent.keyDown(screen.getByRole('menuitemradio', { name: /High/ }), { key: 'Escape' })
-    expect(screen.queryByRole('menuitemradio')).toBeNull()
-    expect(screen.queryByRole('menuitem')).toBeNull()
-    await waitFor(() => { expect(document.activeElement).toBe(chip) })
-    fireEvent.click(chip)
-    fireEvent.keyDown(screen.getByRole('menuitemradio', { name: /High/ }), { key: 'Tab', shiftKey: true })
-    expect(screen.queryByRole('menuitemradio')).toBeNull()
-    fireEvent.click(chip)
-    fireEvent.click(chip)
-    expect(screen.queryByRole('menuitemradio')).toBeNull()
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash，推理等级 高' })
+    expect(trigger.textContent).toBe('DeepSeek-V4-Flash高')
+    expect(trigger.getAttribute('title')).toBe('DeepSeek-V4-Flash · 高')
   })
 
-  it('switches from the levels to the model menu when the trigger is clicked', () => {
+  it('renders no separate effort control beside the model trigger', () => {
     renderSeat()
-    fireEvent.click(screen.getByRole('button', { name: '选择推理等级，当前 High' }))
-    fireEvent.click(screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash' }))
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
-      expect.stringContaining('模型'), expect.stringContaining('推理等级'),
-    ])
-  })
-
-  it('spins on the chip for a pending effort change and on the trigger for a pending model change', () => {
-    const pending = { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' }
-    const effort = createSnapshotStore<ModelDirectoryState>(state({ pending }))
-    renderSeat(effort)
-    const chip = screen.getByRole('button', { name: '选择推理等级，当前 High' })
-    const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash' })
-    expect(chip.querySelector('[data-state="ongoing"]')).not.toBeNull()
-    expect(chip.getAttribute('aria-busy')).toBe('true')
-    expect(trigger.querySelector('[data-state="ongoing"]')).toBeNull()
-    act(() => { effort.set(state({ pending: { provider: 'deepseek-official', model: 'deepseek-v4-pro' } })) })
-    expect(chip.querySelector('[data-state="ongoing"]')).toBeNull()
-    expect(chip.getAttribute('aria-busy')).toBe('false')
-    expect(trigger.querySelector('[data-state="ongoing"]')).not.toBeNull()
-  })
-
-  it('keeps a single level inside the model trigger and disables the chip with the seat', () => {
-    const single = { efforts: [{ id: 'standard', name: 'Standard' }], defaultEffort: 'standard' }
-    const directory = createSnapshotStore<ModelDirectoryState>(state({
-      groups: [{ id: 'p', name: 'P', models: [{ id: 'm', name: 'Model', reasoning: single }] }],
-      current: { provider: 'p', model: 'm' },
-    }))
-    renderSeat(directory)
+    expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /选择推理等级/ })).toBeNull()
-    expect(screen.getByRole('button', { name: '选择模型，当前 Model，推理等级 Standard' }).textContent).toBe('ModelStandard')
-    cleanup()
-    render(<ModelSelect renderSlot={renderLabel} locked available directory={createSnapshotStore<ModelDirectoryState>(state())}
-      load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} />)
-    expect(screen.getByRole('button', { name: '选择推理等级，当前 High' })).toHaveProperty('disabled', true)
+  })
+
+  it('changes the session effort through the menu Effort row', async () => {
+    const { select } = renderSeat()
+    fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /最高/ }))
+    await waitFor(() => {
+      expect(select).toHaveBeenCalledWith({
+        provider: 'deepseek-official',
+        model: 'deepseek-v4-flash',
+        reasoningEffort: 'max',
+      })
+      expect(screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4-Flash，推理等级 最高' })).toBeTruthy()
+    })
   })
 })
 
@@ -632,8 +644,8 @@ describe('ModelSelect keyboard walk', () => {
       fireEvent.keyDown(modelCell, { key: 'ArrowDown' })
       expect(document.activeElement).toBe(effortCell)
       fireEvent.keyDown(effortCell, { key: 'Tab' })
-      const high = screen.getByRole('menuitemradio', { name: 'High' })
-      const max = screen.getByRole('menuitemradio', { name: /Max/ })
+      const high = screen.getByRole('menuitemradio', { name: '高' })
+      const max = screen.getByRole('menuitemradio', { name: /最高/ })
       expect(document.activeElement).toBe(high)
       fireEvent.keyDown(high, { key: 'ArrowDown' })
       expect(document.activeElement).toBe(max)
@@ -688,7 +700,7 @@ describe('ModelSelect keyboard walk', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
     const rows = screen.getAllByRole('menuitemradio')
-    expect(rows.map(row => row.textContent)).toEqual(['Off', 'High', 'Max'])
+    expect(rows.map(row => row.textContent)).toEqual(['关闭', '高', '最高'])
     // The pane opens on its checked row, so walking starts from High.
     fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(rows[2])
@@ -1197,13 +1209,11 @@ it('restores the account model name after login without changing the saved route
   const directory = createSnapshotStore(state({ current: selected, groups, retainedEffort: 'High' }))
   render(<ModelSelect renderSlot={renderLabel} locked={false} available directory={directory} load={vi.fn()}
     resolveText={resolveText} select={vi.fn()} t={t} />)
-  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash')
-  expect(screen.getByRole('button', { name: /选择推理等级/ }).textContent).toBe('High')
+  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash高')
   act(() => { directory.update((snapshot) => { snapshot.groups = []; snapshot.routable = false }) })
   expect(screen.getByRole('button', { name: '请选择模型' }).textContent).toBe('请选择模型')
   act(() => { directory.update((snapshot) => { snapshot.groups = groups; snapshot.routable = true }) })
-  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash')
-  expect(screen.getByRole('button', { name: /选择推理等级/ }).textContent).toBe('High')
+  expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek Flash高')
   expect(directory.getSnapshot().current).toEqual(selected)
 })
 

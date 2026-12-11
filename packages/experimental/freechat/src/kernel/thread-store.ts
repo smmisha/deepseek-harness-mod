@@ -118,7 +118,7 @@ export class ThreadStore {
 
   /**
    * Persisted state of every thread this store has committed.
-   * @returns a copy of the index, keyed by thread id.
+   * @returns index entries keyed by thread id; an absent index reads as empty.
    */
   async list(): Promise<Record<string, IndexEntry>> {
     const index = await this.readIndex()

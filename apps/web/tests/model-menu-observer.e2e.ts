@@ -358,10 +358,9 @@ describe.skipIf(webSnapshotMode() === 'record').each([
       await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 })
       await expect.poll(() => page.evaluate(() => window.visualViewport!.scale)).toBe(1.5)
       await frames(page)
-      // The menu anchors to the model control, which holds the trigger and its effort chip.
       const target = await menu.evaluate((panel) => {
         const viewport = window.visualViewport!
-        const anchor = document.querySelector(`[aria-controls="${panel.id}"]`)!.parentElement!.getBoundingClientRect()
+        const anchor = document.querySelector(`[aria-controls="${panel.id}"]`)!.getBoundingClientRect()
         const rect = panel.getBoundingClientRect()
         // Keep the preferred placement away from clamps so adding an offset twice cannot pass.
         const left = Math.max(1, anchor.right - viewport.width + 12)
@@ -387,7 +386,7 @@ describe.skipIf(webSnapshotMode() === 'record').each([
       await expect.poll(() => page.evaluate(() => Math.min(window.visualViewport!.offsetLeft,
         window.visualViewport!.offsetTop))).toBeGreaterThan(0)
       await expect.poll(() => menu.evaluate((panel) => {
-        const anchor = document.querySelector(`[aria-controls="${panel.id}"]`)!.parentElement!.getBoundingClientRect()
+        const anchor = document.querySelector(`[aria-controls="${panel.id}"]`)!.getBoundingClientRect()
         const rect = panel.getBoundingClientRect()
         return Math.max(Math.abs(rect.right - anchor.right), Math.abs(anchor.top - rect.bottom - 8))
       })).toBeLessThan(1)

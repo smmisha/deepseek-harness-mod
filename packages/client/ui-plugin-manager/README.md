@@ -98,7 +98,7 @@ ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
 
 The bundle's patch must declare the row under that id, and the registration exists while the bundle is on, so a bundle that is off shows no configure control.
 
-A profile can also open a bundle's own configuration from Settings. `settingsSections` on `ui-plugin-manager` lists `{ package, label }` rules in Settings order; for each rule whose bundle has a `plugins.bundle.config` entry, the page mirrors that entry into its own `settings.section` (id `bundle:<package>`, order 50 onward) with the same component, injected face, and dictionary namespace under a section title, rendered with `view: 'page'`. The section follows the rule and the entry: it appears when both exist and withdraws when either goes away, while the entry still renders on the bundle's page. An entry with a store seat is not mirrored. This keeps third-party bundles such as `ds-harness-remote` reachable from Settings without the page naming them.
+A profile can also open a bundle's own configuration from Settings. `settingsSections` on `ui-plugin-manager` lists `{ package, label }` rules in Settings order. The namespace carries no volatile field, so the settings form cannot describe it to the browser; the Host serves the rules through the `pluginRegistryProbe` Remote instead, and the page reads them once when it attaches. For each rule whose bundle has a `plugins.bundle.config` entry, the page mirrors that entry into its own `settings.section` (id `bundle:<package>`, order 50 onward) with the same component, injected face, and dictionary namespace under a section title, rendered with `view: 'page'`. The section follows the rule and the entry: it appears when both exist and withdraws when either goes away, while the entry still renders on the bundle's page. An entry with a store seat is not mirrored. This keeps third-party bundles such as `ds-harness-remote` reachable from Settings without the page naming them.
 
 ### Detail page extension points
 
@@ -190,6 +190,7 @@ These limits define the reach of the management view; they are current package c
 
 - **Log path for the settled run only** — the details name the complete Host log of the run that settled the dialog, on the Host's filesystem; earlier registry attempts have no link, and a browser connected to a remote Host may not be able to open that path.
 - **Page lifetime** — refreshing the browser loses the tracked request and output. Reconnecting within the same page can recover an active request; completed results are not retained by the Host. Profile file locking serializes installation writes.
+- **Settings-section rules follow one read** — the `pluginRegistryProbe` Remote answers the configured rules once when the page attaches, so a profile edit that adds or removes a rule takes effect after a reload; bundle entry changes still follow live.
 - **Only bundles are managed** — a dependency without a bundle patch is refused before it installs; one the profile already holds is left off the page unless the profile selects it, and loading plain plugin modules stays a file operation.
 - **Rows show a phase, not a reason** — a failed row reads as failed without the Host's error text; the Host log has it.
 - **One install at a time** — the dialog runs one pnpm command; a second spec waits for the first to finish.

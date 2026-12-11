@@ -14,7 +14,7 @@ import {
   assertFixtureInventory, compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { openSettings, saveFailureShot, ACCOUNT_MENU } from './support.ts'
+import { openSettings, saveFailureShot } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/bonus-notice', import.meta.url))
 const OVERLAY_TEMPLATE = fileURLToPath(new URL('./fixtures/bonus-notice/cordis.patch.yml', import.meta.url))
@@ -382,6 +382,8 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const settings = page.getByRole('dialog', { name: '设置', exact: true })
     await settings.waitFor()
+    // `openSettings` lands on General; the balance rows and the usage link live in the account section.
+    await settings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     await expect.poll(() => platform.gets.length, { timeout: 30_000 }).toBe(getsBefore + 1)
     // One open, one read: no control in the panel drives a second one.
     expect(await settings.getByRole('button', { name: '刷新余额', exact: true }).count()).toBe(0)
@@ -423,7 +425,7 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     expect(platform.acks).toHaveLength(2)
 
     // Closing settings repeats no acknowledgement and leaves the card on the sidebar.
-    const launcher = page.getByRole('button', { name: ACCOUNT_MENU.zh })
+    const launcher = page.getByRole('button', { name: /账号菜单|更多账号选项/u })
     await page.keyboard.press('Escape')
     await settings.waitFor({ state: 'detached', timeout: 30_000 })
     // The shell restores focus to the launcher once the close commits.
@@ -479,11 +481,14 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const topUpSettings = page.getByRole('dialog', { name: '设置', exact: true })
     await topUpSettings.waitFor()
+    // Every entry lands on General again; the top-up link lives in the account section.
+    await topUpSettings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     await expect.poll(() => platform.gets.length, { timeout: 30_000 }).toBe(topUpGetsBefore + 1)
     await expect.poll(() => platform.summaries.length, { timeout: 30_000 }).toBe(topUpSummariesBefore + 1)
     observations.push(`topup.open gets=${String(platform.gets.length - topUpGetsBefore)} summaries=${String(platform.summaries.length - topUpSummariesBefore)}`)
     const callsBefore = (await platformCalls(page)).length
     await topUpSettings.getByRole('link', { name: '充值', exact: true }).click()
+    // The native container is named for the page it shows; its Back action keeps the product name.
     const topUpOverlay = page.getByRole('dialog', { name: '充值', exact: true })
     await topUpOverlay.waitFor()
     // Opening the native view reads nothing by itself.
@@ -585,6 +590,8 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     await openSettings(page, 'zh')
     const failedSettings = page.getByRole('dialog', { name: '设置', exact: true })
     await failedSettings.waitFor()
+    // Every entry lands on General; the Platform entry links live in the account section.
+    await failedSettings.locator('nav').getByRole('button', { name: '账号与余额', exact: true }).click()
     const failedLinks = failedSettings.getByRole('link', { name: '前往开放平台查看', exact: true })
     await expect.poll(() => failedLinks.count(), { timeout: 30_000 }).toBe(2)
     await expect.poll(() => platform.summaries.length, { timeout: 30_000 }).toBe(failedSummariesBefore + 1)

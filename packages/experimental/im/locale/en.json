@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "IM bridge",
+    "description": "Bridge messenger chats to harness Sessions with per-chat queues and owner-approved senders."
+  }
+}

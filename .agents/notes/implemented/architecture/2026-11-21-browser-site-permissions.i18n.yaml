@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-21-browser-site-permissions.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-11-21-browser-site-permissions.md
+/agent-note-browser-actions-are-gated-by-site-scoped-permission-grants:
+  en: 30a793b7ceca9112
+  zh: f9f1307047cd51cb
+/agent-note-browser-actions-are-gated-by-site-scoped-permission-grants/problem:
+  en: 0c8224ff844eaaa2
+  zh: 9d5f067a6fdf89e4
+/agent-note-browser-actions-are-gated-by-site-scoped-permission-grants/decision:
+  en: 9fde61dd69fcbd3e
+  zh: 421c2c0789a5d4e5
+/agent-note-browser-actions-are-gated-by-site-scoped-permission-grants/alternatives-considered:
+  en: c948f31d1328a884
+  zh: 0d3c239a653e0f51
+/agent-note-browser-actions-are-gated-by-site-scoped-permission-grants/consequences:
+  en: b6f395ce15506f5d
+  zh: bff860611957e860

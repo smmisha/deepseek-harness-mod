@@ -221,6 +221,14 @@ flowchart LR
   pkg_mcp_oauth["mcp-oauth"]
   svc_mcpOAuth["ctx.mcpOAuth<br/>OAuth sign-in for MCP connectors"]
   pkg_client_ui_connectors["client-ui-connectors"]
+  pkg_im["im"]
+  svc_im["ctx.im<br/>Messenger-to-Session bridge"]
+  pkg_client_ui_im["client-ui-im"]
+  pkg_im_bundle["im-bundle"]
+  pkg_browser_use_permissions["browser-use-permissions"]
+  svc_browserPermissions["ctx.browserPermissions<br/>Site-scoped browser action grants"]
+  pkg_browser_use_runtime["browser-use-runtime"]
+  pkg_client_ui_browser_use["client-ui-browser-use"]
   pkg_schedule["schedule"]
   svc_schedule["ctx.schedule<br/>Host scheduled messages"]
   pkg_goal["goal"]
@@ -350,6 +358,7 @@ flowchart LR
   pkg_bash_local --> svc_shell
   pkg_bash_sandbox --> svc_shell
   pkg_browser_use --> svc_browserUse
+  pkg_browser_use_permissions --> svc_browserPermissions
   pkg_client_connection --> svc_connection
   pkg_client_file_upload --> svc_fileUploads
   pkg_client_modules --> svc_clientModules
@@ -403,6 +412,7 @@ flowchart LR
   pkg_host_directory_picker_native --> svc_directoryPicker
   pkg_host_product_telemetry_otel --> svc_productTelemetry
   pkg_host_webserver --> svc_webServer
+  pkg_im --> svc_im
   pkg_inspector --> svc_inspector
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
@@ -514,6 +524,8 @@ flowchart LR
   svc_attachments --> pkg_llm_pi_ai
   svc_attachments --> pkg_tool_fs
   svc_authorization --> pkg_llm_pi_ai
+  svc_browserPermissions --> pkg_browser_use_runtime
+  svc_browserPermissions --> pkg_client_ui_browser_use
   svc_browserUse --> pkg_experimental_browser_use_chrome_devtools_mcp
   svc_browserUse --> pkg_experimental_browser_use_playwright_mcp
   svc_browserUse --> pkg_experimental_browser_use_stagehand_native
@@ -543,6 +555,8 @@ flowchart LR
   svc_fs --> pkg_tool_fs
   svc_headlessStartup --> pkg_headless
   svc_hmr --> pkg_app_boot
+  svc_im --> pkg_client_ui_im
+  svc_im --> pkg_im_bundle
   svc_jobs --> pkg_api_job_controller
   svc_jobs --> pkg_tool_bash
   svc_jobs --> pkg_tool_jobs
@@ -752,6 +766,8 @@ flowchart LR
 | `ctx.agentLoop` | `bundle` | [`agent-loop`](../packages/core/agent-loop) | - | [`base`](../packages/bundle/base), [`sdk-minimal`](../packages/bundle/sdk-minimal) | - | The one concrete loop plugin; extension packages depend on dsh-agent events and services, not on this package. |
 | `ctx.mcpManager` | `core` | [`mcp-manager`](../packages/mcp/mcp-manager) | - | - | - | Reconciles mcp-client instances against its volatile servers configuration, aggregates their connection statuses, and serves restart and probe to management surfaces. |
 | `ctx.mcpOAuth` | `service` | [`mcp-oauth`](../packages/experimental/mcp-oauth) | - | [`client-ui-connectors`](../packages/experimental/client-ui-connectors), [`mcp-manager`](../packages/mcp/mcp-manager) | - | Discovers authorization servers, runs browser PKCE or GitHub device sign-in, stores grants in the credential vault, and contributes signed-in servers to the manager through a loopback token gateway. |
+| `ctx.im` | `service` | [`im`](../packages/experimental/im) | - | [`client-ui-im`](../packages/experimental/client-ui-im), [`im-bundle`](../packages/experimental/im-bundle) | - | Owns platform connections, adapter transports, owner-approved senders, deterministic chat-to-Session binding, and per-chat prompt queues. |
+| `ctx.browserPermissions` | `service` | [`browser-use-permissions`](../packages/experimental/browser-use-permissions) | - | `browser-use-runtime`, [`client-ui-browser-use`](../packages/experimental/client-ui-browser-use) | - | Stores at most 50 expiring or permanent grants for page actions, uploads, downloads, and scripts; the runtime guard checks them before a browser tool may change a page. |
 | `ctx.schedule` | `core` | [`schedule`](../packages/schedule/schedule) | - | - | - | Stores tasks independently of Session activation and queues due messages in each task's target Session. |
 | `ctx.goals` | `core` | [`goal`](../packages/goal/goal) | - | - | - | Folds revisioned objective state from the session log and keeps live continuation activation process-local. |
 | `ctx.ssh` | `core` | [`ssh`](../packages/ssh/ssh) | - | [`fs-ssh`](../packages/ssh/fs-ssh), [`subprocess-ssh`](../packages/ssh/subprocess-ssh), [`sandbox-ssh`](../packages/ssh/sandbox-ssh) | - | Owns one authenticated OpenSSH connection, installed helper identity, independent program streams and disconnect cleanup for the paired remote providers. |
@@ -784,5 +800,8 @@ flowchart LR
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Owns the in-memory definition registry, the vm sandbox for host halves, and the request-run round trip; browser pages reach the same service over the wire through its remote namespace. |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport. |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |
+| `ctx.freechatAdmin` | `service` | [`freechat`](../packages/experimental/freechat) | - | - | - | Serves the Plugins page card over the authenticated Host connection: the playable routes, one row per thread with generation, turns, update time and live state, and the reset that drops one thread's live web conversation; the proxy bearer token never leaves the Host. |
+| `ctx.freeChatGuestPort` | `seam` | [`freechat`](../packages/experimental/freechat) | - | [`freechat`](../packages/experimental/freechat) | - | The electron-guest transport evaluates every page script through this port; a shell supplies it over its own signed-in chat page, and the Desktop Host IPC channel answers when no shell service is present. |
+| `ctx.usage` | `service` | [`usage`](../packages/experimental/usage) | - | - | - | Serves the Usage page from already-logged Session events: quarter-hour rows with rolling five-hour, weekly and monthly totals, and the DeepSeek account balance; the browser half owns the Settings budgets and the threshold notices. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

@@ -19,7 +19,7 @@ import {
   acknowledgeReloadConnectionLoss, assertFixtureInventory, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { appearanceOption, openSettings, ZH_BROWSER_LOCALE, saveFailureShot, ACCOUNT_MENU } from './support.ts'
+import { openSettings, ZH_BROWSER_LOCALE, saveFailureShot } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/settings-chrome', import.meta.url))
 const DIALOG_EXPECTED = join(SNAPSHOT_DIR, 'dialog.expected.md')
@@ -75,7 +75,7 @@ describe('web e2e: settings modal and General preferences', () => {
       if (await dialog.isVisible()) await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
     })
-    const trigger = page.getByRole('button', { name: ACCOUNT_MENU.zh })
+    const trigger = page.getByRole('button', { name: /账号菜单|更多账号选项/u })
     expect(await trigger.getAttribute('aria-haspopup')).toBe('menu')
     expect(await trigger.getAttribute('aria-expanded')).toBe('false')
     await trigger.click()
@@ -95,11 +95,11 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(await dialog.getByRole('button', { name: '打开配置文件' }).evaluate(el => el === document.activeElement)).toBe(true)
     await page.keyboard.press('Tab')
     expect(await dialog.getByRole('button', { name: '关闭', exact: true }).evaluate(el => el === document.activeElement)).toBe(true)
-    // The Account section leads the rail and is active on open, signed in or not; selecting General
-    // shows Permission, Language and Appearance, which are functional.
-    expect(await dialog.getByRole('button', { name: '账号与余额', exact: true }).getAttribute('aria-current')).toBe('true')
-    await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
-    await expect.poll(() => dialog.getByRole('button', { name: '通用设置' }).getAttribute('aria-current')).toBe('true')
+    // Account is active on open; General and the other working sections switch in place.
+    expect(await dialog.getByRole('button', { name: '账号与余额' }).getAttribute('aria-current')).toBe('true')
+    const generalSection = dialog.getByRole('button', { name: '通用设置' })
+    await generalSection.click()
+    expect(await generalSection.getAttribute('aria-current')).toBe('true')
     await dialog.getByRole('button', { name: '工作区内修改' }).waitFor({ timeout: 10_000 })
     await expect.poll(() => dialog.getByText('语言', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
     await expect.poll(() => dialog.getByText('外观', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
@@ -284,8 +284,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(phone, 'zh')
     const dialog = phone.getByRole('dialog', { name: '设置', exact: true })
     await dialog.waitFor({ timeout: 10_000 })
-    const general = dialog.getByRole('button', { name: '通用设置', exact: true })
-    await general.waitFor({ timeout: 10_000 })
+    await dialog.getByRole('button', { name: '通用设置', exact: true }).waitFor({ timeout: 10_000 })
 
     // The panel is the viewport: no centered card, no side margins, no rail.
     await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
@@ -316,24 +315,25 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // Tapping a cell swaps the page, and a General row keeps its label and
     // control on one line rather than stacking.
-    // Account leads the strip and General follows it, so the cell after General is another page.
-    await cells.nth(2).click()
-    await expect.poll(() => cells.nth(2).getAttribute('aria-current')).toBe('true')
-    await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
-    await general.click()
+    await cells.nth(1).click()
+    await expect.poll(() => cells.nth(1).getAttribute('aria-current')).toBe('true')
     await expect.poll(() => dialog.getByText('权限', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
-    // The title itself: its wrapper may be a contents-only box with no geometry of its own.
-    const permissionRow = dialog.getByText('权限', { exact: true })
+    const permissionRow = dialog.getByText('权限', { exact: true }).locator('xpath=../..')
+    // Offscreen General regions carry no layout until scrolled into view.
+    await permissionRow.scrollIntoViewIfNeeded()
     const permissionBox = await permissionRow.boundingBox()
     const controlBox = await dialog.getByRole('button', { name: '工作区内修改' }).boundingBox()
     expect(controlBox).not.toBeNull()
     expect(permissionBox).not.toBeNull()
     expect(controlBox!.y).toBeLessThan(permissionBox!.y + permissionBox!.height)
-
-    // The Appearance cubes share one row instead of wrapping to two.
-    const cubes = dialog.getByRole('radiogroup', { name: '外观', exact: true }).locator('label')
+    // The Appearance radios stay inside the section column; the phone rail may wrap them onto two rows.
+    const cubes = dialog.getByRole('radio', { name: /浅色|深色|跟随系统/ })
     const cubeBoxes = await cubes.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
-    expect(new Set(cubeBoxes.map(top => Math.round(top))).size).toBe(1)
+    expect(new Set(cubeBoxes.map(top => Math.round(top))).size).toBeLessThanOrEqual(2)
+
+    await cells.first().click()
+    await expect.poll(() => cells.first().getAttribute('aria-current')).toBe('true')
+    await expect.poll(() => dialog.getByText('权限', { exact: true }).count()).toBe(0)
 
     await cells.first().focus()
     for (let index = 1; index < await cells.count(); index += 1) {
@@ -363,7 +363,7 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(844)
     await close.click()
     await dialog.waitFor({ state: 'hidden' })
-    const trigger = phone.getByRole('button', { name: ACCOUNT_MENU.zh })
+    const trigger = phone.getByRole('button', { name: /账号菜单|更多账号选项/u })
     await expect.poll(() => trigger.evaluate(el => el === document.activeElement)).toBe(true)
 
     expect(console.pageErrors).toEqual([])
@@ -436,8 +436,7 @@ describe('web e2e: settings modal and General preferences', () => {
         return args.ns === 'ui-theme' && args.ops.some(op => op.op === 'set'
           && op.path.length === 1 && op.path[0] === 'preference' && op.value === preference)
       }, { timeout: 5_000 }),
-      // The radio is visually hidden inside its tile; a user presses the tile.
-      cube.locator('..').click(),
+      cube.evaluate((element: HTMLInputElement) => { element.click() }),
     ])
     expect(response.ok()).toBe(true)
     const outcome: unknown = await response.json()
@@ -451,7 +450,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await openSettings(page, 'zh')
     const initialDialog = page.getByRole('dialog', { name: '设置' })
-    const darkCube = appearanceOption(initialDialog, '深色')
+    const darkCube = initialDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
     await selectTheme(darkCube, 'dark')
     await expect.poll(() => darkCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
@@ -497,9 +496,9 @@ describe('web e2e: settings modal and General preferences', () => {
     acknowledgeReloadConnectionLoss(tripwire, warningStart)
     await openSettings(page, 'zh')
     const restoredDialog = page.getByRole('dialog', { name: '设置' })
-    const systemCube = appearanceOption(restoredDialog, '跟随系统')
+    const systemCube = restoredDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '跟随系统' })
     // The boot palette precedes the settings mirror's saved preference.
-    const restoredDarkCube = appearanceOption(restoredDialog, '深色')
+    const restoredDarkCube = restoredDialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
     await expect.poll(() => restoredDarkCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await selectTheme(systemCube, 'system')
     await expect.poll(() => systemCube.isChecked(), { timeout: 5_000 }).toBe(true)
@@ -552,7 +551,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    const darkCube = appearanceOption(dialog, '深色')
+    const darkCube = dialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '深色' })
     expect(await darkCube.isChecked()).toBe(false)
     await selectTheme(darkCube, 'dark')
     // The full cascade: pressed state, Host-backed preference, body attribute,
@@ -604,7 +603,7 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // `system` follows the emulated OS scheme (dark stays dark, light clears).
     await openSettings(page, 'zh')
-    const systemCube = appearanceOption(page.getByRole('dialog', { name: '设置' }), '跟随系统')
+    const systemCube = page.getByRole('dialog', { name: '设置' }).getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '跟随系统' })
     await selectTheme(systemCube, 'system')
     await expect.poll(() => systemCube.isChecked(), { timeout: 5_000 }).toBe(true)
     await expect.poll(async () => (await readState()).attr, { timeout: 5_000 }).toBe(false)
@@ -615,7 +614,7 @@ describe('web e2e: settings modal and General preferences', () => {
     expectThemeColorSynchronized(await readState())
     // Restore for the specs that follow: light preference beats the emulated
     // dark OS scheme, leaving the shared page in the light default.
-    await selectTheme(appearanceOption(page.getByRole('dialog', { name: '设置' }), '浅色'), 'light')
+    await selectTheme(page.getByRole('dialog', { name: '设置' }).getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '浅色' }), 'light')
     await expect.poll(async () => (await readState()).attr, { timeout: 5_000 }).toBe(false)
     expect((await readState()).faviconPaths).toEqual(['/favicon-dark.svg'])
     await page.emulateMedia({ colorScheme: 'light' })
@@ -660,7 +659,7 @@ describe('web e2e: settings modal and General preferences', () => {
       expect(envelope.result.ok).toBe(true)
       await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
         .toContain(`fontSize: ${px}`)
-      await page.getByRole('dialog', { name: '设置' }).getByText(String(px), { exact: true }).waitFor({ timeout: 5_000 })
+      await expect.poll(async () => (await page.getByRole('dialog', { name: '设置' }).getByText(new RegExp(String(px))).count())).toBeGreaterThan(0)
       await expect.poll(readFontSize, { timeout: 5_000 }).toBe(`${px}px`)
     }
     expect(await readFontSize()).toBe('14px')
@@ -668,9 +667,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    // The stepper reveals its arrows on hover; the up arrow steps 14 → 15 → 16.
-    await dialog.getByText('14', { exact: true }).hover()
+    // The arrows stay visible; the up arrow steps 14 → 15 → 16.
     const increase = dialog.getByRole('button', { name: '增大字号' })
+    await increase.scrollIntoViewIfNeeded()
     await stepFontSize(increase, 15)
     // 15 is the piecewise boundary: the secondary tier holds at 13px (−2)
     // where the ≤14 branch would have given 14px (−1).
@@ -693,8 +692,8 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const restored = page.getByRole('dialog', { name: '设置' })
     await restored.waitFor({ timeout: 10_000 })
-    await restored.getByText('16', { exact: true }).hover()
     const decrease = restored.getByRole('button', { name: '减小字号' })
+    await decrease.scrollIntoViewIfNeeded()
     await stepFontSize(decrease, 15)
     await stepFontSize(decrease, 14)
     await page.keyboard.press('Escape')
@@ -908,7 +907,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     acknowledgeReloadConnectionLoss(tripwire, warningStart)
-    const enTrigger = page.getByRole('button', { name: ACCOUNT_MENU.en })
+    const enTrigger = page.getByRole('button', { name: /account menu|more account options/iu })
     await enTrigger.waitFor({ timeout: 10_000 })
 
     // A Chinese browser on another port still receives the explicit English

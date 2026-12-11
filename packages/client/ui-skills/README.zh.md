@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-插件页面新增第二个标签 **技能**，紧邻已安装插件与市场标签。它把 Host 扫描的本地技能来源呈现为技能卡片目录，并可按 Host 为每个技能推导的分类分组——这是默认视图——或按发现它的来源分组；工具栏中的切换器决定使用哪一种。选中一张卡片会在标签内打开详情面板，显示完整描述、其分类与来源、路径、文件与来源记录。发现状态由 Host 提供：被覆盖的同名技能、frontmatter 错误，以及目录已消失的来源，无需打开文件即可看到。
+插件页面新增第二个标签 **技能**，紧邻已安装插件与市场标签。它把 Host 扫描的本地技能来源呈现为技能卡片目录，并可按 Host 为每个技能推导的分类分组——这是默认视图——或按发现它的来源分组；工具栏中的切换器决定使用哪一种。选中一张卡片会在标签内打开详情面板，显示完整描述、其分类与来源、路径、文件与安装记录。发现状态由 Host 提供：被覆盖的同名技能、frontmatter 错误，以及目录已消失的来源，无需打开文件即可看到。
 
 ## 目录
 
@@ -57,7 +57,7 @@ kind: "package-reference"
 | OpenAI Codex | OpenAI 官方标记 | https://openai.com/brand | OpenAI 商标，仅按 https://openai.com/brand 用于标识；不修改，不比我们自己的界面更醒目，不暗示背书。 |
 | GitHub | GitHub 官方标记 | https://brand.github.com | GitHub® 是 GitHub, Inc. 的商标，按 GitHub Logo Policy（https://docs.github.com/en/site-policy/other-site-policies/github-logo-policy）使用；不以 octocat 作为产品标识，不暗示合作。 |
 | GitHub Copilot | GitHub 官方标记 | https://brand.github.com | Copilot 的标记即 GitHub 产品标志组合，适用同一 GitHub Logo Policy 条件。 |
-| OpenCode | OpenCode 官方标记 | https://github.com/anomalyco/opencode（`dev` 分支，`.github/assets/logo-ornate-dark.svg`） | MIT。Copyright (c) 2025 opencode；版权与许可声明保留在 [`src/client/assets/opencode.svg`](src/client/assets/opencode.svg)。不修改，不暗示背书。 |
+| OpenCode | OpenCode 官方标记 | https://github.com/anomalyco/opencode（`dev` 分支，`.github/assets/logo-ornate-dark.svg`） | MIT。Copyright (c) 2025 opencode；版权与许可声明保留在 [`src/client/contract/assets/opencode.svg`](src/client/contract/assets/opencode.svg)。不修改，不暗示背书。 |
 | Claude Code | 本包绘制的单字母标记 | — | Anthropic 未公布标记授权，因此不附带任何 Anthropic 或 Claude 标记。「Claude Code」是 Anthropic PBC 的商标；与 Anthropic 无隶属或背书关系。 |
 | Gemini CLI | 本包绘制的单字母标记 | — | Google 的授权流程面向合作伙伴，`google-gemini/gemini-cli` 未附带 logo 资源，因此不附带 Google 标记。Gemini 是 Google LLC 的商标。 |
 | Google Antigravity | 本包绘制的单字母标记 | — | `antigravity.google/brand` 返回 404；不附带 Google 标记。与 Google 无隶属关系。 |
@@ -70,7 +70,7 @@ kind: "package-reference"
 
 <a id="understand-the-implementation"></a>
 
-该标签是一个 `plugins.tab` 贡献；它从 `dsh-skill-filesystem` 发布的 `skillSources` Remote 命名空间读取清单，那里为每个扫描来源和每个发现技能各报告一行，包括仅因同名被覆盖、或 frontmatter 无法解析的技能。面板中的文件列表、单行描述、作者声明的语言、来源记录、来源的应用 id，以及每个技能推导出的 `category` 与 `categoryTitle`，都来自这些行，因此标签自己不读取文件、也从不运行技能附带的内容。分类 id 由 Host 的 `skill-sources` 配置命名；标签翻译内置 id，其他 id 显示 Host 提供的标题。
+该标签是一个 `plugins.tab` 贡献；它从 `dsh-skill-filesystem` 发布的 `skillSources` Remote 命名空间读取清单，那里为每个扫描来源和每个发现技能各报告一行，包括仅因同名被覆盖、或 frontmatter 无法解析的技能。面板中的文件列表、单行描述、作者声明的语言、安装记录、来源的应用 id，以及每个技能推导出的 `category` 与 `categoryTitle`，都来自这些行，因此标签自己不读取文件、也从不运行技能附带的内容。分类 id 由 Host 的 `skill-sources` 配置命名；标签翻译内置 id，其他 id 显示 Host 提供的标题。
 
 写入经过同一命名空间：`setSource` 与 `setSkill` 把开关保存进 `skill-sources` 配置条目，然后使所有已挂载的提供者失效，因此下一个模型步骤会发布替换目录。分组模式、分组折叠与打开的详情面板保存在注册时声明的 store 中，其生命周期长于组件；搜索、筛选、描述展开与分页是组件状态。每次渲染都用筛选后的卡片构建分组：来源模式为每个来源生成一个分组，分类模式把同一批卡片按 `category` 分桶，按数量排列有名称的分组，并把未匹配的组放在最后。每次被接受的写入之后、工具栏的刷新操作之后、以及当前会话的项目目录变化时都会重新获取清单，被更新请求取代的响应会被丢弃。
 
@@ -98,7 +98,7 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 
 - **三个目录仅为链接。** skills.sh、SkillsMP 与 skills-hub.ai 只在浏览器中打开，因为本版本没有它们 API 的客户端；Host 只读取粘贴的 `owner/repo` 与推荐仓库。
-- **来源记录来自安装器。** 仓库、提交与安装日期只在技能通过该标签或其他会写入 frontmatter 元数据的安装器安装时显示。
+- **安装记录来自安装器。** 仓库、提交与安装日期只在技能通过该标签或其他会写入 frontmatter 元数据的安装器安装时显示。
 - **描述展开有固定额度。** 行从两行展开到三行；更长的描述在详情面板中阅读。只要有描述就提供该控件，而不是逐行测量。
 - **该标签从不读取技能正文。** 描述来自 frontmatter，只改正文不会改变该行。
 - **写入是无条件的（没有修订栅栏）。** 两个同时的切换会互相覆盖；来源写入进行中会禁用其下的开关。

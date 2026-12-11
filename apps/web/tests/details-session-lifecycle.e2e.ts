@@ -10,7 +10,7 @@ import {
   fixtureUserPrompts, launchWebScaffold, seedSession, watchConsole, webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, saveFailureShot, unscrolledBox } from './support.ts'
+import { connectFreshWorkspace, newEnglishPage, saveFailureShot } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/details-session-lifecycle', import.meta.url))
 const HANDLES_EXPECTED = join(SNAPSHOT_DIR, 'handles.expected.md')
@@ -100,10 +100,6 @@ async function sidebarSnapshot(page: Page) {
     if (panel === null) throw new Error('Sidebar panel is not mounted')
     const expanded = panel.hasAttribute('data-sidebar-right-open')
     const rect = panel.getBoundingClientRect()
-    // Undo ancestor scroll, as unscrolledBox does, so a click that scrolled the page does not move the panel.
-    let scrolled = 0
-    for (let node = panel.parentElement; node !== null; node = node.parentElement) scrolled += node.scrollTop
-    const top = rect.y + scrolled
     const style = getComputedStyle(panel)
     const handle = frame.querySelector('[data-side="rightbar"]')
     return {
@@ -114,9 +110,8 @@ async function sidebarSnapshot(page: Page) {
       mode: panel.getAttribute('data-sidebar-right-panel'),
       panelContentWidth: expanded ? Math.round(Number.parseFloat(style.width)) : 0,
       panelOuterWidth: expanded ? Math.round(rect.width) : 0,
-      // The redesigned fullscreen panel leaves the 40px title strip above it and reaches the bottom edge.
-      coversViewport: expanded && rect.x === 0 && (top === 0 || top === 40)
-        && Math.round(rect.width) === window.innerWidth && Math.round(top + rect.height) === window.innerHeight,
+      coversViewport: expanded && rect.x === 0 && rect.y === 0
+        && Math.round(rect.width) === window.innerWidth && Math.round(rect.height) === window.innerHeight,
       resizeHandleWidth: handle === null ? 0 : Math.round(handle.getBoundingClientRect().width),
       expandedDirectories: [...panel.querySelectorAll('[data-files-entry="directory"] button[aria-expanded="true"]')]
         .map(button => button.textContent?.trim()),
@@ -200,7 +195,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       await expect.poll(() => blankColumn.locator('[data-dockkit-host="dock"]:not([hidden])').evaluate(element => getComputedStyle(element).transform))
         .toBe('none')
       await expect.poll(() => blankColumn.locator('[data-sidebar-right-panel]').boundingBox())
-        .toEqual({ x: 0, y: 40, width: 767, height: blankViewport.height - 40 })
+        .toEqual({ x: 0, y: 0, width: 767, height: blankViewport.height })
       // A preview the files page opened starts with its tree hidden; shown, the tree fills the viewport.
       const treeToggle = blankColumn.locator('[data-files-navigator-toggle]')
       await expect.poll(() => treeToggle.getAttribute('aria-expanded')).toBe('false')
@@ -365,7 +360,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     await checkpoint('A normal: two panes')
 
     await column.locator('[data-sidebar-right-mode="fullscreen"]').click()
-    await expect.poll(() => unscrolledBox(panel)).toEqual({ x: 0, y: 40, width: viewport.width, height: viewport.height - 40 })
+    await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
     expect(await columns(page)).toEqual(normalColumns)
     expect(await sidebarSnapshot(page)).toMatchObject({ mode: 'fullscreen', resizeHandleWidth: 0, coversViewport: true })
     expect(await paneSnapshot(page)).toEqual(retainedA)
@@ -400,7 +395,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     expect(await panel.getAttribute('data-sidebar-right-panel')).toBe('fullscreen')
     expect(await paneSnapshot(page)).toEqual(retainedA)
     await open()
-    await expect.poll(() => unscrolledBox(panel)).toEqual({ x: 0, y: 40, width: viewport.width, height: viewport.height - 40 })
+    await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
     expect(await paneSnapshot(page)).toEqual(retainedA)
     await checkpoint('A restored: manual fullscreen, tabs, and panes')
     await column.locator('[data-sidebar-right-mode="push"]').click()
@@ -438,7 +433,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       await page.locator('[data-sidebar-right-expand]').click()
       await expect.poll(() => columns(page)).toEqual([420, viewport.width - 420 - normalWidth, normalWidth])
       await page.setViewportSize({ width: 767, height: viewport.height })
-      await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 40, width: 767, height: viewport.height - 40 })
+      await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, width: 767, height: viewport.height })
       await expect.poll(() => columns(page)).toEqual([0, 767, 0])
       expect(await sidebarSnapshot(page)).toMatchObject({ mode: 'fullscreen', resizeHandleWidth: 0, coversViewport: true })
       await checkpoint('A automatic fullscreen at 767px')

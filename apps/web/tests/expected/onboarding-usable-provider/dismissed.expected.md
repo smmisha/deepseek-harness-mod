@@ -14,7 +14,6 @@
     - listitem:
       - heading "DeepSeek" [level=3]
       - text: API 密钥缺失 deepseek-official
-      - button "刷新 DeepSeek (deepseek-official) 的模型": 刷新模型
       - button "编辑 DeepSeek (deepseek-official)": 编辑
   - tablist "添加方式":
     - tab "第三方模型提供商" [selected]

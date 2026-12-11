@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-See how many tokens your model calls used, and set warning budgets, in Settings. It sums every billed call in the Session logs into tokens per local day and model for the last 7 or 30 days, split into uncached input, cache hits, cache writes, and output. Optional per-provider budgets for five hours, seven days, and thirty days turn a bar yellow at 80% and red at 100% but never block requests. The DeepSeek account balance comes from the official endpoint; other providers show usage only. Every number is an estimate from the logs, not the provider bill.
+The Session logs record every billed model call, but nothing sums them. This package adds a Usage section to Settings. **Balance** reads the DeepSeek account balance from the official `GET /user/balance` endpoint with the route's own credential; other providers show usage only. **Budget** caps are optional per-provider limits for the last five hours, seven days, and thirty days; bars warn at 80% and 100%, and requests are never blocked. **Statistics** show tokens per local day and model for 7 or 30 days, with call counts and totals. Every number is an estimate from the logs, not the bill.
 
 ## Table of Contents
 
@@ -56,11 +56,19 @@ The browser half in `src/client/` registers a `settings.section` and a `shell.ov
 
 ## Model Experience
 
-None, as the Usage page only reads Session logs and the DeepSeek account balance; it adds no model input or Session events.
+### Usage totals and budget warnings
+
+#### What the model sees
+
+Nothing directly: the package folds already-logged Session events for the Usage page and reads `GET /user/balance` for the account card, and it registers no prompt section, tool schema, or tool result.
+
+#### Token effect
+
+No direct token contribution. `view(since)` and `balance()` serve browser callers only, and a crossed budget produces a `shell.overlay` notice that never enters a request.
 
 #### KV Cache effect
 
-None; reading logs and the balance does not modify model requests.
+No change: the package never rewrites messages or the system contract, so a request prefix stays reusable.
 
 ## Known Limitations and Deferred Work
 

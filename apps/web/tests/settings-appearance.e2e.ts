@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-deepseek-account'
 import {
   captureStableAria, compareOrRefreshGolden, launchWebScaffold, webSnapshotMode,
 } from './scaffold.ts'
-import { appearanceTile, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 const EXPECTED = fileURLToPath(new URL('./expected/settings-appearance', import.meta.url))
 
@@ -26,20 +26,20 @@ function appearance(element: Locator) {
 function rowGeometry(control: Locator) {
   return control.evaluate((node) => {
     const row = node.parentElement!
-    const text = row.firstElementChild!
-    const description = text.lastElementChild!.getBoundingClientRect()
+    // The General column dissolves a row's text block into the row's grid (`display: contents`), so
+    // the block has no box of its own: its label and description are measured where the grid puts them.
+    const [label, description] = Array.from(row.firstElementChild!.children, child => child.getBoundingClientRect()) as [DOMRect, DOMRect]
     const rowBox = row.getBoundingClientRect()
-    const textBox = text.getBoundingClientRect()
     const controlBox = node.getBoundingClientRect()
     return {
       widthDifference: rowBox.width - controlBox.width,
-      leftDifference: controlBox.left - textBox.left,
+      leftDifference: controlBox.left - Math.min(label.left, description.left),
       rightGap: rowBox.right - controlBox.right,
-      afterText: controlBox.left - textBox.right,
+      afterText: controlBox.left - Math.max(label.right, description.right),
       belowDescription: controlBox.top - description.bottom,
-      centerDifference: (controlBox.top + controlBox.bottom - textBox.top - textBox.bottom) / 2,
+      // A side-by-side control shares the label's centre on the row's control line; the description hangs below.
+      centerDifference: (controlBox.top + controlBox.bottom - label.top - label.bottom) / 2,
       height: controlBox.height,
-      insideViewport: controlBox.left >= -0.5 && controlBox.right <= innerWidth + 0.5,
     }
   })
 }
@@ -70,12 +70,9 @@ it('stacks font fields at narrow widths while keeping font-size controls on the 
         for (const name of ['正文字体', '代码字体', '终端字体']) {
           const geometry = await rowGeometry(dialog.getByRole('textbox', { name, exact: true }).locator('..'))
           if (width <= 767) {
-            // The redesigned General page sizes a stacked font field on its own (on macOS it can run a little past
-            // the text row), so only that it stays on screen is checked.
-            expect(geometry.insideViewport, `${platform} ${width}px ${name} on screen`).toBe(true)
-            // The redesigned page may keep a narrow font field beside its text instead of under the description.
-            expect(Math.max(geometry.belowDescription, geometry.afterText), `${platform} ${width}px ${name} placement`)
-              .toBeGreaterThanOrEqual(0)
+            expect(Math.abs(geometry.widthDifference), `${platform} ${width}px ${name} width`).toBeLessThan(1)
+            expect(Math.abs(geometry.leftDifference), `${platform} ${width}px ${name} alignment`).toBeLessThan(1)
+            expect(geometry.belowDescription, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)
             expect(geometry.height, `${platform} ${width}px ${name} height`).toBeLessThan(60)
           } else {
             expect(geometry.afterText, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)
@@ -85,8 +82,7 @@ it('stacks font fields at narrow widths while keeping font-size controls on the 
           const geometry = await rowGeometry(dialog.getByRole('button', { name, exact: true }).locator('../../..'))
           expect(geometry.afterText, `${platform} ${width}px ${name} placement`).toBeGreaterThanOrEqual(0)
           expect(Math.abs(geometry.rightGap), `${platform} ${width}px ${name} alignment`).toBeLessThan(1)
-          // The redesigned General page no longer lines the size controls up with a single text row, so only
-          // their placement after the text and their right alignment are checked.
+          expect(Math.abs(geometry.centerDifference), `${platform} ${width}px ${name} centering`).toBeLessThan(1)
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       }
@@ -170,7 +166,8 @@ it('shares settings card materials and control sizes in both palettes', async ()
 
   for (const [palette, label] of [['light', '浅色'], ['dark', '深色']] as const) {
     await dialog.getByRole('button', { name: '通用设置', exact: true }).click()
-    await appearanceTile(dialog, label).click()
+    await dialog.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: label })
+      .evaluate((element: HTMLInputElement) => { element.click() })
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(palette === 'dark')
     const selector = await appearance(dialog.getByRole('button', { name: '工作区内修改', exact: true }))
     expect(selector.radius).toBe('12px')

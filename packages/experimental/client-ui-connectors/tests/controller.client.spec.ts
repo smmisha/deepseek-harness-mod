@@ -1154,6 +1154,43 @@ describe('ConnectorsCardController OAuth', () => {
     const b = fixture()
     await b.controller.dispose()
   })
+  it('reports a temporary failure without a message and ignores a client-secret edit before a prompt', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      face.editOAuthClientSecret('ignored-before-a-prompt')
+      expect(b.snapshot().catalog.oauth).toBeUndefined()
+      b.oauthSignIn.mockRejectedValueOnce(new Error(''))
+      await expect(face.startOAuth('github')).resolves.toBeUndefined()
+      const prompt = b.snapshot().catalog.oauth
+      expect(prompt).toMatchObject({ phase: 'error', error: { kind: 'temporary' } })
+      expect(prompt).not.toHaveProperty('error.message')
+    } finally { await b.controller.dispose() }
+  })
+
+  it('reports a cancellation failure without a message and refuses cancel without an OAuth service', async () => {
+    const b = fixture()
+    try {
+      const face = b.controller.inject()
+      await face.startOAuth('github')
+      b.oauthCancel.mockRejectedValueOnce(new Error(''))
+      await expect(face.cancelOAuth()).resolves.toBeUndefined()
+      expect(b.snapshot().catalog.oauth).toMatchObject({ phase: 'error', error: { kind: 'cancel-failed' } })
+    } finally { await b.controller.dispose() }
+    const noOAuth = fixture(undefined, {}, false)
+    try {
+      await expect(noOAuth.controller.inject().cancelOAuth()).resolves.toBeUndefined()
+    } finally { await noOAuth.controller.dispose() }
+  })
+
+  it('warns when disposal cannot cancel its OAuth attempt', async () => {
+    const b = fixture()
+    const face = b.controller.inject()
+    await face.startOAuth('github')
+    b.oauthCancel.mockRejectedValueOnce(new Error('carrier gone'))
+    await b.controller.dispose()
+    expect(b.logger.warn).toHaveBeenCalledWith(expect.stringContaining('OAuth cancellation failed during disposal'))
+  })
 })
 
 describe('ConnectorsCardController OAuth edges', () => {

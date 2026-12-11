@@ -10,7 +10,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { UK_DICTIONARIES } from './dictionaries.ts'
+import { UK_DICTIONARIES } from './locales/dictionaries.ts'
 
 /** Required service: the shared locale registry. */
 export const inject = ['locale']

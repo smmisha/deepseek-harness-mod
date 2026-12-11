@@ -40,7 +40,7 @@ export function FontFamilyRow({ t, role, setFontFamily, useStore }: FontFamilyRo
     setFontFamily(input.value)
   }
   return (
-    <div className={clsx(rowCss.row, rowCss.stacked)}>
+    <div className={clsx(rowCss.row, rowCss.stacked)} data-settings-field="">
       <div className={rowCss.rowText}>
         <div className={rowCss.title}>{title}</div>
         <div className={rowCss.desc}>{t(`fontFamily.${role}.description`)}</div>

@@ -1,5 +1,5 @@
 ---
-description: "The agent loop's settings page on the dsh web client's Plugins page: the parallel tool-call cap of the agent-loop namespace."
+description: "The agent loop's settings page on the dsh web client's Plugins page: the tool-call concurrency and reasoning-phase ceilings of the agent-loop namespace."
 kind: "package-reference"
 ---
 
@@ -25,7 +25,7 @@ Open **Plugins** in the sidebar and select **Agent loop** in the Official group 
 <a id="use-this-package"></a>
 ## Use this package
 
-The **Agent loop** card in the Official group opens the page. **Parallel tool calls** bounds the calls the loop runs at once within one step; the field renders the effective value, and once overridden carries an **Overridden** badge with **Reset to default** beside it. Nothing is written until **Save**; leaving the page drops the draft, an empty field saves as a reset, and text that is not a number blocks the save and says so under the field.
+The **Agent loop** card in the Official group opens the page. **Parallel tool calls** bounds the calls the loop runs at once within one step. **Reasoning limit, seconds** and **Reasoning limit, tokens (estimate)** stop one model call whose reasoning phase runs past the configured ceiling; `0` disables a ceiling. The fields render their effective values, and an overridden field carries an **Overridden** badge with **Reset to default** beside it. Nothing is written until **Save**; leaving the page drops the draft, an empty field saves as a reset, and text that is not a number blocks the save and says so under the field.
 
 -----
 
@@ -64,7 +64,7 @@ None; this package neither assembles nor sends a provider request.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **One field of the namespace** — the Host section carries only the parallel cap; the composed `agents` array is boot composition, not a user setting, and has no field here.
+- **One namespace's fields** — the Host section carries the parallel cap and the two reasoning ceilings; the composed `agents` array is boot composition, not a user setting, and has no field here.
 
 <a id="dev-note"></a>
 ### Dev Note

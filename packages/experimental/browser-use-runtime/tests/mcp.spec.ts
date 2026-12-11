@@ -158,6 +158,10 @@ it('requires a browser mode and validates launch and attachment settings', () =>
   for (const endpoint of ['http://localhost:bad/path', 'http://localhost trailing-junk', 'file:///tmp/browser', 'http://localhost/ ']) {
     expect(() => { validateBrowserMcpConfig({ mode: 'attach', endpoint }) }).toThrow('browser endpoint')
   }
+  expect(() => { validateBrowserMcpConfig({ mode: 'launch', headless: true }) }).not.toThrow()
+  for (const endpoint of ['ws://127.0.0.1:9222/devtools/browser/id', 'https://browser.example/devtools']) {
+    expect(() => { validateBrowserMcpConfig({ mode: 'attach', endpoint }) }).not.toThrow()
+  }
 })
 
 it('waits for SystemPrompt and ToolRuntime before reserving the provider', async () => {
@@ -630,5 +634,64 @@ describe('Session MCP Loader composition', () => {
     expect((await warm(ctx, future.agent)).tools.some(tool => tool.name === TOOL)).toBe(true)
     expect((await execute(ctx, existing.agent)).isError).toBe(true)
     expect((await execute(ctx, future.agent)).isError).toBe(false)
+  })
+
+  it('guards page actions before dispatch while reads, navigation, and ownership failures never prompt', async () => {
+    const { ctx } = await load(true)
+    const owner = await ctx.agents.create({ sessionId: SessionId('guarded') })
+    await warm(ctx, owner.agent)
+    const clicked = vi.fn(async () => true)
+    const navigated = vi.fn(async () => true)
+    const read = vi.fn(async () => true)
+    const allows = vi.fn(() => false)
+    const approval = vi.fn(async () => 'allowed-once' as const)
+    for (const [name, execute] of [
+      ['mcp__browser-fixture__click', clicked],
+      ['mcp__browser-fixture__navigate_page', navigated],
+      ['mcp__browser-fixture__take_snapshot', read],
+    ] as const) {
+      ctx.tools.register({
+        name,
+        description: 'A synthetic browser operation.',
+        parameters: { type: 'object', properties: { element: { type: 'string' }, url: { type: 'string' } } },
+        output: { schema: { type: 'boolean' }, render: () => [] },
+        execute,
+      })
+    }
+    ctx.provide('browserPermissions', { allows })
+    const call = (name: string, args: unknown, agent: Agent | null = owner.agent) => executeToolFixture(ctx, {
+      ...agent === null ? {} : { agent },
+      name, arguments: args, callId: ToolCallId(name), signal: new AbortController().signal,
+    })
+
+    const refused = await call('mcp__browser-fixture__click', { element: 'Submit' })
+    expect(refused.isError).toBe(true)
+    expect(JSON.stringify(refused.content)).toContain('Nothing was done: the browser action is not permitted.')
+    expect(clicked).not.toHaveBeenCalled()
+    expect(allows).toHaveBeenCalledWith('', 'page')
+
+    ctx.provide('approval', { request: approval })
+    expect((await call('mcp__browser-fixture__click', { element: 'Submit' })).isError).toBe(false)
+    expect(clicked).toHaveBeenCalledTimes(1)
+    expect(approval).toHaveBeenCalledWith(expect.objectContaining({
+      toolName: 'mcp__browser-fixture__click',
+      reason: 'Allow page on this page?',
+      displayReason: { en: 'Allow page on this page?' },
+    }))
+
+    expect((await call('mcp__browser-fixture__take_snapshot', {})).isError).toBe(false)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(approval).toHaveBeenCalledTimes(1)
+    expect((await call('mcp__browser-fixture__navigate_page', { url: 'https://Example.com/dashboard' })).isError).toBe(false)
+    expect(navigated).toHaveBeenCalledTimes(1)
+    expect(approval).toHaveBeenCalledTimes(1)
+    expect((await call('mcp__browser-fixture__click', { element: 'Submit' })).isError).toBe(false)
+    expect(approval).toHaveBeenCalledTimes(2)
+    expect(approval).toHaveBeenLastCalledWith(expect.objectContaining({ reason: 'Allow page on example.com?' }))
+
+    const foreign = await call('mcp__browser-fixture__click', { element: 'Submit' }, null)
+    expect(foreign.isError).toBe(true)
+    expect(JSON.stringify(foreign.content)).toContain('browser tool belongs to another Session')
+    expect(approval).toHaveBeenCalledTimes(2)
   })
 })

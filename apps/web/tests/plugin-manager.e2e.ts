@@ -17,8 +17,7 @@ import {
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
 import {
-  ZH_BROWSER_LOCALE, appearanceTile, connectFreshWorkspaceZh, experimentalBundleDescription, openSettings,
-  PLUGIN_TOGGLE_SETTLE_MS, saveFailureShot,
+  ZH_BROWSER_LOCALE, connectFreshWorkspaceZh, experimentalBundleDescription, openSettings, PLUGIN_TOGGLE_SETTLE_MS, saveFailureShot,
 } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/plugin-manager', import.meta.url))
@@ -195,9 +194,7 @@ describe('web e2e: plugin manager', () => {
           })
           const validLayout = (layout: Awaited<ReturnType<typeof measure>>) =>
             layout.singleLine && layout.contained && layout.infoFollowsText && layout.focused
-            // The redesigned header may stack the actions below a heading they would fit beside; only the widths
-            // pinned below must keep them beside, and actions that cannot fit beside must never overlap the heading.
-            && (layout.fitsBeside ? layout.placement !== 'overlapping' : layout.placement === 'below')
+            && layout.placement === (layout.fitsBeside ? 'beside' : 'below')
           for (const width of [1680, 768, 520, 440, 390, 430, 1024]) {
             await probe.setViewportSize({ width, height: 1000 })
             await expect.poll(async () => {
@@ -272,8 +269,7 @@ describe('web e2e: plugin manager', () => {
       await add.focus()
       for (const [width, icons, narrowTabs, wraps] of [
         [1280, false, false, false], [544, true, false, false],
-        // At 390px the redesigned compact bar already wraps the icon actions under the narrowed tabs.
-        [390, true, true, true], [320, true, true, true], [244, true, true, true],
+        [390, true, true, false], [320, true, true, true], [244, true, true, true],
       ] as const) {
         await probe.setViewportSize({ width, height: 480 })
         await body.evaluate((element) => { element.scrollTop = 180 })
@@ -365,14 +361,12 @@ describe('web e2e: plugin manager', () => {
       await page.waitForFunction(() => document.querySelector('[data-plugin-bar]')?.hasAttribute('data-compact') === true)
       expect(await barHeight()).toBe(restingHeight)
       expect(await bar.evaluate(element => getComputedStyle(element, '::after').borderBottomWidth)).not.toBe('0px')
-      // The brand lockup row sets the header paint two pixels taller than upstream.
-      expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(66)
+      expect(await bar.evaluate(element => Number.parseFloat(getComputedStyle(element, '::before').height))).toBe(64)
       expect(await body.evaluate(element => element.getBoundingClientRect().top)).toBe(resting)
       expect(await Promise.all([refreshButton.boundingBox(), addButton.boundingBox()]))
         .toEqual(restingActions.map((bounds) => {
           if (bounds === null) throw new Error('Plugin toolbar action is not visible')
-          // The redesigned compact bar lifts the actions 11px (measured on CI).
-          return { ...bounds, y: bounds.y - 11 }
+          return { ...bounds, y: bounds.y - 12 }
         }))
       // Reverse keyboard navigation scrolls each focused control into view below the bar, never under it.
       await panel.locator('[data-plugin-package] [role="switch"]').last().focus()
@@ -446,12 +440,8 @@ describe('web e2e: plugin manager', () => {
         expect(await skeleton.getAttribute('aria-label')).toBe('正在读取插件…')
         expect(await panel.getAttribute('aria-busy')).toBe('true')
         const actions = panel.locator('[data-plugin-bar] > header > div:last-child button')
-        // The redesigned toolbar shows two actions while the list loads.
-        expect(await actions.count()).toBe(2)
-        // While the list loads the redesigned header shows only its Plugins and Skills tabs, both usable.
-        expect(await Promise.all((await actions.all()).map(async action => [
-          await action.getAttribute('aria-label') ?? await action.textContent(), await action.isDisabled(),
-        ]))).toEqual([['插件', false], ['技能', false]])
+        expect(await actions.count()).toBe(3)
+        for (const action of await actions.all()) expect(await action.isDisabled()).toBe(true)
         expect(await panel.getByRole('button', { name: '插件说明' }).isEnabled()).toBe(true)
         const loadingAria = await captureStableAria(probe, '[data-plugin-panel]', scaffold.workspaceCwd)
         if (aria === '') aria = loadingAria
@@ -521,29 +511,14 @@ describe('web e2e: plugin manager', () => {
         }
         compare('pageHeader', loading.pageHeader, loaded.pageHeader)
         compare('groupHeader', loading.groupHeader, loaded.groupHeader)
-        // The skeleton reserves two description lines; a loaded card whose copy fits on one line is shorter, so
-        // later rows move up. Rows keep their columns, parts keep their offsets inside the row, and a loaded part
-        // is never taller than the space the skeleton held for it.
-        const within = (part: typeof loading.pageHeader, row: typeof loading.pageHeader) => ({
-          x: part.x, y: part.y - row.y, width: part.width, height: part.height,
-        })
         for (const [index, row] of loading.rows.entries()) {
           const real = loaded.rows[index]
           if (real === undefined) break
-          compare(`row ${index + 1} row`, row.row, real.row, ['x', 'width'])
-          for (const part of ['row', 'head', 'main', 'description'] as const) {
-            expect(real[part].height, `${width}px row ${index + 1} ${part}.height: loading=${row[part].height}, loaded=${real[part].height}`)
-              .toBeLessThanOrEqual(row[part].height + 0.1)
-          }
-          compare(`row ${index + 1} icon`, within(row.icon, row.row), within(real.icon, real.row))
-          compare(`row ${index + 1} head`, within(row.head, row.row), within(real.head, real.row), ['x', 'y', 'width'])
-          // Painted text bars are deliberately shorter than real copy; their line origins align.
-          for (const part of ['main', 'titleRow', 'title', 'description'] as const) {
-            compare(`row ${index + 1} ${part}`, within(row[part], row.row), within(real[part], real.row), ['x', 'y'])
-          }
-          for (const part of ['titleRow', 'title'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part], ['height'])
+          for (const part of ['row', 'head', 'icon'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part])
+          // Painted text bars are deliberately shorter than real copy; their line origins and heights align.
+          for (const part of ['main', 'titleRow', 'title', 'description'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part], ['x', 'y', 'height'])
         }
-        facts.push(`${width}px: ${loaded.rows.length} rows; page/group headers, row columns, icons and text line origins align within 0.1px`)
+        facts.push(`${width}px: ${loaded.rows.length} rows; page/group headers, rows, icons and text line origins align within 0.1px`)
         expect(consoleWatch.pageErrors).toEqual([])
       } finally {
         release.resolve(undefined)
@@ -845,20 +820,23 @@ describe('web e2e: plugin manager', () => {
     await page.keyboard.press('Shift+Tab')
     expect(await open.evaluate(element => element.matches(':focus-visible'))).toBe(true)
     const focusRing = await open.evaluate((element) => {
-      const style = getComputedStyle(element, '::after')
-      // The ring sits on the title control itself; its ::after stays the card-shaped click target.
-      const ring = getComputedStyle(element)
+      const style = getComputedStyle(element)
+      const stretch = getComputedStyle(element, '::after')
       return {
-        radius: style.borderRadius,
-        cardRadius: style.getPropertyValue('--dsw-radius-xl').trim(),
-        outlineStyle: ring.outlineStyle,
-        outlineWidth: Number.parseFloat(ring.outlineWidth),
+        radius: stretch.borderRadius,
+        cardRadius: stretch.getPropertyValue('--dsw-radius-xl').trim(),
+        outlineStyle: style.outlineStyle,
+        outlineWidth: Number.parseFloat(style.outlineWidth),
+        stretchOutlineStyle: stretch.outlineStyle,
       }
     })
+    // The click stretch follows the card's rounded corners, as the hover surface does.
     expect(focusRing.radius).toBe(hoverRadius)
     expect(focusRing.radius).toBe(focusRing.cardRadius)
+    // The keyboard ring names the control: it sits on the title button, not on the invisible stretch.
     expect(focusRing.outlineStyle).toBe('solid')
     expect(focusRing.outlineWidth).toBeGreaterThan(0)
+    expect(focusRing.stretchOutlineStyle).toBe('none')
     // Profile bundles stay in Installed; configuration pages and offered bundles have their own groups.
     expect(await panel.locator('[data-plugin-group="bundles"] [data-plugin-package]').count()).toBe(2)
     expect(await panel.locator('[data-plugin-group="basic"] [data-plugin-item]').count()).toBe(4)
@@ -905,8 +883,12 @@ describe('web e2e: plugin manager', () => {
       ['@deepseek-ai/dsh-experimental-forge-bundle', 1],
       ['@deepseek-ai/dsh-personalized-recommendations', 1],
       ['@deepseek-ai/dsh-experimental-inspector-profile', 1],
-      ['@deepseek-ai/dsh-connectors-bundle', 1],
       ...cuaSupported ? [['@deepseek-ai/dsh-cua-bundle', 1]] : [],
+      ['@deepseek-ai/dsh-browser-use-bundle', 1],
+      ['@deepseek-ai/dsh-usage-bundle', 1],
+      ['@deepseek-ai/dsh-freechat-bundle', 1],
+      ['@deepseek-ai/dsh-connectors-bundle', 1],
+      ['@deepseek-ai/dsh-im-bundle', 1],
       ['@deepseek-ai/dsh-experimental-cot-translation-bundle', 1],
       ['@deepseek-ai/dsh-experimental-session-titles-bundle', 1],
       ['@deepseek-ai/dsh-experimental-badge-skill-bundle', 1],
@@ -966,7 +948,8 @@ describe('web e2e: plugin manager', () => {
       await openSettings(page, 'zh')
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       await settings.getByRole('button', { name: '通用设置', exact: true }).click()
-      await appearanceTile(settings, label).click()
+      await settings.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: label })
+        .evaluate((element: HTMLInputElement) => { element.click() })
       await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(theme === 'dark')
       const panel = await openPluginsPanel()
       const toggle = panel.getByRole('switch', { name: '启用 @fixture/bundle', exact: true })
@@ -993,7 +976,8 @@ describe('web e2e: plugin manager', () => {
     await openSettings(page, 'zh')
     const settings = page.getByRole('dialog', { name: '设置', exact: true })
     await settings.getByRole('button', { name: '通用设置', exact: true }).click()
-    await appearanceTile(settings, '浅色').click()
+    await settings.getByRole('radiogroup', { name: '外观' }).getByRole('radio', { name: '浅色' })
+      .evaluate((element: HTMLInputElement) => { element.click() })
     await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(false)
     await closeSettings()
   })

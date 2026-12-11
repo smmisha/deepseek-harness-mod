@@ -751,6 +751,22 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Discovers authorization servers, runs browser PKCE or GitHub device sign-in, stores grants in the credential vault, and contributes signed-in servers to the manager through a loopback token gateway.',
   },
   {
+    key: 'im',
+    pkg: 'im',
+    title: 'Messenger-to-Session bridge',
+    mode: 'service',
+    consumers: ['client-ui-im', 'im-bundle'],
+    note: 'Owns platform connections, adapter transports, owner-approved senders, deterministic chat-to-Session binding, and per-chat prompt queues.',
+  },
+  {
+    key: 'browserPermissions',
+    pkg: 'browser-use-permissions',
+    title: 'Site-scoped browser action grants',
+    mode: 'service',
+    consumers: ['browser-use-runtime', 'client-ui-browser-use'],
+    note: 'Stores at most 50 expiring or permanent grants for page actions, uploads, downloads, and scripts; the runtime guard checks them before a browser tool may change a page.',
+  },
+  {
     key: 'schedule',
     pkg: 'schedule',
     title: 'Host scheduled messages',
@@ -1018,6 +1034,29 @@ const SERVICE_ROLES: ServiceRole[] = [
     title: 'Owner share management Remote',
     mode: 'service',
     note: 'Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used.',
+  },
+  {
+    key: 'freechatAdmin',
+    pkg: 'freechat',
+    title: 'Free web chat administration Remote',
+    mode: 'service',
+    note: 'Serves the Plugins page card over the authenticated Host connection: the playable routes, one row per thread with generation, turns, update time and live state, and the reset that drops one thread\'s live web conversation; the proxy bearer token never leaves the Host.',
+  },
+  {
+    key: 'freeChatGuestPort',
+    pkg: 'freechat',
+    title: 'Signed-in guest page port',
+    mode: 'seam',
+    implementations: [],
+    consumers: ['freechat'],
+    note: 'The electron-guest transport evaluates every page script through this port; a shell supplies it over its own signed-in chat page, and the Desktop Host IPC channel answers when no shell service is present.',
+  },
+  {
+    key: 'usage',
+    pkg: 'usage',
+    title: 'Usage totals and account balance Remote',
+    mode: 'service',
+    note: 'Serves the Usage page from already-logged Session events: quarter-hour rows with rolling five-hour, weekly and monthly totals, and the DeepSeek account balance; the browser half owns the Settings budgets and the threshold notices.',
   },
 ]
 

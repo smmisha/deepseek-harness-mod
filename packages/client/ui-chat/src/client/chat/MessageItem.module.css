@@ -352,7 +352,7 @@
   font: var(--dsw-font-markdown-code-block-small);
 }
 
-.maxTokensTitle {
+.turnNoticeTitle {
   margin-right: 6px;
   color: var(--dsw-alias-state-warn-primary);
   font-weight: 600;

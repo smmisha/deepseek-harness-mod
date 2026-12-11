@@ -95,11 +95,10 @@ it('preserves both header layouts and follows the scroll position without changi
             expect(initial.tabs).toEqual(resting.tabs)
             if (hasTabs && width <= 600) {
               const tabs = initial.tabs!
-              // The redesigned bar wraps the actions under the tabs at narrow widths, not only at 320px.
-              if (initial.toolbar.x < tabs.x + tabs.width) {
+              if (width === 320) {
                 expect(initial.toolbar.y).toBeGreaterThanOrEqual(tabs.y + tabs.height)
               } else {
-                expect(width).not.toBe(320)
+                expect(initial.toolbar.x).toBeGreaterThanOrEqual(tabs.x + tabs.width)
                 expect(initial.toolbar.y + initial.toolbar.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 5)
               }
             }
@@ -136,8 +135,7 @@ it('preserves both header layouts and follows the scroll position without changi
             expect(terminal.toolbar).toEqual(compact.toolbar)
             expect(terminal.tabs).toEqual(compact.tabs)
             expect(terminal.paintHeight).toBe(compact.height)
-            // The redesigned bar slides the title up out of view rather than collapsing it to the reference's 1px box.
-            if (!hasTabs) expect(terminal.title.y + terminal.title.height).toBeLessThanOrEqual(0)
+            if (!hasTabs) expect(terminal.title).toEqual(compact.title)
             expect(await refresh.evaluate(element => element.isConnected)).toBe(true)
             await refresh.focus()
             expect(await refresh.evaluate(element => element === document.activeElement)).toBe(true)

@@ -4942,11 +4942,15 @@ describe('PythonPtcRuntime — hostile peer', () => {
     // check complete (~460 MB alone) and report output-limit. On Darwin (no
     // RLIMIT_AS) the value is over budget too, so output-limit holds either way;
     // the OOM the reorder prevents is the Linux-only failure.
+    //
+    // `maxWallMs` is 60s: building and framing ~132 MB takes 6 to 15s under the coverage
+    // lane and about 17s on a slower runner. The budget bounds a hang without letting load
+    // read as a `timeout`; the assertion is the `output-limit` outcome, not a speed claim.
     const { runtime } = await setup({
       maxLogBytes: 32 * 1024 * 1024,
       maxValueBytes: 32 * 1024 * 1024,
       addressSpaceMb: 512,
-      maxWallMs: 20_000,
+      maxWallMs: 60_000,
     })
     const result = await runtime.run(runtime.resolve({
       program: [
@@ -4957,7 +4961,7 @@ describe('PythonPtcRuntime — hostile peer', () => {
       bindings: [],
     }))
     expect(result.error?.kind).toBe('output-limit')
-  }, 30_000)
+  }, 90_000)
 
   it('checks and encodes a wide completion value in O(depth), not O(width)', async () => {
     // A wide flat list serializes to ~2 bytes per element but the pre-fix walk
@@ -4976,18 +4980,18 @@ describe('PythonPtcRuntime — hostile peer', () => {
     // exception. Linux-only RLIMIT_AS repro; on macOS the value round-trips
     // either way, but the fixture stays within the address space so it is honest.
     //
-    // `maxWallMs` is 60s, not the 20s the memory assertion alone needs: the O(depth)
-    // cursor pulls 6M elements one at a time through Python-level frames, which costs
-    // ~11s on an idle machine and more under the coverage lane's V8 instrumentation
-    // with several workers sharing a box. This budget bounds the run without letting a
-    // loaded runner's scheduling latency read as a `timeout` — what this test asserts
-    // is the O(depth) memory shape, not a speed claim.
-    const { runtime } = await setup({ maxValueBytes: 20 * 1024 * 1024, addressSpaceMb: 384, maxWallMs: 60_000 })
+    // `maxWallMs` and `cpuSeconds` are 180s, not the 20s the memory assertion alone needs:
+    // the O(depth) cursor pulls 6M elements one at a time through Python-level frames, which
+    // costs ~11s on an idle machine, 34 to 52s under the coverage lane's V8 instrumentation
+    // with several workers sharing a box, and more on a slower runner. These budgets bound
+    // the run without letting a loaded runner's scheduling latency read as a `timeout` —
+    // what this test asserts is the O(depth) memory shape, not a speed claim.
+    const { runtime } = await setup({ maxValueBytes: 20 * 1024 * 1024, addressSpaceMb: 384, cpuSeconds: 180, maxWallMs: 180_000 })
     const result = await runtime.run(runtime.resolve({ program: 'return [0] * 6_000_000', bindings: [] }))
     expect(result.error).toBeUndefined()
     expect(Array.isArray(result.value)).toBe(true)
     expect((result.value as number[]).length).toBe(6_000_000)
-  }, 90_000)
+  }, 240_000)
 
   it('validates wide binding arguments in O(depth), not O(width)', async () => {
     // The completion-value walks are budgeted; this one is not. `dispatch` runs
@@ -5003,7 +5007,11 @@ describe('PythonPtcRuntime — hostile peer', () => {
     //
     // The binding echoes its argument's length back, so the assertion proves the
     // call actually round-tripped rather than merely avoiding a crash.
-    const { runtime } = await setup({ addressSpaceMb: 384, maxWallMs: 60_000 })
+    //
+    // `maxWallMs` and `cpuSeconds` carry the same 180s budget as the completion-value walk
+    // above: its 6M-element cursor costs this case 18 to 26s under the coverage lane and
+    // about 40s on a slower runner.
+    const { runtime } = await setup({ addressSpaceMb: 384, cpuSeconds: 180, maxWallMs: 180_000 })
     const result = await runtime.run(runtime.resolve({
       program: 'return await tools.width([0] * 6_000_000)',
       bindings: [{
@@ -5013,7 +5021,7 @@ describe('PythonPtcRuntime — hostile peer', () => {
     }))
     expect(result.error).toBeUndefined()
     expect(result.value).toBe(6_000_000)
-  }, 90_000)
+  }, 240_000)
 
   it('decodes a multi-megabyte binding reply without regex backtracking state', async () => {
     // The child parses every host reply with `_decode_json_plain`. Its scalar

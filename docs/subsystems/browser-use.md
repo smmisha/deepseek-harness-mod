@@ -38,6 +38,14 @@ Browser MCP connections also expose [resources and server instructions](mcp.md).
 
 The [decision record](../../.agents/notes/implemented/architecture/2026-09-12-browser-use-provider-registration.md) explains the registration-only service and per-Session ownership.
 
+## Permissions
+
+The browser bundle mounts [`dsh-browser-use-permissions`](../../packages/experimental/browser-use-permissions/README.md) beside the runtime. Its `ctx.browserPermissions` service stores at most 50 site-scoped grants; each grant names `*`, a hostname, or `*.hostname`, one or more action kinds (`page`, `upload`, `download`, `script`, or `*`), and an optional expiry. Plain hostnames match their subdomains and `*.hostname` matches only subdomains; expired grants are pruned. The browser runtime reads the store synchronously through `allows(host, kind)`.
+
+The runtime guard classifies every browser MCP tool call. Navigation and reading tools always run and refresh the Session's remembered site from `navigate_page`/`new_page`. `click`, `fill`, `fill_form`, `press_key`, and `hover` are page actions; `upload_file` is an upload; `download_file` is a download; `evaluate_script` is a script; an unknown browser tool is treated as a page action. Without a matching grant the guard asks `ctx.approval` for a one-shot decision and only `allowed-once` proceeds; any other outcome fails the tool call with nothing done. Compositions without the permission service keep the previous browser behavior.
+
+The [permission card](../../packages/experimental/client-ui-browser-use/README.md) lists grants, adds one for a site, actions, and term, and revokes it. Payments cannot be identified reliably from tool names and arguments: the guard only refuses calls whose string arguments carry payment details, while an opaque page click remains covered by the page grant.
+
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>
@@ -45,6 +53,59 @@ The [decision record](../../.agents/notes/implemented/architecture/2026-09-12-br
 ## Cordis API
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
+
+<a id="ctxbrowserpermissions--browserpermissionsservice"></a>
+
+### `ctx.browserPermissions` — `BrowserPermissionsService`
+
+Browser permission store behind the `browserPermissions` Remote.
+
+The storage domain opens in the background on construction, so allows answers from memory without awaiting storage; it denies every action until the domain is open and after the plugin is disposed.
+
+```ts cordis-catalog
+/**
+ * List active grants, deleting expired records best-effort.
+ *
+ * Views arrive newest first; equal creation times order by ascending grant id,
+ * so the order is stable. A failed prune is logged and the active grants are
+ * still returned.
+ * @returns client-safe views of the unexpired grants.
+ */
+@Remote async list(): Promise<readonly BrowserGrantView[]>
+
+/**
+ * Validate and store one grant request.
+ *
+ * Invalid site, action, or expiry values and a full store return an actionable
+ * refusal instead of throwing. An exact repeat of a stored grant returns that
+ * grant without a second write. Storage failures reject.
+ * @param request - site, action kinds, and optional expiry to store.
+ * @returns the stored or already-present grant view, or the refusal message.
+ */
+@Remote async grant(request: BrowserGrantRequest): Promise<BrowserGrantOutcome>
+
+/**
+ * Delete one grant by id; an unknown id is a no-op.
+ * @param id - grant identity shown by the card.
+ */
+@Remote async revoke(id: string): Promise<void>
+
+/**
+ * Whether a stored grant admits one browser action on a host.
+ *
+ * Reads the open store synchronously from memory, never storage, so the guard
+ * gets a decision without awaiting. Before the domain is open, and after
+ * disposal, every action is denied. The host is trimmed and lowercased here;
+ * an empty host is admitted only by a `*` site grant.
+ * @param host - target host as the guard observed it.
+ * @param kind - concrete browser action the guard is about to perform.
+ * @param at - instant to compare expiries against, in epoch milliseconds; defaults to now.
+ * @returns whether an unexpired grant covers that site and action at that instant.
+ */
+allows(host: string, kind: BrowserActionKind, at: number = Date.now()): boolean
+```
+
+Source: [`packages/experimental/browser-use-permissions/src/index.ts`](../../packages/experimental/browser-use-permissions/src/index.ts)
 
 <a id="ctxbrowseruse--browseruseregistry"></a>
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Autorisations du navigateur",
+    "description": "Des autorisations par site qui permettent à l’agent de modifier des pages, de charger ou de télécharger des fichiers et d’exécuter des scripts."
+  }
+}

@@ -37,7 +37,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
     expect(Math.abs(context.y - output.y)).toBeLessThan(1)
     expect(types.y).toBeGreaterThanOrEqual(Math.max(context.y + context.height, output.y + output.height))
     expect(types.width).toBeGreaterThan(context.width)
-    if (geometry.contentWidth <= 420) {
+    if (geometry.contentWidth <= 432) {
       expect(name.y).toBeGreaterThanOrEqual(id.y + id.height)
       expect(name.width).toBeGreaterThan(id.width)
       expect(context.y).toBeGreaterThanOrEqual(name.y + name.height)
@@ -52,19 +52,7 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       const widths = []
       for (let element: Element | null = region; element !== null; element = element.parentElement) {
         if (element === region || /auto|scroll/.test(getComputedStyle(element).overflowY)) {
-          // Name the widest overhanging descendant so a failure says what to fix, not only by how much.
-          const right = element.getBoundingClientRect().left + element.clientWidth
-          let culprit = ''
-          let reach = right
-          for (const child of element.querySelectorAll('*')) {
-            const edge = child.getBoundingClientRect().right
-            if (edge > reach + 0.5) {
-              reach = edge
-              culprit = `${child.tagName.toLowerCase()}.${child.getAttribute('class') ?? ''}`
-                + ` ${child.getAttribute('aria-label') ?? child.textContent?.slice(0, 24) ?? ''}`
-            }
-          }
-          widths.push({ width: element.clientWidth, scroll: element.scrollWidth, viewport: innerWidth, culprit })
+          widths.push({ width: element.clientWidth, scroll: element.scrollWidth })
         }
         if (element.getAttribute('role') === 'dialog') break
       }
@@ -78,9 +66,14 @@ export async function assertModelInputLayout(page: Page, editor: Locator): Promi
       await check()
     }
     await page.setViewportSize({ width: 1680, height: 1000 })
-    for (const width of [420, 421]) {
+    for (const width of [431, 433]) {
       await entry.evaluate((element, width) => {
+        // The forced width is the entry's content width, which is what its container query reads. Its own padding and
+        // border are dropped so the entry still fits the narrowest column: a classic scrollbar leaves WebKit's column
+        // 445px wide, 2px short of a 433px content width plus that decoration.
         element.style.boxSizing = 'content-box'
+        element.style.padding = '0'
+        element.style.borderWidth = '0'
         element.style.width = `${String(width)}px`
       }, width)
       await check()

@@ -165,6 +165,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'productAnalytics/report': 'owner-only', // owner product analytics
   'productAnalytics/watchPolicy': 'owner-only', // owner product analytics
   'pluginRegistryProbe/fastest': 'owner-only', // owner plugin registry probe
+  'pluginRegistryProbe/settingsSections': 'owner-only', // owner plugin registry settings sections
   'sessionReferenceResolver/candidates': 'owner-only', // owner composer reference resolution
   'skillSources/describe': 'owner-only', // owner local skill inventory and source folders
   'skillSources/setSource': 'owner-only', // owner switches one local source on or off

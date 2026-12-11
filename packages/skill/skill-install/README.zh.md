@@ -17,7 +17,7 @@ kind: "package-reference"
 - [理解实现](#understand-the-implementation)
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
-- [已知限制与待办](#known-limitations-and-deferred-work)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
 -----
@@ -55,9 +55,9 @@ kind: "package-reference"
 
 `kind` 为 `github` 的目录接受读者输入的仓库文本；`recommended` 列出固定仓库；`link` 只在浏览器中打开，Host 从不抓取。本版本没有 skills.sh、SkillsMP 或 skills-hub.ai 的 API 客户端，因此这些行只作为链接条目，并在已知限制中列出。
 
-### 许可与来源
+### 许可与安装记录
 
-技能保留其所在仓库或压缩包自带的许可。安装会复制技能文件夹里的每个文件，包括来源中与 `SKILL.md` 相邻的 `LICENSE.txt`，并把来源写入已安装的 frontmatter：
+技能保留其所在仓库或压缩包自带的许可。安装会复制技能文件夹里的每个文件，包括来源中与 `SKILL.md` 相邻的 `LICENSE.txt`，并把安装记录写入已安装的 frontmatter：
 
 ```yaml
 metadata:
@@ -110,23 +110,23 @@ metadata:
 
 预览、安装和删除都没有影响。目录增加或减少一个已安装技能时会追加替换目录，因此请求中更早的前缀仍然留在缓存中。
 
-## 已知限制与待办
+## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
 - **没有 skills.sh、SkillsMP 或 skills-hub.ai 的 API 客户端。** 审计允许使用它们（skills.sh 仅限链接加仓库粘贴），但本版本把它们作为 `kind: 'link'` 目录行提供：页面在浏览器中打开站点，Host 从不抓取。后续版本会在同一份带类型的 Config 行后加入搜索客户端。
-- **无许可的文件夹按原样复制。** 安装器记录来源，并在存在 `LICENSE.txt` 时复制它；它无法补上仓库本身没有的许可。
+- **无许可的文件夹按原样复制。** 安装器写入安装记录，并在存在 `LICENSE.txt` 时复制它；它无法补上仓库本身没有的许可。
 - **仅支持未认证的 GitHub。** 安装器解析仓库默认分支的头部和文件树，并从 `raw.githubusercontent.com` 读取文件；它不发送令牌，因此 GitHub 每小时 60 次的限制按地址计算，被限流时会以“等一小时”的动作报告。
 - **预览解析会重复。** 确认仓库预览会重新解析文件夹列表，因为预览缓存保存的是计划写入的文件而不是第二份列表。
 - **替换不会保留旧技能除名称以外的开关。** 替换 `pdf` 会保留 `pdf` 的开关条目，因此原本开启的技能在替换后仍然开启。
 - **一个名称对应一个文件夹。** frontmatter 名称不是 kebab-case 的技能会以由它派生的 slug 安装，因此安装名可能与声明名不同。
 
-<a id="dev-note"></a>
 ### 开发备注
 
+<a id="dev-note"></a>
+
 <details>
-<summary>维护者工作上下文 — 点击展开</summary>
+<summary>维护者细节——点击展开</summary>
 
-无。
-
+写入方法名为 `installSkill` 与 `removeSkill`，因为客户端网关拒绝裸名 `install` 与 `remove`：两者都会与每个命名空间服务自带的成员冲突。`remove()` 只删除 frontmatter 带有安装记录的文件夹；skills 文件夹下的其他技能保持不动。预览只存在于 Host 进程中，受 `maxPreviews` 与 `previewTtlMs` 约束，因此重启会丢弃未确认的工作。
 </details>

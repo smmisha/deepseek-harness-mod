@@ -2,7 +2,7 @@
 
 /** Locale keys the page renders. */
 export type FreeChatLocaleKey =
-  | 'title' | 'summary'
+  | 'title' | 'summary' | 'risk'
   | 'models' | 'threads' | 'empty'
   | 'live' | 'idle' | 'generation' | 'turns' | 'updated'
   | 'refresh' | 'reset' | 'resetting' | 'failed' | 'loading'
@@ -12,6 +12,7 @@ export type FreeChatLocaleKey =
 export const en: Record<FreeChatLocaleKey, string> = {
   title: 'Free web chat',
   summary: 'The local proxy that drives the signed-in web chat, the routes it serves, and the web-session generation of every thread.',
+  risk: 'Automating chat.deepseek.com may violate DeepSeek’s terms. DeepSeek can restrict or block the web account you sign in with; use this bridge only if you accept that risk.',
   models: 'Routes',
   threads: 'Threads',
   empty: 'No thread has committed a turn yet.',
@@ -32,6 +33,7 @@ export const en: Record<FreeChatLocaleKey, string> = {
 export const zh: Record<FreeChatLocaleKey, string> = {
   title: '免费网页聊天',
   summary: '驱动已登录网页聊天的本地代理、它提供的路由，以及每个会话的网页会话代次。',
+  risk: '自动操作 chat.deepseek.com 可能违反 DeepSeek 的条款。DeepSeek 可能限制或封禁你登录的网页账号；只有在接受该风险时才使用此桥。',
   models: '路由',
   threads: '会话',
   empty: '还没有会话完成过一轮。',
@@ -52,6 +54,7 @@ export const zh: Record<FreeChatLocaleKey, string> = {
 export const ru: Record<FreeChatLocaleKey, string> = {
   title: 'Бесплатный веб-чат',
   summary: 'Локальный прокси к веб-чату под вашей учётной записью: маршруты, которые он отдаёт, и поколение веб-сессии каждого треда.',
+  risk: 'Автоматизация chat.deepseek.com может нарушать правила DeepSeek. Сервис может ограничить или заблокировать веб-аккаунт, под которым вы входите; используйте этот мост, только если принимаете этот риск.',
   models: 'Маршруты',
   threads: 'Треды',
   empty: 'Пока ни один тред не завершил ход.',
@@ -72,6 +75,7 @@ export const ru: Record<FreeChatLocaleKey, string> = {
 export const ja: Record<FreeChatLocaleKey, string> = {
   title: '無料ウェブチャット',
   summary: 'サインイン済みのウェブチャットを動かすローカルプロキシ、提供するルート、各スレッドのウェブセッション世代を表示します。',
+  risk: 'chat.deepseek.com の自動操作は DeepSeek の規約に違反する可能性があります。DeepSeek はサインイン中のウェブアカウントを制限またはブロックすることがあります。このリスクを受け入れる場合のみ、このブリッジを使用してください。',
   models: 'ルート',
   threads: 'スレッド',
   empty: 'まだターンを完了したスレッドはありません。',
@@ -92,6 +96,7 @@ export const ja: Record<FreeChatLocaleKey, string> = {
 export const es: Record<FreeChatLocaleKey, string> = {
   title: 'Chat web gratuito',
   summary: 'El proxy local que maneja el chat web con sesión iniciada, las rutas que ofrece y la generación de la sesión web de cada hilo.',
+  risk: 'Automatizar chat.deepseek.com puede infringir las condiciones de DeepSeek. DeepSeek puede restringir o bloquear la cuenta web con la que inicias sesión; usa este puente solo si aceptas ese riesgo.',
   models: 'Rutas',
   threads: 'Hilos',
   empty: 'Ningún hilo ha completado un turno todavía.',
@@ -112,6 +117,7 @@ export const es: Record<FreeChatLocaleKey, string> = {
 export const fr: Record<FreeChatLocaleKey, string> = {
   title: 'Chat web gratuit',
   summary: 'Le proxy local qui pilote le chat web connecté, les routes qu’il sert et la génération de session web de chaque fil.',
+  risk: 'Automatiser chat.deepseek.com peut enfreindre les conditions d’utilisation de DeepSeek. DeepSeek peut restreindre ou bloquer le compte web avec lequel vous vous connectez ; n’utilisez ce pont que si vous acceptez ce risque.',
   models: 'Routes',
   threads: 'Fils',
   empty: 'Aucun fil n’a encore terminé de tour.',
@@ -132,6 +138,7 @@ export const fr: Record<FreeChatLocaleKey, string> = {
 export const de: Record<FreeChatLocaleKey, string> = {
   title: 'Kostenloser Web-Chat',
   summary: 'Der lokale Proxy, der den angemeldeten Web-Chat steuert, die Routen, die er bereitstellt, und die Web-Sitzungsgeneration jedes Threads.',
+  risk: 'Die Automatisierung von chat.deepseek.com kann gegen DeepSeeks Bedingungen verstoßen. DeepSeek kann das angemeldete Webkonto einschränken oder sperren; verwenden Sie diese Bridge nur, wenn Sie dieses Risiko akzeptieren.',
   models: 'Routen',
   threads: 'Threads',
   empty: 'Noch hat kein Thread einen Zug abgeschlossen.',
@@ -152,6 +159,7 @@ export const de: Record<FreeChatLocaleKey, string> = {
 export const pt: Record<FreeChatLocaleKey, string> = {
   title: 'Chat web gratuito',
   summary: 'O proxy local que controla o chat web com sessão iniciada, as rotas que ele serve e a geração da sessão web de cada conversa.',
+  risk: 'Automatizar chat.deepseek.com pode violar os termos da DeepSeek. A DeepSeek pode restringir ou bloquear a conta web com que inicia sessão; use esta ponte apenas se aceitar esse risco.',
   models: 'Rotas',
   threads: 'Conversas',
   empty: 'Nenhuma conversa concluiu um turno ainda.',

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
-import { appearanceTile, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 it('keeps settings and expanded plugin dialogs clear of the Windows caption across fullscreen transitions', async () => {
   const scaffold = await launchWebScaffold({
@@ -29,9 +29,10 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       const settingsMask = settings.locator('..').locator(':scope > [aria-hidden="true"]')
       const permissionText = settings.getByText('权限', { exact: true }).locator('..')
       expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe('48px')
-      // The Appearance tiles are equal flexible thirds (each tile is the label around its radio).
-      const tile = appearanceTile(settings, '浅色')
-      expect(await tile.evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
+      // The appearance choice is a radio group whose tiles share equal flexible columns on every
+      // platform; each tile is the label that wraps its native radio.
+      const cubes = settings.getByRole('radiogroup', { name: '外观' }).locator('label')
+      expect(await cubes.first().evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
       for (const fullscreen of [false, true, false]) {
         await page.evaluate(value => document.documentElement.toggleAttribute('data-fullscreen', value), fullscreen)
         const margin = fullscreen ? 24 : 60
@@ -97,7 +98,7 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
         await expect.poll(async () => (await settings.boundingBox())?.y).toBe(platform === 'darwin' ? 68 : 0)
         expect((await settingsMask.boundingBox())?.y).toBe(0)
         expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe(platform === 'darwin' ? '48px' : '16px')
-        expect(await tile.evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
+        expect(await cubes.first().evaluate(el => getComputedStyle(el).flexBasis)).toBe('0px')
         await page.keyboard.press('Escape')
         await settings.waitFor({ state: 'hidden' })
       }

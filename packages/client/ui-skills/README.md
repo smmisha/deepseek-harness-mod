@@ -57,7 +57,7 @@ Every mark is one 20px box in `--dsw-alias-label-secondary`, so both themes and 
 | OpenAI Codex | Official OpenAI mark | https://openai.com/brand | OpenAI trademark, used for identification only under https://openai.com/brand. Unmodified, never more prominent than our own UI, no endorsement implied. |
 | GitHub | Official GitHub mark | https://brand.github.com | GitHub® trademark of GitHub, Inc., used per the GitHub Logo Policy (https://docs.github.com/en/site-policy/other-site-policies/github-logo-policy). No octocat as product identity, no partnership implied. |
 | GitHub Copilot | Official GitHub mark | https://brand.github.com | The GitHub product lockup is the Copilot mark; the same GitHub Logo Policy conditions apply. |
-| OpenCode | Official OpenCode mark | https://github.com/anomalyco/opencode (`dev`, `.github/assets/logo-ornate-dark.svg`) | MIT. Copyright (c) 2025 opencode; the copyright and permission notice is kept in [`src/client/assets/opencode.svg`](src/client/assets/opencode.svg). Unmodified, no endorsement implied. |
+| OpenCode | Official OpenCode mark | https://github.com/anomalyco/opencode (`dev`, `.github/assets/logo-ornate-dark.svg`) | MIT. Copyright (c) 2025 opencode; the copyright and permission notice is kept in [`src/client/contract/assets/opencode.svg`](src/client/contract/assets/opencode.svg). Unmodified, no endorsement implied. |
 | Claude Code | Monogram drawn here | — | Anthropic publishes no mark grant, so no Anthropic or Claude mark is bundled. "Claude Code" is a trademark of Anthropic PBC; not affiliated with or endorsed by Anthropic. |
 | Gemini CLI | Monogram drawn here | — | Google's permission chain is partner-gated and `google-gemini/gemini-cli` ships no logo asset, so no Google mark is bundled. Gemini is a trademark of Google LLC. |
 | Google Antigravity | Monogram drawn here | — | `antigravity.google/brand` returns 404; no Google mark is bundled. Not affiliated with Google. |
@@ -96,7 +96,7 @@ Appending the replacement catalog keeps the earlier prefix; the changed entries 
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Three catalogs are link-only.** skills.sh, SkillsMP, and skills-hub.ai open in the browser because this release ships no client for their APIs; only a pasted `owner/repo` and the recommended repository are read by the Host.
-- **The install record comes from the installer.** The repository, commit, and install date render only when a skill was installed through this tab or another installer that records them in the skill's frontmatter metadata.
+- **The install record is installer-written.** The repository, commit, and install date render only when a skill was installed through this tab or another installer that wrote them into the skill's frontmatter metadata.
 - **The description toggle has a fixed budget.** Rows expand from two lines to three; a longer description is read in the detail panel. The control is offered whenever a description exists rather than measured per row.
 - **A skill body is never read by this tab.** Descriptions come from frontmatter, and a body-only edit does not change the row.
 - **The write is unconditional (no revision fence).** Two simultaneous toggles overwrite each other; a source write disables the switches below it while it is in flight.

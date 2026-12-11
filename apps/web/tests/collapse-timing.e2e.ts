@@ -12,7 +12,7 @@ import {
   assertFixtureInventory, captureStableAria, compareOrRefreshGolden, fixtureUserPrompts,
   launchWebScaffold, parseSeedFixture, readPersistedEvents, seedSession, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { newEnglishPage, openSettings, pinBrowserClock, pinHostClock, saveFailureShot, WEB_FIXTURE_TIME, writeComposerDraft, ACCOUNT_MENU } from './support.ts'
+import { newEnglishPage, openGeneralSettings, pinBrowserClock, pinHostClock, saveFailureShot, WEB_FIXTURE_TIME, writeComposerDraft } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/collapse-timing', import.meta.url))
 const SEED = fileURLToPath(new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url))
@@ -66,7 +66,7 @@ describe.skipIf(MODE === 'record')('web e2e: recorded collapse timing', () => {
     if (MODE !== 'record') await pinBrowserClock(page)
     tripwire = watchConsole(page)
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
-    await page.getByRole('button', { name: ACCOUNT_MENU.en }).waitFor()
+    await page.getByRole('button', { name: /account menu|more account options/iu }).waitFor()
   })
 
   afterAll(async () => {
@@ -84,7 +84,7 @@ describe.skipIf(MODE === 'record')('web e2e: recorded collapse timing', () => {
   })
 
   async function selectPreference(title: string, choice: string): Promise<void> {
-    await openSettings(page, 'en')
+    await openGeneralSettings(page, 'en')
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     const row = dialog.getByText(title, { exact: true }).locator('../..')
     await row.getByRole('button').click()

@@ -321,7 +321,7 @@ describe('web e2e: live-turn interactions (cancel / error / retry)', () => {
         if (style === null) element.removeAttribute('style')
         else element.setAttribute('style', style)
       }, originalStyle)
-      await stopImmediately(page)
+      await page.getByRole('button', { name: 'Finish step, then stop', exact: true }).click()
       await settled
     }
     expect(tripwire.pageErrors).toEqual([])

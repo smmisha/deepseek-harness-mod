@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Browser control",
+    "description": "The agent opens Chrome and works with pages: navigation, clicks, text input, and snapshots.",
+    "detail": "docs/DETAIL.md"
+  }
+}

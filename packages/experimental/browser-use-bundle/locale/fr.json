@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Contrôle du navigateur",
+    "description": "L’agent ouvre Chrome et agit sur les pages : navigation, clics, saisie de texte et captures.",
+    "detail": "docs/DETAIL.md"
+  }
+}

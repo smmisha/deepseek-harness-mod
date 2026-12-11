@@ -112,7 +112,7 @@ describe('ui-settings-general apply', () => {
     expect(generalLabel(c)).toBe('通用设置')
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
     // The shared developer-tool control belongs to General; onboarding remains feature-owned.
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version', 'support-project'])
     expect(c.ctx.slots.entries('settings.onboarding').filter(row => row.locale === NS)).toEqual([])
     const developer = developerToolsRowOf(c)
     expect(developer.hooks.developerTools).toBe(c.ctx.configForms.developerTools.enabled)
@@ -343,7 +343,7 @@ describe('ui-settings-general apply', () => {
       'language', 'appearance', 'palette', 'accent', 'font-size', 'message-layout', 'bubble-width', 'motion',
     ]
     const { c } = await client(mock, start)
-    const face = (generalEntry(c).inject!() as object) as GeneralSectionInjected
+    const face = (generalEntry(c).inject as () => Pick<GeneralSectionInjected, 'hooks'>)()
     const groups = face.hooks.groups
     const first = groups.getSnapshot()
     expect(first.map(group => group.id)).toEqual(['interface', 'work'])
@@ -352,7 +352,7 @@ describe('ui-settings-general apply', () => {
     expect(first[0]!.items).toEqual(INTERFACE_ROWS)
     expect(first[1]!.items).toEqual([
       'permission', 'transcript-view', 'developer-tools', 'shortcuts',
-      'link-opening', 'composer-enter', 'performance-usage', 'current-version',
+      'link-opening', 'composer-enter', 'performance-usage', 'current-version', 'support-project',
     ])
     // The projection is cached between ledger versions.
     expect(groups.getSnapshot()).toBe(first)
@@ -372,7 +372,7 @@ describe('ui-settings-general apply', () => {
     expect(next[0]!.items).toEqual(INTERFACE_ROWS)
     expect(next[1]!.items).toEqual([
       'permission', 'unordered-row', 'transcript-view', 'developer-tools', 'shortcuts',
-      'link-opening', 'composer-enter', 'performance-usage', 'session-log', 'current-version',
+      'link-opening', 'composer-enter', 'performance-usage', 'session-log', 'current-version', 'support-project',
     ])
     off()
     dispose()
@@ -389,7 +389,7 @@ describe('ui-settings-general apply', () => {
       expect(ownEntries(c, name)[0]).not.toBe(before[index])
     })
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version', 'support-project'])
     // The recovered registrations still ride the locale path.
     const english = localeView('en', 1)
     const chinese = localeView('zh', 2)

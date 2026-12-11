@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for im.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/subsystems/im.md
+/im-bridge:
+  en: 75612253538b6d4d
+  zh: 41a93cabd5e94dea
+/im-bridge/summary:
+  en: 00dbe9b8e10b7f96
+  zh: 1721cd500ded3eb7
+/im-bridge/table-of-contents:
+  en: 3de4cd1a62914f00
+  zh: cb64204c3a909962
+/im-bridge/vocabulary:
+  en: 1236a305d0fe95df
+  zh: 174de025ee32f795
+/im-bridge/connections-and-credentials:
+  en: 52bf0243a6f93468
+  zh: 0eaa95adcb33667f
+/im-bridge/senders-and-chat-binding:
+  en: 5b5bfe1a7c9268a0
+  zh: 96cd77b980fac92f
+/im-bridge/turn-transport:
+  en: 66811835b2f2dd65
+  zh: 310012dadb96833e
+/im-bridge/persistence:
+  en: 7571c335610b1415
+  zh: e7c9b5b70100efc5
+/im-bridge/limits:
+  en: 718d2bd8864faa6a
+  zh: aefcb83994b3caab

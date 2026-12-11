@@ -756,7 +756,7 @@ export const fr = {
   detailDescription: 'Description',
   detailPath: 'Chemin',
   detailFiles: 'Fichiers',
-  detailOrigin: 'Origine',
+  detailOrigin: 'Installée depuis',
   copyPath: 'Copier le chemin',
   copied: 'Copié',
   descFrom: 'depuis SKILL.md',

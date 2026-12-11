@@ -196,9 +196,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@deepseek-ai/dsh-action-cards` | yes | Optional action cards below answers: one shared proposal tool, card state, user actions and status notices |
+| `@deepseek-ai/dsh-browser-use-permissions` | no | Site-scoped browser action grants: list, add, and revoke approvals that let the agent change pages |
 | `@deepseek-ai/dsh-client-ui-action-cards` | no | Action cards below completed answers: the shared card frame, kind bodies and the compact tool row |
+| `@deepseek-ai/dsh-client-ui-browser-use` | no | Plugins-page card that lists and edits browser action permissions |
 | `@deepseek-ai/dsh-client-ui-connectors` | no | MCP connectors card on the Plugins page: server list, state, restart, probe, and enablement |
 | `@deepseek-ai/dsh-client-ui-creation-recommendations` | no | Body of the personalized page card: location choice, creation progress, Undo and Restore |
+| `@deepseek-ai/dsh-client-ui-im` | no | Plugins-page card that connects messenger platforms to harness Sessions |
 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | no | Official plugin card body with catalog text and enabling |
 | `@deepseek-ai/dsh-creation-recommendations` | no | Create persistent removable interface plugins from explicit conversation needs |
 | `@deepseek-ai/dsh-cua` | no | Shared Computer Use application objects, authorization, and logged tool execution |
@@ -233,6 +236,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-freechat` | yes | Free web chat bridge: a local OpenAI-compatible proxy over a single-session DeepSeek web chat, with local thread memory, automatic session rotation, and a prompt-level tool bridge for MCP connectors |
 | `@deepseek-ai/dsh-hooks-claude-code` | yes | Bridge plugin: run a Claude Code hooks.json / settings hook config on the DeepSeek Harness interception seams |
 | `@deepseek-ai/dsh-hooks-codex` | yes | Bridge plugin: run a Codex hooks.json hook config on the DeepSeek Harness interception seams |
+| `@deepseek-ai/dsh-im` | yes | Bridge external messenger chats to harness Sessions with per-chat queues and owner-approved senders |
 | `@deepseek-ai/dsh-mcp-oauth` | yes | OAuth sign-in for MCP connectors with a loopback callback and a local token gateway |
 | `@deepseek-ai/dsh-plugin-recommendations` | no | Official plugin suggestions with explicit user activation and persistent conversation decisions |
 | `@deepseek-ai/dsh-session-title-all-prompts-llm` | yes | All-user-messages LLM provider plugin for DeepSeek Harness session titles |

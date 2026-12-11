@@ -82,7 +82,7 @@ export class ModelRegistry {
 
   /**
    * Every playable model, overrides applied.
-   * @returns the built-in models merged with the configured overrides.
+   * @returns the playable descriptors in catalog order.
    */
   list(): readonly ModelDescriptor[] {
     return this.models

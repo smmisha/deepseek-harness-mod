@@ -6,6 +6,7 @@
  * experimental name only through this map.
  */
 export const EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS: Readonly<Record<string, string>> = {
+  'packages/experimental/browser-use-bundle': '@deepseek-ai/dsh-browser-use-bundle',
   'packages/experimental/cua': '@deepseek-ai/dsh-cua',
   'packages/experimental/cua-bundle': '@deepseek-ai/dsh-cua-bundle',
   'packages/experimental/cua-windows': '@deepseek-ai/dsh-cua-windows',
@@ -24,7 +25,9 @@ export const EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS: Readonly<Record<string, strin
   'packages/experimental/client-ui-action-cards': '@deepseek-ai/dsh-client-ui-action-cards',
   'packages/experimental/creation-recommendations': '@deepseek-ai/dsh-creation-recommendations',
   'packages/experimental/freechat': '@deepseek-ai/dsh-freechat',
+  'packages/experimental/freechat-bundle': '@deepseek-ai/dsh-freechat-bundle',
   'packages/experimental/usage': '@deepseek-ai/dsh-usage',
+  'packages/experimental/usage-bundle': '@deepseek-ai/dsh-usage-bundle',
   'packages/experimental/client-ui-creation-recommendations': '@deepseek-ai/dsh-client-ui-creation-recommendations',
   'packages/experimental/plugin-recommendations': '@deepseek-ai/dsh-plugin-recommendations',
   'packages/experimental/client-ui-plugin-recommendations': '@deepseek-ai/dsh-client-ui-plugin-recommendations',
@@ -32,6 +35,11 @@ export const EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS: Readonly<Record<string, strin
   'packages/experimental/client-ui-connectors': '@deepseek-ai/dsh-client-ui-connectors',
   'packages/experimental/connectors-bundle': '@deepseek-ai/dsh-connectors-bundle',
   'packages/experimental/mcp-oauth': '@deepseek-ai/dsh-mcp-oauth',
+  'packages/experimental/im': '@deepseek-ai/dsh-im',
+  'packages/experimental/client-ui-im': '@deepseek-ai/dsh-client-ui-im',
+  'packages/experimental/im-bundle': '@deepseek-ai/dsh-im-bundle',
+  'packages/experimental/browser-use-permissions': '@deepseek-ai/dsh-browser-use-permissions',
+  'packages/experimental/client-ui-browser-use': '@deepseek-ai/dsh-client-ui-browser-use',
 } satisfies Record<`packages/experimental/${string}`, `@deepseek-ai/dsh-${string}`>
 
 /** Legacy npm namespace, allowed only in `LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES`. */

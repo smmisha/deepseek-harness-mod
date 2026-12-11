@@ -219,6 +219,14 @@ export interface TurnEndReasonMap {
   /** At least one step reached its output-token ceiling, even if a plugin continued the turn. */
   'max-tokens': { kind: 'max-tokens' }
   /**
+   * A configured reasoning-phase ceiling stopped the model call. `limit` names
+   * the ceiling and `value` is its configured threshold: seconds since the
+   * call's first reasoning delta, or estimated tokens (reasoning text length
+   * divided by four). The recorded assistant prefix is marked `interrupted`,
+   * and the turn ends at this step regardless of queued continuation input.
+   */
+  'reasoning-limit': { kind: 'reasoning-limit'; limit: 'seconds' | 'tokens'; value: number }
+  /**
    * A graceful stop request closed the turn at its current step boundary. The
    * in-flight model response and the tool batch it requested settled and were
    * recorded, so the step's assistant message is complete and never marked

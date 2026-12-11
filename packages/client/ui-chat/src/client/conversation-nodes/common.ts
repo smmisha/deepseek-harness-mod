@@ -8,15 +8,15 @@ import type { ChatGroupTree } from '../contract/group-tree.ts'
 
 /**
  * Relative positions in one durable event's seq neighborhood: interrupted
- * Assistant, its follow-up Nodes, then follow-ups to an ordinary final. The
- * max-tokens notice sits between a closing Assistant and the turn-tail so the
+ * Assistant, its follow-up Nodes, then follow-ups to an ordinary final. A
+ * turn-end notice sits between a closing Assistant and the turn-tail so the
  * tail stays the turn's last node and keeps its branch action enabled.
  */
 export const CHAT_SYNTHETIC_SEQ_OFFSETS = {
   interruptedAssistant: -0.9,
   interruptedFollowup: -0.8,
   processControl: -0.1,
-  maxTokensNotice: 0.05,
+  turnNotice: 0.05,
   finalizedFollowup: 0.1,
 } as const
 
@@ -38,6 +38,35 @@ export function locationCoordinates(location: ConversationLocation): { turn?: nu
   if (location.kind === 'step') return { turn: location.turn.turn, step: location.step.step }
   if (location.kind === 'turn') return { turn: location.turn.turn }
   return {}
+}
+
+/**
+ * Read the last Step number a Location resolves within its Turn.
+ * @param context - assembled Context.
+ * @returns the turn's last known Step, or 0 when the Location is unresolved.
+ */
+export function lastTurnStep(context: ConversationNodeContext): number {
+  const location = context.start?.location ?? context.matches[0]?.location
+  if (location?.kind !== 'turn' && location?.kind !== 'step') return 0
+  return location.turn.steps.at(-1)?.step ?? 0
+}
+
+/**
+ * Anchor a turn-end notice between the closing Assistant and the turn-tail so
+ * the tail stays the turn's last Chat node and keeps its branch action
+ * enabled. Without a closing text Assistant there is no branch action to
+ * protect, and the turn/end seq keeps the notice at its position.
+ * @param context - assembled notice Context.
+ * @param seq - seq of the owning turn/end event.
+ * @returns the sortable render position.
+ */
+export function turnNoticeAnchor(context: ConversationNodeContext, seq: number): number {
+  const location = context.start?.location ?? context.matches[0]?.location
+  if (location?.kind !== 'turn' && location?.kind !== 'step') return seq
+  const closing = location.turn.data.get('turn-tail')?.closing
+  return closing === null || closing === undefined
+    ? seq
+    : closing.finalNode.seq + CHAT_SYNTHETIC_SEQ_OFFSETS.turnNotice
 }
 
 /**

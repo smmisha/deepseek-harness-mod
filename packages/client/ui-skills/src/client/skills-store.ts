@@ -19,8 +19,8 @@ export interface SkillsStoreState {
   grouping: SkillsGrouping
 }
 
-/** Draft mutations the Skills tab dispatches. */
-type SkillsStoreActions = {
+/** The Skills store's write set. */
+type SkillsActions = {
   toggleGroup: (draft: SkillsStoreState, id: string) => void
   select: (draft: SkillsStoreState, id: string | null) => void
   setGrouping: (draft: SkillsStoreState, grouping: SkillsGrouping) => void
@@ -30,8 +30,8 @@ type SkillsStoreActions = {
  * Create the Skills tab's interaction state.
  * @returns the registration-owned store handle.
  */
-export function createSkillsStore(): EngineStoreHandle<SkillsStoreState, SkillsStoreActions> {
-  return defineStore({
+export function createSkillsStore(): EngineStoreHandle<SkillsStoreState, SkillsActions> {
+  return defineStore<SkillsStoreState, SkillsActions>({
     init: (): SkillsStoreState => ({ collapsed: [], selected: null, grouping: 'categories' }),
     actions: {
       toggleGroup: (draft, id: string) => {

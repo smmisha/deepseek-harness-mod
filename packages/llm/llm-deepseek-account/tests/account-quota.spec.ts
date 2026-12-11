@@ -82,3 +82,22 @@ it('still expires the stored credential on an account-route 401', async () => {
   })
   expect(rejectToken.mock.calls).toEqual([['account-token']])
 })
+
+it('refuses the account route before any request when no token is stored', async () => {
+  vi.stubEnv('DEEPSEEK_API_KEY', 'fixture-api-key')
+  const ctx = await routeFor(undefined, 'deepseek-account')
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(messagesOnly(() => new Response('{}', { status: 200 })))
+  await expect(finishOf(ctx, 'deepseek-account')).resolves.toMatchObject({
+    kind: 'error', failure: { code: 'ACCOUNT_SIGN_IN_REQUIRED' },
+  })
+  expect(fetchSpy.mock.calls.some(([input]) => new URL(input instanceof Request ? input.url : input).pathname !== '/models')).toBe(false)
+})
+
+it('leaves a non-401 request failure unclassified on the account route', async () => {
+  vi.stubEnv('DEEPSEEK_API_KEY', 'fixture-api-key')
+  const ctx = await routeFor('account-token', 'deepseek-account')
+  vi.spyOn(globalThis, 'fetch').mockImplementation(messagesOnly(() => new Response('server exploded', { status: 500 })))
+  const finish = await finishOf(ctx, 'deepseek-account')
+  expect(finish).toMatchObject({ kind: 'error' })
+  if (finish.kind === 'error') expect(finish.failure.code).not.toBe('ACCOUNT_TOKEN_INVALID')
+})

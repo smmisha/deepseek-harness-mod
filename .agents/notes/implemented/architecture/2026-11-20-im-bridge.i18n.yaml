@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-20-im-bridge.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-11-20-im-bridge.md
+/agent-note-messenger-chats-become-harness-sessions-through-one-im-bridge-service:
+  en: b422cd4a26089b7c
+  zh: acc72eac7294068e
+/agent-note-messenger-chats-become-harness-sessions-through-one-im-bridge-service/problem:
+  en: aed01951a15cd883
+  zh: b94a1f07b684f7f3
+/agent-note-messenger-chats-become-harness-sessions-through-one-im-bridge-service/decision:
+  en: e126148e05cb74ed
+  zh: 3e7660860f00c487
+/agent-note-messenger-chats-become-harness-sessions-through-one-im-bridge-service/alternatives-considered:
+  en: 080926a6bda3cc71
+  zh: 65db769ea9e7f8a8
+/agent-note-messenger-chats-become-harness-sessions-through-one-im-bridge-service/consequences:
+  en: a1fea890cf780eff
+  zh: 9c061bb2aec69511

@@ -554,6 +554,36 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'browserPermissions',
+    summary: 'Browser permission store behind the `browserPermissions` Remote.',
+    description: 'Browser permission store behind the `browserPermissions` Remote.\n\nThe storage domain opens in the background on construction, so allows answers from memory without awaiting storage; it denies every action until the domain is open and after the plugin is disposed.',
+    methods: [
+      {
+        signature: '@Remote async list(): Promise<readonly BrowserGrantView[]>',
+        description: 'List active grants, deleting expired records best-effort.\n\nViews arrive newest first; equal creation times order by ascending grant id, so the order is stable. A failed prune is logged and the active grants are still returned.',
+        parameters: [],
+        returns: 'client-safe views of the unexpired grants.',
+      },
+      {
+        signature: '@Remote async grant(request: BrowserGrantRequest): Promise<BrowserGrantOutcome>',
+        description: 'Validate and store one grant request.\n\nInvalid site, action, or expiry values and a full store return an actionable refusal instead of throwing. An exact repeat of a stored grant returns that grant without a second write. Storage failures reject.',
+        parameters: [{ name: 'request', description: 'site, action kinds, and optional expiry to store.' }],
+        returns: 'the stored or already-present grant view, or the refusal message.',
+      },
+      {
+        signature: '@Remote async revoke(id: string): Promise<void>',
+        description: 'Delete one grant by id; an unknown id is a no-op.',
+        parameters: [{ name: 'id', description: 'grant identity shown by the card.' }],
+      },
+      {
+        signature: 'allows(host: string, kind: BrowserActionKind, at: number = Date.now()): boolean',
+        description: 'Whether a stored grant admits one browser action on a host.\n\nReads the open store synchronously from memory, never storage, so the guard gets a decision without awaiting. Before the domain is open, and after disposal, every action is denied. The host is trimmed and lowercased here; an empty host is admitted only by a `*` site grant.',
+        parameters: [{ name: 'host', description: 'target host as the guard observed it.' }, { name: 'kind', description: 'concrete browser action the guard is about to perform.' }, { name: 'at', description: 'instant to compare expiries against, in epoch milliseconds; defaults to now.' }],
+        returns: 'whether an unexpired grant covers that site and action at that instant.',
+      },
+    ],
+  },
+  {
     key: 'browserUse',
     summary: 'Owns one optional provider registration in the shared browser-use service.',
     description: 'Owns one optional provider registration in the shared browser-use service.',
@@ -1929,6 +1959,41 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'im',
+    summary: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    description: 'IM bridge service backing the generated `ctx.remote.im` namespace.',
+    methods: [
+      {
+        signature: '@Remote async status(): Promise<ImStatus>',
+        description: 'Report the card snapshot.',
+        parameters: [],
+        returns: 'platforms, connections, sender decisions, and the workspace.',
+      },
+      {
+        signature: '@Remote async connect(request: ImConnectRequest): Promise<ImConnectOutcome>',
+        description: 'Validate, store, and start one platform connection.',
+        parameters: [{ name: 'request', description: 'platform and submitted fields.' }],
+        returns: 'the account or the failure text.',
+      },
+      {
+        signature: '@Remote async disconnect(platform: ImPlatformId): Promise<void>',
+        description: 'Stop and forget one platform connection.',
+        parameters: [{ name: 'platform', description: 'platform identity.' }],
+      },
+      {
+        signature: '@Remote async decideSender(request: ImDecideSenderRequest): Promise<void>',
+        description: 'Approve or reject one sender.',
+        parameters: [{ name: 'request', description: 'platform, sender, and decision.' }],
+      },
+      {
+        signature: '@Remote async setWorkspace(request: ImWorkspaceRequest): Promise<ImWorkspaceOutcome>',
+        description: 'Persist the Session workspace the bridge creates IM Sessions in.',
+        parameters: [{ name: 'request', description: 'absolute directory, or \'\' to restore the default.' }],
+        returns: 'whether the value was accepted.',
+      },
+    ],
+  },
+  {
     key: 'inspector',
     summary: 'Shared Host/Client service façade over the realm\'s source publisher.',
     description: 'Shared Host/Client service façade over the realm\'s source publisher.',
@@ -2664,8 +2729,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'pluginRegistryProbe',
-    summary: 'Compares public registry responses on the Host; the Client owns the initial selection.',
-    description: 'Compares public registry responses on the Host; the Client owns the initial selection.',
+    summary: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
+    description: 'Compares public registry responses and serves the Settings-section rules; the Client owns the initial selection.',
     methods: [
       {
         signature: '@Remote async fastest(): Promise<string | null>',
@@ -2673,6 +2738,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
         returns: 'the first registry with a successful response, or null when disabled or neither responds successfully; results are cached.',
         throws: ['rejects when the service has been unloaded.'],
+      },
+      {
+        signature: '@Remote settingsSections(): Promise<SettingsSection[]>',
+        description: 'Read the bundles whose configuration also opens as a Settings section.',
+        parameters: [],
+        returns: 'the configured `{ package, label }` rules, in Settings order.',
       },
     ],
   },
@@ -6281,6 +6352,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
   },
   {
+    name: 'BrowserActionKind',
+    declaration: 'export type BrowserActionKind = \'page\' | \'upload\' | \'download\' | \'script\';',
+  },
+  {
+    name: 'BrowserGrantKind',
+    declaration: 'export type BrowserGrantKind = BrowserActionKind | \'*\';',
+  },
+  {
+    name: 'BrowserGrantOutcome',
+    declaration: 'export type BrowserGrantOutcome = {\n    readonly ok: true;\n    readonly grant: BrowserGrantView;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'BrowserGrantRequest',
+    declaration: 'export interface BrowserGrantRequest {\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n}',
+  },
+  {
+    name: 'BrowserGrantView',
+    declaration: 'export interface BrowserGrantView {\n    readonly id: string;\n    readonly site: string;\n    readonly kinds: readonly BrowserGrantKind[];\n    readonly until?: number | undefined;\n    readonly createdAt: number;\n}',
+  },
+  {
     name: 'BrowserUseProviderName',
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
   },
@@ -7277,10 +7368,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
   },
   {
-    name: 'GrantRecord',
-    declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
-  },
-  {
     name: 'HarnessError',
     declaration: 'export class HarnessError extends Error {\n    readonly code: string;\n    constructor(message: string, code: string, options?: ErrorOptions);\n}',
   },
@@ -7343,6 +7430,58 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ImageVariantId',
     declaration: 'export type ImageVariantId = Branded<\'ImageVariantId\'>;',
+  },
+  {
+    name: 'ImConnectionState',
+    declaration: 'export type ImConnectionState = \'off\' | \'connecting\' | \'ready\' | \'reconnecting\' | \'error\';',
+  },
+  {
+    name: 'ImConnectionView',
+    declaration: 'export interface ImConnectionView {\n    readonly platform: ImPlatformId;\n    readonly state: ImConnectionState;\n    readonly account?: string;\n    readonly error?: string;\n    readonly qr?: ImQrCode;\n    readonly pending: readonly ImSenderView[];\n    readonly approved: readonly ImSenderView[];\n}',
+  },
+  {
+    name: 'ImConnectOutcome',
+    declaration: 'export type ImConnectOutcome = {\n    readonly ok: true;\n    readonly account: string;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImConnectRequest',
+    declaration: 'export interface ImConnectRequest {\n    readonly platform: ImPlatformId;\n    readonly fields: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'ImDecideSenderRequest',
+    declaration: 'export interface ImDecideSenderRequest {\n    readonly platform: ImPlatformId;\n    readonly senderId: string;\n    readonly approved: boolean;\n}',
+  },
+  {
+    name: 'ImFieldSpec',
+    declaration: 'export interface ImFieldSpec {\n    readonly key: string;\n    readonly secret: boolean;\n}',
+  },
+  {
+    name: 'ImPlatformId',
+    declaration: 'export type ImPlatformId = \'telegram\' | \'discord\' | \'slack\' | \'qq\' | \'dingtalk\' | \'feishu\' | \'wecom\' | \'weixin\';',
+  },
+  {
+    name: 'ImPlatformInfo',
+    declaration: 'export interface ImPlatformInfo {\n    readonly id: ImPlatformId;\n    readonly fields: readonly ImFieldSpec[];\n    readonly available: boolean;\n}',
+  },
+  {
+    name: 'ImQrCode',
+    declaration: 'export interface ImQrCode {\n    readonly image: string;\n    readonly expiresAt: number;\n}',
+  },
+  {
+    name: 'ImSenderView',
+    declaration: 'export interface ImSenderView {\n    readonly senderId: string;\n    readonly name: string;\n    readonly requestedAt: number;\n}',
+  },
+  {
+    name: 'ImStatus',
+    declaration: 'export interface ImStatus {\n    readonly platforms: readonly ImPlatformInfo[];\n    readonly connections: readonly ImConnectionView[];\n    readonly workspaceDir: string;\n}',
+  },
+  {
+    name: 'ImWorkspaceOutcome',
+    declaration: 'export type ImWorkspaceOutcome = {\n    readonly ok: true;\n} | {\n    readonly ok: false;\n    readonly message: string;\n};',
+  },
+  {
+    name: 'ImWorkspaceRequest',
+    declaration: 'export interface ImWorkspaceRequest {\n    readonly workspaceDir: string;\n}',
   },
   {
     name: 'IncompatiblePlugin',
@@ -9653,6 +9792,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SettingsSecretView {\n    path: string[];\n    set: boolean;\n}',
   },
   {
+    name: 'SettingsSection',
+    declaration: 'export interface SettingsSection {\n    package: string;\n    label: string;\n}',
+  },
+  {
     name: 'ShareAccess',
     declaration: 'export interface ShareAccess {\n    readonly mode: \'open\' | \'selected\';\n    readonly selected: readonly ShareAccessSelection[];\n    readonly deploymentAllowedSubjectIds: readonly string[];\n    readonly shareAllowedSubjectIds: readonly string[];\n    readonly broadenedByDeploymentSubjects: boolean;\n    readonly identityKeyAcl: true;\n}',
   },
@@ -10526,7 +10669,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TurnEndReasonMap',
-    declaration: 'export interface TurnEndReasonMap {\n    completed: {\n        kind: \'completed\';\n    };\n    aborted: {\n        kind: \'aborted\';\n        reason: TurnEndCancelCause;\n    };\n    blocked: {\n        kind: \'blocked\';\n    };\n    error: {\n        kind: \'error\';\n        error: LlmFailure;\n    };\n    \'max-tokens\': {\n        kind: \'max-tokens\';\n    };\n    stopped: {\n        kind: \'stopped\';\n    };\n    interrupted: {\n        kind: \'interrupted\';\n    };\n    forked: {\n        kind: \'forked\';\n    };\n}',
+    declaration: 'export interface TurnEndReasonMap {\n    completed: {\n        kind: \'completed\';\n    };\n    aborted: {\n        kind: \'aborted\';\n        reason: TurnEndCancelCause;\n    };\n    blocked: {\n        kind: \'blocked\';\n    };\n    error: {\n        kind: \'error\';\n        error: LlmFailure;\n    };\n    \'max-tokens\': {\n        kind: \'max-tokens\';\n    };\n    \'reasoning-limit\': {\n        kind: \'reasoning-limit\';\n        limit: \'seconds\' | \'tokens\';\n        value: number;\n    };\n    stopped: {\n        kind: \'stopped\';\n    };\n    interrupted: {\n        kind: \'interrupted\';\n    };\n    forked: {\n        kind: \'forked\';\n    };\n}',
   },
   {
     name: 'TurnStartInput',

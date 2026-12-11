@@ -16,7 +16,7 @@ import {
   assertFixtureInventory, captureExpandedTurnProcessAria, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, expectTooltipOnTop, newEnglishPage, saveFailureShot, stopImmediately } from './support.ts'
+import { connectFreshWorkspace, expectTooltipOnTop, newEnglishPage, saveFailureShot } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/queue-actions', import.meta.url))
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/live-interactions/session.v3.jsonl', import.meta.url))
@@ -288,8 +288,16 @@ describe('web e2e: queue row actions', () => {
     const stopButton = page.getByRole('button', { name: 'Finish step, then stop' })
     await stopButton.hover()
     await page.getByRole('tooltip', { name: 'Finish step, then stop Esc Esc', exact: true }).waitFor()
-    // Esc Esc and the main button finish the step first; the held stream needs the immediate stop.
-    await stopImmediately(page, method === 'button' ? 'pointer' : 'keyboard')
+    // The hung model call never reaches a step boundary, so this scenario takes
+    // the caret menu's immediate stop in either gesture form.
+    if (method === 'button') await page.getByRole('button', { name: 'Stop options' }).click()
+    else {
+      await page.getByRole('button', { name: 'Stop options' }).focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+    }
+    if (method === 'button') await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
     await firstSettled
     await expect.poll(() => page.getByRole('button', { name: 'Finish step, then stop' }).count())
       .toBe(0)
@@ -407,7 +415,8 @@ describe('web e2e: queue row actions', () => {
     await expect.poll(() => page.locator('[data-queue-dock]').count(), { timeout: 10_000 }).toBe(0)
     await page.getByRole('button', { name: 'Clear goal' }).click()
     await expect.poll(() => page.locator('[data-goal-bar]').count(), { timeout: 10_000 }).toBe(0)
-    await stopImmediately(page)
+    await page.getByRole('button', { name: 'Stop options' }).click()
+    await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
     await settled
 
     expect(turnEndReasons(sessionEvents)).toEqual(['aborted'])
@@ -451,7 +460,9 @@ describe('web e2e: queue row actions', () => {
     await input.fill(REMOVE)
     await input.press('Enter')
     await page.getByRole('button', { name: 'Remove queued message', disabled: false }).waitFor({ timeout: 10_000 })
-    await stopImmediately(page)
+    // The hung round cannot reach a graceful boundary; stop it immediately.
+    await page.getByRole('button', { name: 'Stop options' }).click()
+    await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
     await page.getByRole('button', { name: 'Resume goal' }).waitFor({ timeout: 10_000 })
 
     // Resuming queues the next round behind that human prompt, which runs first.
@@ -459,7 +470,8 @@ describe('web e2e: queue row actions', () => {
     await expect.poll(() => existsSync(humanReady), { timeout: 15_000 }).toBe(true)
     await expect.poll(() => page.locator('[data-queue-dock] li', { hasText: '<goal_round>' }).count(), { timeout: 10_000 })
       .toBe(1)
-    await stopImmediately(page)
+    await page.getByRole('button', { name: 'Stop options' }).click()
+    await page.getByRole('menuitem', { name: 'Stop immediately' }).click()
     await expect.poll(() => stop.count(), { timeout: 10_000 }).toBe(0)
     await expect.poll(() => page.locator('[data-queue-dock]').count(), { timeout: 10_000 }).toBe(0)
 

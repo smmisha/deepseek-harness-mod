@@ -23,14 +23,13 @@ export interface GuestSelectors {
   readonly newChatButton: string
 }
 
+/** Default budget for one web-chat answer; long enough for reasoning, short enough to fail visibly. */
+export const DEFAULT_ANSWER_TIMEOUT_MS = 180_000
+
 /**
  * Defaults for the chat site. They are configuration, not compile-time
  * knowledge: a renamed control is fixed by changing the mounted config.
  */
-/** Default budget for one web-chat answer; long enough for reasoning, short enough to fail visibly. */
-export const DEFAULT_ANSWER_TIMEOUT_MS = 180_000
-
-/** Default CSS selectors for the chat site's composer, send and stop buttons, answers, and new-chat control. */
 export const DEFAULT_GUEST_SELECTORS: GuestSelectors = {
   composer: 'textarea[name="search"], textarea, [contenteditable="true"]',
   sendButton: '[role="button"][class*="ds-button--primary"], button[type="submit"], button[aria-label*="Send"]',
@@ -90,7 +89,11 @@ function composeScript(prompt: string, selectors: GuestSelectors): string {
 /** Build the script that reads the newest answer and the streaming state. */
 function readScript(selectors: GuestSelectors): string {
   return `(() => {
-  const messages = Array.from(document.querySelectorAll(${JSON.stringify(selectors.assistantMessage)}));
+  const matches = Array.from(document.querySelectorAll(${JSON.stringify(selectors.assistantMessage)}));
+  // The site nests markdown blocks inside one assistant message; only the
+  // outermost matches are messages. Reading the last nested block would drop
+  // everything that came before it.
+  const messages = matches.filter((node) => !matches.some((other) => other !== node && other.contains(node)));
   const last = messages.length > 0 ? messages[messages.length - 1] : undefined;
   const text = last ? (last.innerText ?? '') : '';
   const streaming = document.querySelector(${JSON.stringify(selectors.stopButton)}) !== null;

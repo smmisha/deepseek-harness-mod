@@ -3,7 +3,7 @@
 // with their marker while user-disabled quadrants stay hidden. A real
 // chromium connects a fresh workspace seeded with all four policy quadrants;
 // no model call is issued, so a stray stream fails loud on the open LLM seam.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import type { Browser, Page } from 'playwright'
@@ -57,12 +57,14 @@ const SKILLS: readonly SeedSkill[] = [
 async function seedSkills(workspaceCwd: string): Promise<void> {
   for (const skill of SKILLS) {
     const root = join(workspaceCwd, 'workspace', '.agents', 'skills')
-    // policy-shared is a flat file in the root. A link to a file outside the root is
-    // refused by discovery since the skill folder trust hardening.
-    const directory = skill.name === 'policy-shared' ? root : join(root, skill.name)
+    // The flat-file entry stays a symbolic link, but its target lives inside the
+    // root: the mod's skill-filesystem ignores a SKILL.md whose real path leaves
+    // its source folder. `linked/` holds no SKILL.md of its own, so discovery
+    // reaches the target only through the link.
+    const directory = skill.name === 'policy-shared' ? join(root, 'linked', skill.name) : join(root, skill.name)
     await mkdir(directory, { recursive: true })
     const policyLines = skill.frontmatter === '' ? [] : skill.frontmatter.trimEnd().split('\n')
-    await writeFile(join(directory, skill.name === 'policy-shared' ? `${skill.name}.md` : 'SKILL.md'), [
+    await writeFile(join(directory, 'SKILL.md'), [
       '---',
       `name: ${skill.name}`,
       `description: ${skill.description}`,
@@ -72,6 +74,10 @@ async function seedSkills(workspaceCwd: string): Promise<void> {
       `# ${skill.name}`,
       '',
     ].join('\n'))
+    if (skill.name === 'policy-shared') {
+      await mkdir(root, { recursive: true })
+      await symlink(join(directory, 'SKILL.md'), join(root, `${skill.name}.md`))
+    }
   }
 }
 
