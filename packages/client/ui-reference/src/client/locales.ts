@@ -140,7 +140,7 @@ export const ru = {
   'section.files': 'Файлы и папки',
   'section.subagents': 'Субагенты',
   'section.sessions': 'Сессии',
-  'candidate.noCwd': '(без КДВ)',
+  'candidate.noCwd': '(без рабочей папки)',
   'crumb.root': 'Рабочая область',
   'fileOpen.title': 'Не удалось открыть файл',
   'fileOpen.failed': 'Не удалось открыть «{path}». Попробуйте еще раз или закройте это сообщение.',
@@ -148,10 +148,10 @@ export const ru = {
   'fileOpen.retry': 'Повторить',
   'time.now': 'сейчас',
   'time.minutes': '{n}мин',
-  'time.hours': '{n}h',
-  'time.days': '{n}d',
-  'time.months': '{n}mo',
-  'time.years': '{n}y',
+  'time.hours': '{n}ч',
+  'time.days': '{n}д',
+  'time.months': '{n}мес',
+  'time.years': '{n}г',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

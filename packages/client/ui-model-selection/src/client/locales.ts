@@ -223,18 +223,18 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  'provider.account': 'DeepSeek Аккаунт',
+  'provider.account': 'Аккаунт DeepSeek',
   'command.label': 'Модель',
   'command.description': 'Выберите модель для этого разговора',
   'option.loadError': 'Не удалось загрузить каталог: {message}.',
   'trigger.fallback': 'Выберите модель',
   'trigger.loading': 'Загрузка моделей…',
   'trigger.selectAria': 'Выберите модель',
-  'trigger.aria': 'Выберите модель, текущую {model}',
-  'trigger.ariaEffort': 'Выберите модель, текущую версию {model}, аргументацию {effort}',
+  'trigger.aria': 'Выберите модель, сейчас: {model}',
+  'trigger.ariaEffort': 'Выберите модель, сейчас: {model}, уровень рассуждения: {effort}',
   'menu.aria': 'Модель и рассуждения',
   'menu.model': 'Модель',
-  'menu.effort': 'Усилие',
+  'menu.effort': 'Уровень рассуждения',
   'effort.providerDefault': 'По умолчанию',
   'effort.off': 'Выкл',
   'effort.minimal': 'Минимальный',
@@ -246,14 +246,14 @@ export const ru = {
   'shortcut.cycleEffort': 'Переключить уровень размышлений',
   'status.loading': 'Обновление списка моделей…',
   'error.action': 'Не удалось выполнить операцию модели: {message}.',
-  'error.sessionInUse': 'Этот сеанс уже используется, возможно, другим работающим экземпляром DSH (например, веб-сайтом dsh или настольным приложением). Закройте другие работающие экземпляры DSH и повторите попытку.',
+  'error.sessionInUse': 'Этот сеанс уже используется, возможно, другим работающим экземпляром DSH (например, dsh web или настольным приложением). Закройте другие работающие экземпляры DSH и повторите попытку.',
   'action.reload': 'Перезагрузить',
   'warning.groupLoad': '{name} не удалось загрузить: {message}',
   'search.placeholder': 'Поиск моделей…',
   'search.clear': 'Очистить поиск',
   'search.empty': 'Нет подходящих моделей.',
   'empty.models': 'Нет доступных моделей.',
-  'empty.efforts': 'Эта модель не обеспечивает обоснования уровней усилий.',
+  'empty.efforts': 'У этой модели нет уровней рассуждения.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

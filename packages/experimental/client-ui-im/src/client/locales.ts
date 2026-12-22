@@ -361,7 +361,7 @@ export const de = {
 /** Russian copy, checked against the English keys. */
 export const ru = {
   title: 'IM',
-  hint: 'Подключите мессенджер — у каждого чата будет своя Session.',
+  hint: 'Подключите мессенджер — у каждого чата будет свой сеанс.',
   platformTelegram: 'Telegram',
   platformWeixin: 'WeChat',
   platformFeishu: 'Feishu',
@@ -406,7 +406,7 @@ export const ru = {
   qrTitle: 'Сканируйте для входа',
   qrHint: 'Отсканируйте код в WeChat и подтвердите вход на телефоне.',
   workspaceTitle: 'Рабочая папка',
-  workspaceLabel: 'Рабочая папка Session',
+  workspaceLabel: 'Рабочая папка сеанса',
   workspaceHint: 'Оставьте пустым, чтобы использовать папку по умолчанию.',
   workspaceSave: 'Сохранить рабочую папку',
   workspaceSaved: 'Рабочая папка сохранена.',

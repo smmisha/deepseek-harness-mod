@@ -68,11 +68,11 @@ export const de = {
 export const ru = {
   'pinTooltip': 'Закрепить на левой боковой панели',
   'pin': 'Закрепить {name} на боковой панели',
-  install: 'Просмотрите другие плагины',
+  install: 'Посмотреть другие плагины',
   create: 'Создайте свой плагин',
-  'createPrompt.sidebar': 'Создайте плагин DSH с записью на левой боковой панели.',
+  'createPrompt.sidebar': 'Создайте плагин DSH с пунктом на левой боковой панели.',
   'createPrompt.conversation': 'Создайте плагин просмотра диалога DSH.',
-  'createPrompt.rightbar': 'Создайте плагин DSH с записью на правой боковой панели.',
+  'createPrompt.rightbar': 'Создайте плагин DSH с пунктом на правой боковой панели.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

@@ -72,7 +72,7 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   waiting: 'Ожидание одобрения',
-  'detail.aria': 'Детали утверждения',
+  'detail.aria': 'Детали запроса на одобрение',
   escalation: 'Инструмент {toolName} запрашивает привилегированное выполнение',
   reject: 'Отклонить',
   allow: 'Разрешить',
