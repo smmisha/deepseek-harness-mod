@@ -80,6 +80,7 @@ body {
   display: grid;
   flex: 1;
   min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 40px minmax(0, 1fr) 104px;
   justify-items: center;
   align-items: center;
@@ -109,7 +110,7 @@ body {
   font-weight: 300;
   line-height: 40px;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .tagline h1,
@@ -124,6 +125,7 @@ body {
   font-size: 26px;
   font-style: normal;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 :lang(en) .tagline em {

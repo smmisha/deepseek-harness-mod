@@ -122,6 +122,11 @@ async function openWorkspace(suffix) {
     return page && await evaluate(page, 'typeof window.dshWelcome?.skip === "function" && document.body.innerText.length > 0') ? page : undefined
   })
   await screenshot(welcome, `welcome${suffix}.png`)
+  // A long translation once widened the welcome layout past the fixed window and clipped it.
+  const clipped = await evaluate(welcome, `document.fonts.ready.then(() => [...document.querySelectorAll('.tagline, .actions')]
+    .filter((element) => { const box = element.getBoundingClientRect(); return box.width === 0 || box.left < 0 || box.right > window.innerWidth })
+    .map((element) => element.className))`)
+  if (!clipped || clipped.length > 0) throw new Error(`Welcome content does not fit the window${suffix}: ${JSON.stringify(clipped)}`)
   // The welcome window closes as the workspace opens, so the reply to this command may never arrive.
   await evaluate(welcome, 'void window.dshWelcome.skip()')
   const workspace = await until('a visible workspace window', async () => {
