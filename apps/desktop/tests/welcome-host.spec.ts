@@ -110,7 +110,33 @@ describe('desktop welcome Web operations', () => {
     host.send.mockRejectedValueOnce(new Error('private credential sk-must-not-leak'))
     expect(await backend.save('sk-example')).toEqual({ ok: false })
     host.send.mockResolvedValueOnce(Response.json({ type: 'server-response', rpcId: 'other', result: { ok: true } }))
-    await expect(backend.read()).rejects.toThrow('Web RPC failed')
+    await expect(backend.read()).rejects.toThrow(/^desktop welcome: Web RPC failed \(settings\/describe\)$/u)
+    host.send.mockResolvedValueOnce(Response.json({ type: 'server-response', rpcId: 'other', result: { ok: false, error: { code: 'foreign/error', message: 'not this request' } } }))
+    await expect(backend.read()).rejects.toThrow(/^desktop welcome: Web RPC failed \(settings\/describe\)$/u)
+  })
+
+  it('names the Host RPC error that stops startup metadata', async () => {
+    const host = transport()
+    const backend = connectDesktopWelcome(url, cookie, host.send)
+    host.send.mockImplementationOnce(async (_input, init) => {
+      const { rpcId } = JSON.parse(init!.body as string) as { rpcId: string }
+      const error = { code: 'gateway/definition-unavailable', message: 'its strict definition was withdrawn', details: {} }
+      return Response.json({ type: 'server-response', rpcId, result: { ok: false, error } })
+    })
+    await expect(backend.read()).rejects.toThrow(
+      'desktop welcome: Web RPC failed (settings/describe): gateway/definition-unavailable: its strict definition was withdrawn',
+    )
+  })
+
+  it.each(['gateway/internal', 'deepseek-account/forbidden'])('keeps raw handler text of %s out of the startup failure', async (code) => {
+    const host = transport()
+    const backend = connectDesktopWelcome(url, cookie, host.send)
+    host.send.mockImplementationOnce(async (_input, init) => {
+      const { rpcId } = JSON.parse(init!.body as string) as { rpcId: string }
+      const error = { code, message: 'private credential sk-must-not-leak', details: {} }
+      return Response.json({ type: 'server-response', rpcId, result: { ok: false, error } })
+    })
+    await expect(backend.read()).rejects.toThrow(new RegExp(`^desktop welcome: Web RPC failed \\(settings/describe\\): ${code}$`, 'u'))
   })
 
   it('submits native analytics through authenticated RPC with a bounded request', async () => {

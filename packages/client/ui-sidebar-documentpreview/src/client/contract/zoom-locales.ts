@@ -67,7 +67,7 @@ export const zoomRu = {
   zoomMenu: 'Выберите масштаб',
   zoomOut: 'Уменьшить масштаб',
   zoomIn: 'Увеличить масштаб',
-  zoomFitWidth: 'Подходит по ширине',
+  zoomFitWidth: 'По ширине',
   zoomValue: '{percent}%',
 } satisfies typeof zoomEn
 

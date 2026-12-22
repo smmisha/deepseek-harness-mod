@@ -37,6 +37,22 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Describe a typed Host RPC error for the native fatal dialog, which shows this text.
+ * Only gateway-authored messages are kept: `gateway/internal` and plugin codes carry raw handler text.
+ * @param envelope - parsed Host response body.
+ * @param rpcId - identifier of the request this response must answer.
+ * @returns `: <code>` or `: <code>: <gateway message>` when the Host answered `rpcId` with a typed RPC error, otherwise an empty string.
+ */
+function rpcErrorDetail(envelope: unknown, rpcId: string): string {
+  if (!record(envelope) || envelope.type !== 'server-response' || envelope.rpcId !== rpcId) return ''
+  const result = envelope.result
+  if (!record(result) || result.ok !== false || !record(result.error) || typeof result.error.code !== 'string') return ''
+  const { code, message } = result.error
+  const gatewayAuthored = code.startsWith('gateway/') && code !== 'gateway/internal'
+  return gatewayAuthored && typeof message === 'string' && message !== '' ? `: ${code}: ${message}` : `: ${code}`
+}
+
+/**
  * Connect the native HTTP client to the Desktop Host; every request sends `cookie` explicitly and uses no cookie jar.
  * @param hostUrl - URL of the running Desktop Host; only its origin is used.
  * @param cookie - Cookie header returned by `authenticateWebHost` for this Host.
@@ -64,7 +80,7 @@ export function connectDesktopWelcome(
     const envelope: unknown = await response.json()
     if (!record(envelope) || envelope.type !== 'server-response' || envelope.rpcId !== rpcId
       || !record(envelope.result) || envelope.result.ok !== true) {
-      throw new Error('desktop welcome: Web RPC failed')
+      throw new Error(`desktop welcome: Web RPC failed (${method})${rpcErrorDetail(envelope, rpcId)}`)
     }
     return envelope.result.value
   }

@@ -267,7 +267,7 @@ export const ru = {
   platformFailed: 'Не удалось завершить операцию. Попробуйте еще раз.', platformRetry: 'Повторить',
   loading: 'Загрузка…', backToHarness: 'Вернуться к DeepSeek Harness',
   settings: 'Настройки', contactUs: 'Обратная связь', menuSignedIn: 'Меню аккаунта: {name}', menuSignedOut: 'Ещё параметры аккаунта',
-  nav: 'Аккаунт', signedIn: 'Вошёл в DeepSeek', signedOut: 'Не авторизован',
+  nav: 'Аккаунт', signedIn: 'Вход в DeepSeek выполнен', signedOut: 'Не авторизован',
   signIn: 'Войти', signOut: 'Выйти',
   signOutUnknownDescription: 'Не удалось проверить запущенные задачи. Выход из системы может прервать выполнение задач с использованием этой учетной записи. Выйти сейчас?',
   signOutDescription: 'Выход из системы не приведет к удалению данных. Вы можете снова войти в эту учетную запись.',

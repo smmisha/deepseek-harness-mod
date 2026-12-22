@@ -751,7 +751,7 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   unavailable: 'Настройки MCP недоступны.',
-  readOnly: 'Это развертывание сохраняет настройки только для чтения.',
+  readOnly: 'В этом развертывании настройки доступны только для чтения.',
   empty: 'Коннекторов пока нет',
   emptyHint: 'Добавьте MCP-сервер, чтобы агент получил его инструменты.',
   add: 'Добавить',
