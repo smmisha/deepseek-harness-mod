@@ -123,9 +123,14 @@ async function openWorkspace(suffix) {
   })
   await screenshot(welcome, `welcome${suffix}.png`)
   // A long translation once widened the welcome layout past the fixed window and clipped it.
-  const clipped = await evaluate(welcome, `document.fonts.ready.then(() => [...document.querySelectorAll('.tagline, .actions')]
-    .filter((element) => { const box = element.getBoundingClientRect(); return box.width === 0 || box.left < 0 || box.right > window.innerWidth })
-    .map((element) => element.className))`)
+  // Hidden page sections have a zero-size box; the entry page must still show the tagline and its buttons.
+  const clipped = await evaluate(welcome, `document.fonts.ready.then(() => {
+    const boxes = [...document.querySelectorAll('.tagline, .actions')]
+      .map((element) => ({ name: element.className, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0)
+    if (boxes.length < 2) return ['missing content']
+    return boxes.filter(({ box }) => box.left < 0 || box.right > window.innerWidth).map(({ name }) => name)
+  })`)
   if (!clipped || clipped.length > 0) throw new Error(`Welcome content does not fit the window${suffix}: ${JSON.stringify(clipped)}`)
   // The welcome window closes as the workspace opens, so the reply to this command may never arrive.
   await evaluate(welcome, 'void window.dshWelcome.skip()')
