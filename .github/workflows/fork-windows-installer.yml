@@ -77,7 +77,7 @@ jobs:
       - name: Open the packaged application
         timeout-minutes: 10
         run: |
-          node apps/desktop/scripts/fork-smoke-window.mjs 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/DeepSeek Harness.exe' window-smoke
+          node apps/desktop/scripts/fork-smoke-window.mjs 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/DeepSeek Harness.exe' window-smoke ru
           exit $LASTEXITCODE
       - name: Install, check, and uninstall
         timeout-minutes: 15
