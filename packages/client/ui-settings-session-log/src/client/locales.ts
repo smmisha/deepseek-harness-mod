@@ -48,7 +48,7 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  title: 'Загрузить журнал сеансов при использовании официальной модели API',
+  title: 'Отправлять журнал сеанса при использовании официального API модели',
   description: 'Помогите улучшить модели и продукты DeepSeek.',
   saved: 'Предпочтение сохранено.',
   failed: 'Не удалось сохранить предпочтения.',

@@ -80,11 +80,11 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  'row.title': 'Навык',
-  'row.running': 'Навык загрузки',
-  'row.preparing': 'Подготовка к загрузке навыка',
-  'row.failed': 'Не удалось загрузить навык',
-  'row.stopped': 'Загрузка навыков остановлена',
+  'row.title': 'Скилл',
+  'row.running': 'Загрузка скилла',
+  'row.preparing': 'Подготовка к загрузке скилла',
+  'row.failed': 'Не удалось загрузить скилл',
+  'row.stopped': 'Загрузка скилла остановлена',
   'row.instructions': 'Инструкции',
   'row.inspect': 'Осмотреть',
   'menu.userOnly': 'только для пользователей',

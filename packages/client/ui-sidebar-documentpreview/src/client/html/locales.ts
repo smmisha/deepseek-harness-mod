@@ -60,7 +60,7 @@ export const de = {
 export const ru = {
   title: 'HTML',
   frame: 'Предварительный просмотр HTML-документа',
-  loading: 'Оформление документа...',
+  loading: 'Отображение документа...',
   failed: 'Этот HTML-документ не удалось просмотреть.',
 } satisfies Record<keyof typeof en, string>
 

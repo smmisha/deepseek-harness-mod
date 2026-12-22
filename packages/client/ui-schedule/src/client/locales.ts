@@ -147,14 +147,14 @@ export const ru = {
   'delete.label': 'Удалить задачу автоматизации: {title}',
   'list.open': 'Открыть сведения о задаче автоматизации: {title}',
   'trigger.one': '{count} задача автоматизации',
-  'trigger.other': '{count} задачи автоматизации',
+  'trigger.other': 'Задач автоматизации: {count}',
   'list.aria': 'Включённые задачи автоматизации',
   'list.nextRun': 'Следующий запуск',
   'frequency.once': 'Однажды',
-  'frequency.every': 'Каждый {value} {unit}',
+  'frequency.every': 'Раз в {value} {unit}',
   ...frequencyRu,
-  'mark.aria': '{count} задачи автоматизации',
-  'hover.more': '{count} подробнее',
+  'mark.aria': 'Задач автоматизации: {count}',
+  'hover.more': 'Ещё {count}',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

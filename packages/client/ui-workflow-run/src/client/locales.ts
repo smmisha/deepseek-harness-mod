@@ -141,14 +141,14 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   'run.title': '{name}',
-  'run.members.one': 'Участник {count}',
-  'run.members.other': 'Участники {count}',
+  'run.members.one': 'Участников: {count}',
+  'run.members.other': 'Участников: {count}',
   'run.empty': 'Ни один из участников не стартовал',
-  'phase.unassigned': 'Нефазированный',
+  'phase.unassigned': 'Без фазы',
   'phase.empty': 'Пустое имя фазы',
-  'statusCount.running': 'Запуск {count}',
+  'statusCount.running': 'Выполняется {count}',
   'statusCount.completed': 'Завершено {count}',
-  'statusCount.failed': 'Ошибка {count}',
+  'statusCount.failed': 'С ошибкой {count}',
   'statusCount.cancelled': 'Отменено {count}',
   'statusCount.interrupted': 'Прервано {count}',
   'member.empty': 'Пустое имя участника',
@@ -157,7 +157,7 @@ export const ru = {
   'status.completed': 'Завершено',
   'status.failed': 'Не удалось',
   'status.cancelled': 'Отменено',
-  'status.interrupted': 'Прерванный',
+  'status.interrupted': 'Прервано',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
