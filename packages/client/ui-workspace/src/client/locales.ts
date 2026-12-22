@@ -758,7 +758,7 @@ export const ru = {
   'shortcut.directoryBusy': 'Выбор или добавление рабочего пространства',
   'shortcut.noCompletedTurn': 'В этой сессии нет завершенных ходов',
   'shortcut.forkFailed': 'Не удалось разветвить сеанс. Попробуйте еще раз.',
-  'section.workspaces': 'Рабочие пространства',
+  'section.workspaces': 'Рабочие области',
   'section.sessions': 'Сессии',
   'viewOptions.label': 'Параметры отображения',
   'groupBy.label': 'Группировать по',
