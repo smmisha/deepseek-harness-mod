@@ -1,0 +1,127 @@
+name: Fork · Unsigned Windows installer
+
+# Fork-only: builds the mod's installer on a hosted runner. The upstream packaging workflow needs
+# dedicated self-hosted hardware. The result is unsigned and carries no update feed.
+on:
+  workflow_dispatch:
+    inputs:
+      build_version:
+        description: 'Full build version; blank = <product version>.YYYYMMDD.run.attempt'
+        type: string
+        default: ''
+        required: false
+  pull_request:
+    paths:
+      - .github/workflows/fork-windows-installer.yml
+      - apps/desktop/scripts/fork-smoke-window.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-windows-installer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.repository == 'smmisha/deepseek-harness-mod'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DSH_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Enable long paths
+        run: |
+          Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
+          git config --global core.longpaths true
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          exit $LASTEXITCODE
+      - name: Write unsigned packaging settings
+        run: |
+          # Disabled updates keep upstream releases from replacing the mod and drop the update policy.
+          @(
+            'DSH_DESKTOP_APP_ID=com.deepseek.dsh'
+            'DSH_DESKTOP_UPDATES=disabled'
+          ) | Set-Content -LiteralPath apps/desktop/.env.windows -Encoding utf8
+      - name: Resolve build version
+        env:
+          PACKAGE_BUILD_VERSION: ${{ inputs.build_version }}
+          PACKAGE_VERSION_MODE: ${{ inputs.build_version && 'manual' || 'build-number' }}
+        run: |
+          $version = node --input-type=module -e 'import { readFileSync } from "node:fs"; import { desktopCiVersion } from "./apps/desktop/scripts/desktop-ci-version.mjs"; process.stdout.write(desktopCiVersion(process.env, JSON.parse(readFileSync("apps/desktop/package.json", "utf8")).version))'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Build unsigned installer
+        timeout-minutes: 75
+        run: |
+          pnpm run package:desktop:win:x64 --unsigned --build-version $env:PACKAGE_VERSION
+          exit $LASTEXITCODE
+      - name: Verify the build has no update source
+        run: |
+          $unpacked = 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked'
+          if (Test-Path -LiteralPath "$unpacked/resources/app-update.yml") { throw 'The build carries an update feed' }
+          node -e 'const s = require("fs").readFileSync(process.argv[1], "latin1"); if (!/"dshDesktopUpdates":\s*"disabled"/.test(s) || s.includes("\"dshMandatoryUpdatePolicy\":")) process.exit(1)' "$unpacked/resources/app.asar"
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged manifest does not disable updates' }
+      - name: Open the packaged application
+        timeout-minutes: 10
+        run: |
+          node apps/desktop/scripts/fork-smoke-window.mjs 'apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/DeepSeek Harness.exe' window-smoke
+          exit $LASTEXITCODE
+      - name: Install, check, and uninstall
+        timeout-minutes: 15
+        run: |
+          $installer = Get-Item apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*-unsigned.exe
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness'
+          if (-not (Test-Path -LiteralPath (Join-Path $installed 'DeepSeek Harness.exe'))) { throw 'Silent install left no application' }
+          node apps/desktop/scripts/fork-smoke-window.mjs (Join-Path $installed 'DeepSeek Harness.exe') window-smoke/installed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Start-Process -FilePath (Join-Path $installed 'Uninstall DeepSeek Harness.exe') -ArgumentList '/S' -Wait
+          foreach ($i in 1..60) { if (-not (Test-Path -LiteralPath (Join-Path $installed 'DeepSeek Harness.exe'))) { break }; Start-Sleep 2 }
+          if (Test-Path -LiteralPath (Join-Path $installed 'DeepSeek Harness.exe')) { throw 'Silent uninstall left the application' }
+      - name: Write checksums
+        run: |
+          Get-Item apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*-unsigned.exe |
+            ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)" } |
+            Set-Content -LiteralPath apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/SHA256SUMS.txt
+      - name: Upload installer
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: windows-installer-${{ env.PACKAGE_VERSION }}
+          path: |
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*-unsigned.exe
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/SHA256SUMS.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Upload window screenshots
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: window-smoke-${{ github.run_attempt }}
+          path: window-smoke/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload packaging logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: windows-package-logs-${{ github.run_attempt }}
+          path: apps/desktop/.desktop-build/packaging-runs/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
